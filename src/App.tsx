@@ -22,6 +22,7 @@ import { MainMenu } from './ui/MainMenu'
 import { NewGame } from './ui/NewGame'
 import { NewsLog } from './ui/NewsLog'
 import { NewsModal } from './ui/NewsModal'
+import { RotateBanner } from './ui/RotateBanner'
 import { SaveLoad } from './ui/SaveLoad'
 import { ShipDesigner } from './ui/ShipDesigner'
 import { TechModal } from './ui/TechModal'
@@ -184,6 +185,7 @@ export default function App() {
       )}
 
       <div className="overlay">
+        <RotateBanner />
         {screen === 'menu' ? (
           <MainMenu
             hasSave={hasSave}

@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react'
 import type { Command, GameState } from '../sim'
 import { ColonyPanel } from './ColonyPanel'
+import { fullscreenSupported, isFullscreen, toggleFullscreen } from './fullscreen'
 
 type Props = {
   state: GameState
@@ -16,6 +18,19 @@ type Props = {
 
 export function HUD({ state, dispatch, muted, onMenu, onSaveLoad, onTech, onDesign, onDiplo, onNews, onMute }: Props) {
   const player = state.empires.find((e) => e.id === state.playerEmpireId)!
+  const canFullscreen = fullscreenSupported()
+  const [fullscreen, setFullscreen] = useState(() => isFullscreen())
+
+  useEffect(() => {
+    const sync = () => setFullscreen(isFullscreen())
+    document.addEventListener('fullscreenchange', sync)
+    document.addEventListener('webkitfullscreenchange', sync)
+    return () => {
+      document.removeEventListener('fullscreenchange', sync)
+      document.removeEventListener('webkitfullscreenchange', sync)
+    }
+  }, [])
+
   return (
     <>
       <div className="hud-top">
@@ -30,6 +45,11 @@ export function HUD({ state, dispatch, muted, onMenu, onSaveLoad, onTech, onDesi
           <button className="btn" onClick={onDiplo}>Diplomacy</button>
           <button className="btn" onClick={onNews}>News Log</button>
           <button className="btn" onClick={onMute}>{muted ? 'Unmute' : 'Mute'}</button>
+          {canFullscreen ? (
+            <button className="btn" onClick={() => void toggleFullscreen().then(() => setFullscreen(isFullscreen()))}>
+              {fullscreen ? 'Exit Full' : 'Fullscreen'}
+            </button>
+          ) : null}
           <button className="btn" onClick={onSaveLoad}>Save / Load</button>
           <button className="btn" onClick={onMenu}>Menu</button>
           <button className="btn primary" onClick={() => dispatch({ type: 'endTurn' })}>End Turn</button>
