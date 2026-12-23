@@ -60,6 +60,7 @@ import { ReplayCaster } from './ui/ReplayCaster'
 import { RotateBanner } from './ui/RotateBanner'
 import { SaveLoad } from './ui/SaveLoad'
 import { ShipDesigner } from './ui/ShipDesigner'
+import { TechCutsceneModal } from './ui/TechCutsceneModal'
 import { TechModal } from './ui/TechModal'
 import { TurnSummary } from './ui/TurnSummary'
 import './styles.css'
@@ -117,6 +118,8 @@ export default function App() {
   const [now, setNow] = useState(() => Date.now())
   const [focusStarId, setFocusStarId] = useState<string | null>(null)
   const [focusNonce, setFocusNonce] = useState(0)
+  const [skipCutscenes, setSkipCutscenes] = useState(() => localStorage.getItem('spaceforce-skip-cutscenes') === '1')
+  const [openTechAfterCutscene, setOpenTechAfterCutscene] = useState(false)
   const combatViewRef = useRef<CombatCanvasHandle | null>(null)
 
   const closePanels = () => {
@@ -339,6 +342,12 @@ export default function App() {
       url.searchParams.set('cinema', kind)
       window.history.replaceState({}, '', url)
     }
+    ;(api as { __sfPreviewCutscene?: (scene: GameState['pendingTechCutscene']) => void }).__sfPreviewCutscene = (scene) => {
+      setGame((prev) => {
+        if (!prev || !scene) return prev
+        return { ...prev, pendingNews: null, pendingTechCutscene: scene, techCutsceneQueue: [] }
+      })
+    }
   }, [game])
 
   useEffect(() => {
@@ -347,6 +356,26 @@ export default function App() {
       setActivePanel(null)
     }
   }, [game?.pendingNews?.id])
+
+  useEffect(() => {
+    const scene = game?.pendingTechCutscene
+    if (!scene) return
+    if (skipCutscenes) {
+      dispatch({ type: 'skipTechCutscenes' })
+      return
+    }
+    setActivePanel(null)
+    if (scene.kind === 'research') playSfx('research')
+    else if (scene.kind === 'invasion_salvage') playSfx('salvage')
+    else playSfx('spyTheft')
+  }, [game?.pendingTechCutscene?.id, skipCutscenes])
+
+  useEffect(() => {
+    if (!openTechAfterCutscene) return
+    if (game?.pendingTechCutscene) return
+    setActivePanel('tech')
+    setOpenTechAfterCutscene(false)
+  }, [openTechAfterCutscene, game?.pendingTechCutscene])
 
   useEffect(() => {
     const tactical = game?.phase === 'combat' || game?.phase === 'assault' || Boolean(game?.combat?.winnerEmpireId)
@@ -365,11 +394,12 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      if (game?.pendingTechCutscene) return
       if (ev.key === 'Escape') closePanels()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [game?.pendingTechCutscene])
 
   useEffect(() => {
     if (!blitz || screen !== 'game') return
@@ -598,7 +628,7 @@ export default function App() {
         {activePanel === 'surface' && game ? (
           <ColonySurfaceModal state={game} dispatch={dispatch} onClose={() => setActivePanel(null)} />
         ) : null}
-        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && (game.pendingColonizeStarId || game.pendingColonize) ? (
+        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && !game.pendingTechCutscene && (game.pendingColonizeStarId || game.pendingColonize) ? (
           <ColonizeModal
             state={game}
             dispatch={dispatch}
@@ -606,7 +636,7 @@ export default function App() {
             onColonized={() => setActivePanel('surface')}
           />
         ) : null}
-        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && !activePanel && !game.pendingColonizeStarId ? (
+        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && !game.pendingTechCutscene && !activePanel && !game.pendingColonizeStarId ? (
           <TurnSummary
             state={game}
             dispatch={dispatch}
@@ -665,8 +695,20 @@ export default function App() {
             onClose={() => setActivePanel(null)}
           />
         ) : null}
-        {screen === 'game' && game?.pendingNews && game.phase !== 'combat' && game.phase !== 'assault' ? (
+        {screen === 'game' && game?.pendingNews && !game.pendingTechCutscene && game.phase !== 'combat' && game.phase !== 'assault' ? (
           <NewsModal state={game} dispatch={dispatch} />
+        ) : null}
+        {screen === 'game' && game?.pendingTechCutscene && game.phase !== 'combat' && game.phase !== 'assault' ? (
+          <TechCutsceneModal
+            state={game}
+            dispatch={dispatch}
+            skipAll={skipCutscenes}
+            onSkipAll={(next) => {
+              setSkipCutscenes(next)
+              localStorage.setItem('spaceforce-skip-cutscenes', next ? '1' : '0')
+            }}
+            onChooseTech={() => setOpenTechAfterCutscene(true)}
+          />
         ) : null}
       </div>
     </div>
