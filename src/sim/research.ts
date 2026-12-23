@@ -1,4 +1,5 @@
 import { TECH_BY_ID, TECHS, hasTrait, techsInField, type TechField } from '../data'
+import { enqueueTechCutscene } from './cutscenes'
 import { empireById, logLine } from './query'
 import { pushSummary } from './summary'
 import { techEffects } from './techEffects'
@@ -46,14 +47,33 @@ export function tickResearch(state: GameState, empireId: string) {
   const need = Math.round(tech.cost * (hasTrait(empire.traitIds, 'uncreative') ? 1.25 : 1))
   if (empire.research >= need) {
     empire.research -= need
-    if (!empire.techs.includes(tech.id)) empire.techs.push(tech.id)
+    const granted: string[] = []
+    if (!empire.techs.includes(tech.id)) {
+      empire.techs.push(tech.id)
+      granted.push(tech.id)
+    }
     if (hasTrait(empire.traitIds, 'creative')) {
       for (const sibling of techsInField(tech.field)) {
-        if (sibling.tier === tech.tier && !empire.techs.includes(sibling.id)) empire.techs.push(sibling.id)
+        if (sibling.tier === tech.tier && !empire.techs.includes(sibling.id)) {
+          empire.techs.push(sibling.id)
+          granted.push(sibling.id)
+        }
       }
     }
     logLine(state, `${empire.name} discovered ${tech.name}.`)
-    if (empire.isPlayer) pushSummary(state, 'tech', `Research complete: ${tech.name}`, { open: 'tech' })
+    if (empire.isPlayer) {
+      pushSummary(state, 'tech', `Research complete: ${tech.name}`, { open: 'tech' })
+      enqueueTechCutscene(state, {
+        kind: 'research',
+        techIds: granted.length ? granted : [tech.id],
+        empireId: empire.id,
+        framedEmpireId: null,
+        colonyName: null,
+        planetId: null,
+        biome: null,
+        status: null,
+      })
+    }
     empire.researching = availableTechs(state, empireId)[0]?.id ?? null
   }
 }

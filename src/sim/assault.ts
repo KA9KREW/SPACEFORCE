@@ -1,6 +1,9 @@
+import { enqueueTechCutscene, grantEmpireTech } from './cutscenes'
 import { colonyById, empireById, fleetById, logLine, planetById, starById } from './query'
+import { availableTechs } from './research'
 import { Rng } from './rng'
-import type { GameState } from './types'
+import { pushSummary } from './summary'
+import type { Colony, GameState } from './types'
 
 export function beginAssault(state: GameState, fleetId: string, planetId: string) {
   const fleet = fleetById(state, fleetId)
@@ -113,12 +116,81 @@ export function assaultInvade(state: GameState) {
   }
 }
 
+export function salvageColonyTech(
+  state: GameState,
+  attackerEmpireId: string,
+  defenderEmpireId: string,
+  colony: Colony,
+) {
+  const attacker = empireById(state, attackerEmpireId)
+  const defender = empireById(state, defenderEmpireId)
+  const unknown = defender.techs.filter((id) => !attacker.techs.includes(id) && id !== 'ancientRelic')
+  if (unknown.length === 0) return [] as string[]
+
+  const rng = new Rng(state.rngState)
+  const labs = colony.buildings.filter((b) => b === 'lab').length
+  const chance = Math.max(
+    0.28,
+    Math.min(0.88, 0.34 + labs * 0.16 + colony.factories * 0.04 + Math.min(colony.pop, 12) * 0.02 + unknown.length * 0.015),
+  )
+  const salvaged: string[] = []
+  if (rng.chance(chance)) {
+    const first = rng.pick(unknown)
+    if (grantEmpireTech(state, attacker.id, first)) salvaged.push(first)
+    const remaining = unknown.filter((id) => id !== first)
+    const secondChance = labs > 0 || colony.pop >= 6 || defender.techs.length >= attacker.techs.length + 3
+    if (remaining.length && secondChance && rng.chance(0.42 + labs * 0.1)) {
+      const second = rng.pick(remaining)
+      if (grantEmpireTech(state, attacker.id, second)) salvaged.push(second)
+    }
+  }
+  state.rngState = rng.state
+
+  if (salvaged.length && attacker.researching && salvaged.includes(attacker.researching)) {
+    attacker.researching = availableTechs(state, attacker.id)[0]?.id ?? null
+  }
+  if (salvaged.length) {
+    const planet = planetById(state, colony.planetId)
+    logLine(state, `${attacker.name} salvaged ${salvaged.join(', ')} from ${planet.name}.`)
+    if (attacker.isPlayer) {
+      pushSummary(state, 'tech', `Salvaged ${salvaged.length} tech${salvaged.length > 1 ? 's' : ''} from ${planet.name}`, {
+        starId: colony.starId,
+        planetId: colony.planetId,
+        colonyId: colony.id,
+        open: 'tech',
+      })
+      enqueueTechCutscene(state, {
+        kind: 'invasion_salvage',
+        techIds: salvaged,
+        empireId: defender.id,
+        framedEmpireId: null,
+        colonyName: planet.name,
+        planetId: planet.id,
+        biome: planet.biome,
+        status: null,
+      })
+    }
+  }
+  return salvaged
+}
+
+export function captureColonyWorld(
+  state: GameState,
+  colony: Colony,
+  attackerEmpireId: string,
+  remainingPop: number,
+) {
+  const defenderEmpireId = colony.empireId
+  colony.empireId = attackerEmpireId
+  colony.pop = Math.max(1, Math.round(remainingPop * 0.6))
+  salvageColonyTech(state, attackerEmpireId, defenderEmpireId, colony)
+}
+
 function captureColony(state: GameState) {
   const assault = state.assault
   if (!assault) return
   const colony = colonyById(state, assault.colonyId)
-  colony.empireId = assault.attackerEmpireId
-  colony.pop = Math.max(1, Math.round(assault.pop * 0.6))
+  captureColonyWorld(state, colony, assault.attackerEmpireId, assault.pop)
   assault.captured = true
   assault.resolved = true
   assault.log.unshift(`${empireById(state, assault.attackerEmpireId).name} captured ${planetById(state, assault.planetId).name}.`)
