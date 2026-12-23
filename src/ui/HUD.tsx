@@ -14,6 +14,7 @@ export type ActivePanel =
   | 'leaders'
   | 'news'
   | 'game'
+  | 'pvp'
 
 type Props = {
   state: GameState
@@ -24,6 +25,14 @@ type Props = {
   onMuteMusic: () => void
   sfxMuted: boolean
   musicMuted: boolean
+  blitz?: {
+    timerLeft: number
+    locked: boolean
+    scoreSelf: number
+    scoreFoe: number
+    hotseatLabel?: string
+    onLock: () => void
+  }
 }
 
 export function HUD({
@@ -35,6 +44,7 @@ export function HUD({
   onMuteMusic,
   sfxMuted,
   musicMuted,
+  blitz,
 }: Props) {
   const player = state.empires.find((e) => e.id === state.playerEmpireId)!
   const colonies = state.colonies.filter((c) => c.empireId === player.id)
@@ -59,6 +69,8 @@ export function HUD({
     <>
       <div className={`status-strip ${activePanel && activePanel !== 'system' ? 'status-hidden' : ''}`}>
         <span>T{state.turn}</span>
+        {blitz ? <span>{blitz.hotseatLabel ?? 'Blitz'} · {blitz.timerLeft}s</span> : null}
+        {blitz ? <span>{Math.round(blitz.scoreSelf)}–{Math.round(blitz.scoreFoe)}</span> : null}
         <span>{player.treasury.toFixed(0)} BC <i>+{income.toFixed(0)}</i></span>
         <span className="research-chip" title={research.tech?.name ?? 'Research'}>
           R {research.tech ? `${Math.round(research.ratio * 100)}%` : '—'}
@@ -75,7 +87,7 @@ export function HUD({
       {activePanel === 'system' ? (
         <ColonyPanel state={state} dispatch={dispatch} onClose={() => onPanel(null)} />
       ) : null}
-      <nav className="cmd-bar">
+      <nav className={`cmd-bar ${activePanel && activePanel !== 'system' ? 'cmd-hidden' : ''}`}>
         <div className="cmd-scroll">
           <button className={`btn ${activePanel === 'planets' ? 'primary' : ''}`} onClick={() => toggle('planets')}>Planets</button>
           <button className={`btn ${activePanel === 'tech' ? 'primary' : ''}`} onClick={() => toggle('tech')}>Tech</button>
@@ -84,8 +96,15 @@ export function HUD({
           <button className={`btn ${activePanel === 'leaders' ? 'primary' : ''}`} onClick={() => toggle('leaders')}>Leaders</button>
           <button className={`btn ${activePanel === 'news' ? 'primary' : ''}`} onClick={() => toggle('news')}>News</button>
           <button className={`btn ${activePanel === 'game' ? 'primary' : ''}`} onClick={() => toggle('game')}>Game</button>
+          <button className={`btn ${activePanel === 'pvp' ? 'primary' : ''}`} onClick={() => toggle('pvp')}>PvP</button>
         </div>
-        <button className="btn primary next-turn" onClick={() => dispatch({ type: 'endTurn' })}>Next Turn</button>
+        {blitz ? (
+          <button className="btn primary next-turn" disabled={blitz.locked} onClick={blitz.onLock}>
+            {blitz.locked ? 'Locked' : 'Lock In'}
+          </button>
+        ) : (
+          <button className="btn primary next-turn" onClick={() => dispatch({ type: 'endTurn' })}>Next Turn</button>
+        )}
       </nav>
       {state.phase === 'victory' ? <div className="banner">Conquest Victory — rival empires have fallen</div> : null}
       {state.phase === 'council' ? <div className="banner">Galactic Council Victory</div> : null}

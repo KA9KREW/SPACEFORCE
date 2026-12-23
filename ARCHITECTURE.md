@@ -18,6 +18,8 @@ Techs, random events, GNN milestone copy, and monster stats live in `src/data/`.
 
 `src/sim` is a pure, serializable reducer: `createGame` + `applyCommand`. RNG is mulberry32 with `rngState` stored on `GameState`. Saves are JSON in `localStorage`.
 
+Pass 5 adds `src/sim/blitz.ts` (mirrored 1v1 galaxy, draft, simultaneous turns, empire score), `src/sim/glicko2.ts`, and `src/sim/replay.ts`. `src/net/` talks to the optional Cloudflare Worker in `worker/`. UI still only renders `GameState` and dispatches commands.
+
 ## Turn loop
 
 1. Player issues commands (sliders, queues, fleet orders, research, designs).

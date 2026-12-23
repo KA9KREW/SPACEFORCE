@@ -1,20 +1,42 @@
 import { useEffect, useState } from 'react'
 import { isMuted, isMusicMuted, playSfx, setMuted, setMusicMuted, unlockAudio } from './audio/sfx'
 import {
+  BLITZ_P1,
+  BLITZ_P2,
   SAVE_KEY,
   applyCommand,
+  applyCommandAs,
+  applyCommandList,
+  autoDraft,
+  blitzResult,
   createGame,
+  createReplayShell,
   deserializeGame,
   dismissCombat,
+  empireScore,
+  emptyDraft,
+  factionsFromDraft,
+  generateBlitzGalaxy,
+  isReplayCommand,
+  planAiBlitzCommands,
+  resolveBlitzTurn,
   serializeGame,
+  viewForFog,
+  type BlitzDraft,
+  type BlitzReplay,
+  type BlitzRuleset,
   type Command,
   type GameState,
   type NewGameOptions,
 } from './sim'
+import { loadIdentity } from './net/identity'
+import { saveLocalReplay } from './net/local'
+import { connectRoom } from './net/socket'
 import { AssaultHUD } from './ui/AssaultHUD'
 import { CombatCanvas } from './ui/CombatCanvas'
 import { CombatHUD } from './ui/CombatHUD'
 import { DiplomacyModal } from './ui/DiplomacyModal'
+import { DraftScreen } from './ui/DraftScreen'
 import { EspionageModal } from './ui/EspionageModal'
 import { GalaxyCanvas } from './ui/GalaxyCanvas'
 import { GameModal } from './ui/GameModal'
@@ -27,13 +49,29 @@ import { NewGame } from './ui/NewGame'
 import { NewsLog } from './ui/NewsLog'
 import { NewsModal } from './ui/NewsModal'
 import { PlanetsModal } from './ui/PlanetsModal'
+import { PvpHub, recordDailyResult, type PvpLaunch } from './ui/PvpHub'
+import { RankModal } from './ui/RankModal'
+import { ReplayCaster } from './ui/ReplayCaster'
 import { RotateBanner } from './ui/RotateBanner'
 import { SaveLoad } from './ui/SaveLoad'
 import { ShipDesigner } from './ui/ShipDesigner'
 import { TechModal } from './ui/TechModal'
 import './styles.css'
 
-type Screen = 'menu' | 'setup' | 'game'
+type Screen = 'menu' | 'setup' | 'pvp' | 'draft' | 'game' | 'caster'
+
+type BlitzSession = {
+  launch: PvpLaunch
+  ruleset: BlitzRuleset
+  seed: number
+  draft: BlitzDraft
+  slot: 0 | 1
+  pending: Command[]
+  locked: boolean
+  deadline: number
+  replay: BlitzReplay | null
+  dayKey?: string
+}
 
 function readSave(): GameState | null {
   const raw = localStorage.getItem(SAVE_KEY)
@@ -61,6 +99,7 @@ export default function App() {
   const [activePanel, setActivePanel] = useState<ActivePanel>(null)
   const [guide, setGuide] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
+  const [rankOpen, setRankOpen] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [hasSave, setHasSave] = useState(() => Boolean(localStorage.getItem(SAVE_KEY)))
   const [sfxMuted, setSfxMutedState] = useState(false)
@@ -68,18 +107,25 @@ export default function App() {
   const [combatMode, setCombatMode] = useState<'move' | 'fire'>('move')
   const [bombardPulse, setBombardPulse] = useState(0)
   const [invadePulse, setInvadePulse] = useState(0)
+  const [blitz, setBlitz] = useState<BlitzSession | null>(null)
+  const [caster, setCaster] = useState<BlitzReplay | null>(null)
+  const [now, setNow] = useState(() => Date.now())
 
   const closePanels = () => {
     setActivePanel(null)
     setGuide(false)
     setSaveOpen(false)
+    setRankOpen(false)
   }
 
   const openPanel = (panel: ActivePanel) => {
     setGuide(false)
     setSaveOpen(false)
-    setActivePanel(panel)
+    setRankOpen(panel === 'pvp')
+    setActivePanel(panel === 'pvp' ? 'pvp' : panel)
   }
+
+  const actingEmpire = blitz ? (blitz.slot === 0 ? BLITZ_P1 : BLITZ_P2) : game?.playerEmpireId
 
   const dispatch = (command: Command) => {
     if (command.type === 'endTurn') playSfx('turn')
@@ -101,14 +147,150 @@ export default function App() {
     if (command.type === 'assaultBombard' || command.type === 'combatBombard') playSfx('bombard')
     if (command.type === 'assaultInvade' || command.type === 'combatInvade') playSfx('missile')
     if (command.type === 'newsChoice' || command.type === 'dismissNews') playSfx('click')
+    if (blitz && game && actingEmpire) {
+      if (command.type === 'endTurn') return
+      setGame(applyCommandAs(game, actingEmpire, command))
+      if (isReplayCommand(command)) {
+        setBlitz((prev) => (prev ? { ...prev, pending: [...prev.pending, command] } : prev))
+      }
+      return
+    }
     setGame((prev) => (prev ? applyCommand(prev, command) : prev))
   }
 
   const start = (options: NewGameOptions) => {
     playSfx('click')
+    setBlitz(null)
     setGame(createGame(options))
     setScreen('game')
     closePanels()
+  }
+
+  const beginBlitzPlay = (session: BlitzSession, draft: BlitzDraft) => {
+    const [p1, p2] = factionsFromDraft(draft)
+    const nextGame = generateBlitzGalaxy(session.seed, p1, p2)
+    const identity = loadIdentity()
+    const replay = createReplayShell(
+      session.seed,
+      session.ruleset,
+      [
+        { id: identity.id, handle: identity.handle, factionId: p1, slot: 0 },
+        { id: 'rival', handle: session.launch.kind === 'hotseat' ? 'Hotseat Rival' : 'AI Rival', factionId: p2, slot: 1 },
+      ],
+      draft,
+    )
+    setGame(viewForFog(nextGame, session.slot === 0 ? 'p1' : 'p2'))
+    setBlitz({
+      ...session,
+      draft,
+      replay,
+      pending: [],
+      locked: false,
+      deadline: Date.now() + session.ruleset.turnTimer * 1000,
+    })
+    setScreen('game')
+    closePanels()
+  }
+
+  const launchPvp = (launch: PvpLaunch) => {
+    playSfx('click')
+    if (launch.kind === 'replay') {
+      setCaster(launch.replay)
+      setScreen('caster')
+      return
+    }
+    const session: BlitzSession = {
+      launch,
+      ruleset: launch.ruleset,
+      seed: launch.kind === 'live' ? 1 : launch.seed,
+      draft: emptyDraft(),
+      slot: launch.kind === 'live' ? launch.slot : 0,
+      pending: [],
+      locked: false,
+      deadline: Date.now(),
+      replay: null,
+      dayKey: launch.kind === 'daily' ? launch.dayKey : undefined,
+    }
+    if (launch.kind === 'daily' || launch.kind === 'practice') {
+      beginBlitzPlay(session, autoDraft(launch.seed))
+      return
+    }
+    setBlitz(session)
+    setScreen('draft')
+  }
+
+  const lockBlitz = () => {
+    if (!blitz || !game || blitz.locked) return
+    playSfx('turn')
+    if (blitz.launch.kind === 'hotseat' && blitz.slot === 0) {
+      const replay = blitz.replay
+        ? { ...blitz.replay, turnActions: [...blitz.replay.turnActions, { turn: game.turn, p1: blitz.pending, p2: [] }] }
+        : null
+      setBlitz({
+        ...blitz,
+        slot: 1,
+        pending: [],
+        locked: false,
+        replay,
+        deadline: Date.now() + blitz.ruleset.turnTimer * 1000,
+      })
+      const raw = generateIfNeeded(game)
+      setGame(viewForFog(raw, 'p2'))
+      return
+    }
+    resolveLocalTurn()
+  }
+
+  const generateIfNeeded = (state: GameState): GameState => {
+    const clone = structuredClone(state)
+    clone.playerEmpireId = BLITZ_P1
+    return clone
+  }
+
+  const resolveLocalTurn = () => {
+    if (!blitz || !game) return
+    const raw = structuredClone(game)
+    raw.playerEmpireId = BLITZ_P1
+    raw.empires = raw.empires.map((e) => ({ ...e, isPlayer: e.id === BLITZ_P1 }))
+    let p1 = blitz.slot === 0 ? blitz.pending : blitz.replay?.turnActions.at(-1)?.p1 ?? []
+    let p2 = blitz.slot === 1 ? blitz.pending : []
+    if (blitz.launch.kind === 'hotseat') {
+      p1 = blitz.replay?.turnActions.at(-1)?.p1 ?? []
+      p2 = blitz.pending
+    } else if (blitz.launch.kind !== 'live') {
+      p2 = planAiBlitzCommands(raw, BLITZ_P2)
+    }
+    let next = applyCommandList(raw, BLITZ_P1, p1)
+    next = applyCommandList(next, BLITZ_P2, p2)
+    const replay = blitz.replay
+      ? {
+          ...blitz.replay,
+          turnActions:
+            blitz.launch.kind === 'hotseat' && blitz.replay.turnActions.length
+              ? blitz.replay.turnActions.map((step, i, all) =>
+                  i === all.length - 1 ? { turn: raw.turn, p1, p2 } : step,
+                )
+              : [...blitz.replay.turnActions, { turn: raw.turn, p1, p2 }],
+        }
+      : null
+    next = resolveBlitzTurn(next, blitz.ruleset)
+    const result = blitzResult(next, blitz.ruleset)
+    if (result && replay) {
+      saveLocalReplay(replay)
+      if (blitz.dayKey) {
+        const score = empireScore(next, BLITZ_P1).total
+        recordDailyResult(blitz.dayKey, score, next.turn, replay.players[0].factionId)
+      }
+    }
+    setGame(viewForFog(next, 'p1'))
+    setBlitz({
+      ...blitz,
+      slot: 0,
+      pending: [],
+      locked: Boolean(result),
+      replay,
+      deadline: Date.now() + blitz.ruleset.turnTimer * 1000,
+    })
   }
 
   const save = () => {
@@ -124,6 +306,7 @@ export default function App() {
       setSaveMsg('No save found.')
       return
     }
+    setBlitz(null)
     setGame(loaded)
     setScreen('game')
     setSaveMsg('Campaign loaded.')
@@ -138,6 +321,7 @@ export default function App() {
     }
     api.__sf = game
     api.__sfDispatch = dispatch
+    ;(api as { __sfOpenSystem?: () => void }).__sfOpenSystem = () => openPanel('system')
   }, [game])
 
   useEffect(() => {
@@ -165,10 +349,58 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  useEffect(() => {
+    if (!blitz || screen !== 'game') return
+    const id = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(id)
+  }, [blitz, screen])
+
+  useEffect(() => {
+    if (!blitz || screen !== 'game' || blitz.locked) return
+    if (now >= blitz.deadline) lockBlitz()
+  }, [now, blitz, screen])
+
+  useEffect(() => {
+    if (blitz?.launch.kind !== 'live') return
+    const identity = loadIdentity()
+    const role = blitz.launch.slot === 0 ? 'p1' : 'p2'
+    const ws = connectRoom(blitz.launch.code, identity, role, (room) => {
+      const payload = room as { game?: GameState; draft?: BlitzDraft; phase?: string }
+      if (payload.draft && !payload.draft.complete) {
+        setBlitz((prev) => (prev ? { ...prev, draft: payload.draft! } : prev))
+      }
+      if (payload.game) {
+        setGame(viewForFog(payload.game, role === 'p1' ? 'p1' : 'p2'))
+        setScreen('game')
+      }
+    })
+    return () => ws?.close()
+  }, [blitz?.launch])
+
   const galaxyState = screen === 'game' ? game : menuPreview
   const showAssault = Boolean(game?.phase === 'assault' && game.assault)
   const showCombat = Boolean(!showAssault && game?.combat && (game.phase === 'combat' || game.combat.winnerEmpireId))
   const showTactical = showCombat || showAssault
+  const timerLeft = blitz ? Math.max(0, Math.ceil((blitz.deadline - now) / 1000)) : 0
+  const scoreSelf = game && blitz ? empireScore(game, game.playerEmpireId).total : 0
+  const scoreFoe = game && blitz ? empireScore(game, game.playerEmpireId === BLITZ_P1 ? BLITZ_P2 : BLITZ_P1).total : 0
+  const hotseatLabel = blitz?.launch.kind === 'hotseat' ? `Hotseat P${blitz.slot + 1}` : blitz ? 'Blitz' : undefined
+
+  const draftHotseat = blitz?.launch.kind === 'hotseat' || !blitz
+
+  if (screen === 'caster' && caster) {
+    return (
+      <div className="app">
+        <ReplayCaster
+          replay={caster}
+          onClose={() => {
+            setCaster(null)
+            setScreen('pvp')
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="app">
@@ -227,9 +459,28 @@ export default function App() {
             onContinue={load}
             onSaveLoad={() => setSaveOpen(true)}
             onGuide={() => setGuide(true)}
+            onPvp={() => setScreen('pvp')}
           />
         ) : null}
         {screen === 'setup' ? <NewGame onBack={() => setScreen('menu')} onStart={start} /> : null}
+        {screen === 'pvp' ? (
+          <PvpHub onBack={() => setScreen('menu')} onLaunch={launchPvp} onRanks={() => setRankOpen(true)} />
+        ) : null}
+        {screen === 'draft' && blitz ? (
+          <DraftScreen
+            draft={blitz.draft}
+            slot={blitz.slot}
+            hotseat={Boolean(draftHotseat && blitz.launch.kind !== 'live')}
+            onDraft={(draft) => {
+              setBlitz({ ...blitz, draft })
+              if (draft.complete) beginBlitzPlay({ ...blitz, draft }, draft)
+            }}
+            onCancel={() => {
+              setBlitz(null)
+              setScreen('pvp')
+            }}
+          />
+        ) : null}
         {screen === 'game' && game && game.phase !== 'combat' && game.phase !== 'assault' ? (
           <HUD
             state={game}
@@ -248,6 +499,18 @@ export default function App() {
               setMusicMuted(next)
               setMusicMutedState(next)
             }}
+            blitz={
+              blitz
+                ? {
+                    timerLeft,
+                    locked: blitz.locked,
+                    scoreSelf,
+                    scoreFoe,
+                    hotseatLabel,
+                    onLock: lockBlitz,
+                  }
+                : undefined
+            }
           />
         ) : null}
         {screen === 'game' && game?.phase === 'assault' ? (
@@ -291,6 +554,7 @@ export default function App() {
             message={saveMsg}
           />
         ) : null}
+        {rankOpen || activePanel === 'pvp' ? <RankModal onClose={() => { setRankOpen(false); setActivePanel(null) }} /> : null}
         {activePanel === 'planets' && game ? (
           <PlanetsModal
             state={game}
@@ -322,8 +586,18 @@ export default function App() {
               setActivePanel(null)
               setGuide(true)
             }}
+            onPvp={() => {
+              setActivePanel(null)
+              setBlitz(null)
+              setScreen('pvp')
+            }}
+            onRanks={() => {
+              setActivePanel(null)
+              setRankOpen(true)
+            }}
             onMenu={() => {
               setActivePanel(null)
+              setBlitz(null)
               setScreen('menu')
             }}
             onClose={() => setActivePanel(null)}

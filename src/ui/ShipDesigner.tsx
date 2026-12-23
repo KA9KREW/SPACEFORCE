@@ -36,7 +36,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
 
   return (
     <div className="modal-back" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal design-modal" onClick={(e) => e.stopPropagation()}>
         <ModalHead title="Ship Designer" onClose={onClose} />
         <div className="design-grid">
           <label className="field">Hull
@@ -85,14 +85,14 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
             ))}
           </div>
         ) : null}
-        <p>HP {stats.hp.toFixed(0)} · DMG {stats.damage.toFixed(1)} · Range {stats.range} · Fuel {stats.fuel.toFixed(0)} · Space {stats.spaceUsed}/{stats.space} · Cost {stats.cost}</p>
+        <p className="design-stats">HP {stats.hp.toFixed(0)} · DMG {stats.damage.toFixed(1)} · Range {stats.range} · Fuel {stats.fuel.toFixed(0)} · Space {stats.spaceUsed}/{stats.space} · Cost {stats.cost}</p>
         {reason ? <p className="muted">{reason}</p> : null}
-        <div className="row">
+        <div className="row design-actions">
           <button className="btn primary" disabled={Boolean(reason)} onClick={() => dispatch({ type: 'saveDesign', design })}>Save Design</button>
           <button className="btn" onClick={onClose}>Close</button>
         </div>
-        <h3>Fleet Designs</h3>
-        <div className="list">
+        <h3 className="design-fleet-head">Fleet Designs</h3>
+        <div className="list design-fleet-list">
           {empire.designs.map((d) => (
             <div className="chip" key={d.id}>{d.name} · {d.hullId} · {d.specials.join(', ') || 'no specials'}</div>
           ))}
