@@ -7,15 +7,23 @@ import { createProceduralShip } from './ships'
 const loader = new GLTFLoader()
 const cache = new Map<string, THREE.Group | null>()
 
+export function resolvePublicUrl(path: string): string {
+  if (/^https?:\/\//.test(path)) return path
+  const base = import.meta.env.BASE_URL || '/'
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`
+  return `${normalizedBase}${path.replace(/^\//, '')}`
+}
+
 async function tryLoad(path: string): Promise<THREE.Group | null> {
-  if (cache.has(path)) return cache.get(path) ?? null
+  const url = resolvePublicUrl(path)
+  if (cache.has(url)) return cache.get(url) ?? null
   try {
-    const gltf = await loader.loadAsync(path)
+    const gltf = await loader.loadAsync(url)
     const root = gltf.scene
-    cache.set(path, root)
+    cache.set(url, root)
     return root
   } catch {
-    cache.set(path, null)
+    cache.set(url, null)
     return null
   }
 }

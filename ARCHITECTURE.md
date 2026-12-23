@@ -24,7 +24,7 @@ SpaceForce is a Vite + React + Three.js 4X slice. Keep the four source lanes iso
 
 `src/render/galaxyView.ts` owns the strategic WebGL scene. `combatView.ts` owns the tactical grid. Both use `WebGLRenderer` + AgX tone mapping and a half-float `EffectComposer` with `UnrealBloomPass` and `OutputPass`.
 
-Ships and planets are procedural by default. `src/data/assets.json` maps hulls and biomes to optional Meshy `.glb` files under `public/assets/models/`. `GLTFLoader` swaps them in when the file exists.
+Ships and planets are procedural by default. `src/data/assets.json` maps hulls and biomes to optional Meshy `.glb` files under `public/assets/models/`. The loader resolves those paths against `import.meta.env.BASE_URL` so GitHub Pages hosting under `/SPACEFORCE/` still finds them. `GLTFLoader` swaps them in when the file exists.
 
 ## Meshy / gltf-transform workflow
 

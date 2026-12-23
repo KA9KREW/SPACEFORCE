@@ -23,3 +23,7 @@ npm run build
 - Save / Load uses browser localStorage.
 
 See `ARCHITECTURE.md` for lane boundaries and the Meshy `.glb` pipeline.
+
+## GitHub Pages
+
+Pushes to `main` deploy the production build to https://ka9krew.github.io/SPACEFORCE/. Local `npm run dev` stays at `/`.
