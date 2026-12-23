@@ -12,6 +12,9 @@ type SfxName =
   | 'gnn'
   | 'monster'
   | 'guardian'
+  | 'research'
+  | 'spyTheft'
+  | 'salvage'
 
 let ctx: AudioContext | null = null
 let muted = false
@@ -153,6 +156,23 @@ export function playSfx(name: SfxName) {
       tone(140, 0.28, 'square', 0.07, 60)
       tone(420, 0.22, 'sawtooth', 0.06, 180)
       noiseBurst(0.18, 0.09, 300)
+      break
+    case 'research':
+      tone(523, 0.12, 'sine', 0.07)
+      window.setTimeout(() => tone(659, 0.14, 'triangle', 0.06), 90)
+      window.setTimeout(() => tone(784, 0.24, 'sine', 0.07), 180)
+      window.setTimeout(() => tone(1046, 0.28, 'triangle', 0.05), 280)
+      break
+    case 'spyTheft':
+      tone(180, 0.18, 'sawtooth', 0.05, 90)
+      window.setTimeout(() => tone(240, 0.12, 'square', 0.04), 80)
+      window.setTimeout(() => tone(720, 0.16, 'triangle', 0.05, 420), 170)
+      break
+    case 'salvage':
+      tone(196, 0.2, 'sine', 0.07)
+      window.setTimeout(() => tone(247, 0.22, 'triangle', 0.06), 70)
+      window.setTimeout(() => tone(330, 0.28, 'sine', 0.07), 150)
+      noiseBurst(0.16, 0.05, 240)
       break
     default:
       break

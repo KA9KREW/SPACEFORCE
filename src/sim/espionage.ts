@@ -1,4 +1,5 @@
 import { COUNTERINTEL_MAX, NETWORK_MAX, SPY_MISSION_BY_ID, hasTrait, type SpyMissionId } from '../data'
+import { enqueueTechCutscene, grantEmpireTech } from './cutscenes'
 import { availableTechs } from './research'
 import { setRelation, getRelation } from './diplomacy'
 import { empireById, logLine, planetById } from './query'
@@ -34,15 +35,19 @@ function rivalCounterIntel(state: GameState, empireId: string) {
   return 1 + Math.floor(empire.techs.length / 6) + (state.options.difficulty === 'hard' ? 1 : 0)
 }
 
+function stealableTechs(sourceTechs: string[], thiefTechs: string[]) {
+  return sourceTechs.filter((id) => !thiefTechs.includes(id) && id !== 'ancientRelic')
+}
+
 function stealTech(state: GameState, targetId: string, rng: Rng) {
   const player = empireById(state, state.playerEmpireId)
   const target = empireById(state, targetId)
-  const unknown = target.techs.filter((id) => !player.techs.includes(id) && id !== 'ancientRelic')
+  const unknown = stealableTechs(target.techs, player.techs)
   const pick = unknown.length ? rng.pick(unknown) : availableTechs(state, player.id)[0]?.id
-  if (!pick) return 'the labs were already aligned'
-  if (!player.techs.includes(pick)) player.techs.push(pick)
+  if (!pick) return { detail: 'the labs were already aligned', techId: null as string | null }
+  grantEmpireTech(state, player.id, pick)
   player.research += 20
-  return `stole ${pick}`
+  return { detail: `stole ${pick}`, techId: pick }
 }
 
 function sabotage(state: GameState, targetId: string, rng: Rng) {
@@ -77,6 +82,16 @@ function frameRival(state: GameState, targetId: string, rng: Rng) {
   return `framed ${empireById(state, targetId).name} against ${other.name}`
 }
 
+function maybeFrameTheft(state: GameState, targetId: string, rng: Rng) {
+  const others = state.empires.filter(
+    (e) => e.alive && !e.isPlayer && e.id !== targetId && !isHostileNpc(e.factionId),
+  )
+  if (others.length === 0 || !rng.chance(0.22)) return null
+  const other = rng.pick(others)
+  setRelation(state, targetId, other.id, getRelation(state, targetId, other.id) - 18)
+  return other.id
+}
+
 function resolveNetwork(state: GameState, network: SpyNetwork, rng: Rng) {
   const player = empireById(state, state.playerEmpireId)
   const target = empireById(state, network.targetEmpireId)
@@ -90,8 +105,23 @@ function resolveNetwork(state: GameState, network: SpyNetwork, rng: Rng) {
   const captured = !success && rng.chance(0.35 + rivalCounterIntel(state, target.id) * 0.04)
   if (success) {
     let detail = ''
-    if (network.mission === 'stealTech') detail = stealTech(state, target.id, rng)
-    else if (network.mission === 'sabotage') detail = sabotage(state, target.id, rng)
+    if (network.mission === 'stealTech') {
+      const stolen = stealTech(state, target.id, rng)
+      detail = stolen.detail
+      if (stolen.techId) {
+        const framedEmpireId = maybeFrameTheft(state, target.id, rng)
+        enqueueTechCutscene(state, {
+          kind: 'spy_theft',
+          techIds: [stolen.techId],
+          empireId: target.id,
+          framedEmpireId,
+          colonyName: null,
+          planetId: null,
+          biome: null,
+          status: framedEmpireId ? 'framed' : 'undetected',
+        })
+      }
+    } else if (network.mission === 'sabotage') detail = sabotage(state, target.id, rng)
     else detail = frameRival(state, target.id, rng)
     logLine(state, `Spy network vs ${target.name}: ${detail}.`)
     pushMilestone(state, 'spyBreakthrough', {
@@ -148,8 +178,26 @@ export function tickEspionage(state: GameState) {
       colony.factories = Math.max(0, colony.factories - 1)
       logLine(state, `${empire.name} spies sabotaged a player colony.`)
     } else if (player.techs.length > 4 && rng.chance(0.5)) {
-      logLine(state, `${empire.name} spies copied research notes.`)
-      empire.research += 18
+      const unknown = stealableTechs(player.techs, empire.techs)
+      if (unknown.length) {
+        const stolen = rng.pick(unknown)
+        grantEmpireTech(state, empire.id, stolen)
+        empire.research += 8
+        logLine(state, `${empire.name} spies stole ${stolen} from ${player.name}.`)
+        enqueueTechCutscene(state, {
+          kind: 'spy_breach',
+          techIds: [stolen],
+          empireId: empire.id,
+          framedEmpireId: null,
+          colonyName: null,
+          planetId: null,
+          biome: null,
+          status: 'breach',
+        })
+      } else {
+        empire.research += 18
+        logLine(state, `${empire.name} spies copied research notes.`)
+      }
     } else {
       setRelation(state, player.id, empire.id, getRelation(state, player.id, empire.id) - 8)
       logLine(state, `${empire.name} ran a quiet influence operation.`)

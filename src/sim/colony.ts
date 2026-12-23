@@ -1,4 +1,4 @@
-import { BIOME_DEFS, BUILDING_BY_ID, SIZE_MAX_POP } from '../data'
+import { BIOME_DEFS, BUILDING_BY_ID, SIZE_MAX_POP, TECH_BY_ID } from '../data'
 import type { BuildingId } from '../data'
 import { biomeColonizable } from './events'
 import { enqueueColonize } from './fleet'
@@ -65,20 +65,13 @@ export function canBuild(state: GameState, colony: Colony, buildingId: BuildingI
   const empire = empireById(state, colony.empireId)
   const def = BUILDING_BY_ID[buildingId]
   if (def.unique && colony.buildings.includes(buildingId)) return 'Already built'
-  if (buildingId === 'factory' && !empire.techs.includes('engineering')) return 'Requires Engineering'
-  if (buildingId === 'robotic' && !empire.techs.includes('roboticWorks')) return 'Requires Robotic Works'
-  if (buildingId === 'lab' && !empire.techs.includes('researchNet')) return 'Requires Research Network'
-  if (buildingId === 'missile' && !empire.techs.includes('missiles')) return 'Requires Missile Rack'
-  if (buildingId === 'hydroponic' && !empire.techs.includes('hydroponics')) return 'Requires Hydroponics'
-  if (buildingId === 'starbase' && !empire.techs.includes('reinforcedHull')) return 'Requires Reinforced Hull'
-  if (buildingId === 'battlestation' && !colony.buildings.includes('starbase')) return 'Requires Star Base'
-  if (buildingId === 'battlestation' && !empire.techs.includes('capitalHull')) return 'Requires Capital Hull'
-  if (buildingId === 'starFortress' && !colony.buildings.includes('battlestation')) return 'Requires Battle Station'
-  if (buildingId === 'starFortress' && !empire.techs.includes('titanHull')) return 'Requires Titan Hull'
-  if (buildingId === 'planetaryShield' && !empire.techs.includes('planetaryBarrier')) return 'Requires Planetary Barrier'
-  if (buildingId === 'gravityGenerator' && !empire.techs.includes('gravityControl') && !empire.techs.includes('terraforming')) {
-    return 'Requires Gravity Control'
+  if (def.requiredTech && !empire.techs.includes(def.requiredTech)) {
+    if (!(buildingId === 'gravityGenerator' && empire.techs.includes('terraforming'))) {
+      return `Requires ${TECH_BY_ID[def.requiredTech]?.name ?? def.requiredTech}`
+    }
   }
+  if (buildingId === 'battlestation' && !colony.buildings.includes('starbase')) return 'Requires Star Base'
+  if (buildingId === 'starFortress' && !colony.buildings.includes('battlestation')) return 'Requires Battle Station'
   if (buildingId === 'colonyBase') {
     const star = starById(state, colony.starId)
     const open = star.planets.some((planet) => {
@@ -154,10 +147,13 @@ export function colonyOutput(state: GameState, colony: Colony) {
   const pop = Math.max(1, colony.pop)
   const plague = colony.plagueTurns > 0 ? 0.7 : 1
   const g = gravityPenalty(empire, planet, colony)
-  const industry = pop * (1 + factories * 0.35) * special.industry * bonus.industry * fx.industry * (1 + gov.industry) * plague * g
-  const research = pop * (0.4 + labs * 0.35) * special.research * bonus.research * fx.research * (1 + gov.research)
+  const pollution = Math.max(0, factories - 2) * 0.06
+  const pollutionMul = colony.buildings.includes('pollutionProcessor') ? 1 - pollution * 0.5 : 1 - pollution
+  const morale = colony.buildings.includes('holoSimulator') ? 1.12 : 1
+  const industry = pop * (1 + factories * 0.35) * special.industry * bonus.industry * fx.industry * (1 + gov.industry) * plague * g * pollutionMul * morale
+  const research = pop * (0.4 + labs * 0.35) * special.research * bonus.research * fx.research * (1 + gov.research) * (colony.buildings.includes('supercomputer') ? 1.35 : 1) * (colony.buildings.includes('holoSimulator') ? 1.08 : 1)
   const food = pop * biome.food * bonus.food + farms * 2
-  const credits = 2 + pop * 0.4 + special.credits
+  const credits = (2 + pop * 0.4 + special.credits) * (colony.buildings.includes('spaceport') ? 1.5 : 1)
   const need = colonyFoodNeed(colony)
   return { industry, research, food, credits, factories, gravity: g, foodNeed: need, foodNet: food - need }
 }
@@ -181,7 +177,7 @@ export function tickColony(state: GameState, colony: Colony) {
 
   const gov = governorBonus(state, colony)
   const growth =
-    (0.12 + colony.food / Math.max(8, colony.maxPop * 6)) * bonus.growth * fx.growth * (1 + gov.growth) * gravityPenalty(empire, planet, colony)
+    (0.12 + colony.food / Math.max(8, colony.maxPop * 6)) * bonus.growth * fx.growth * (1 + gov.growth) * gravityPenalty(empire, planet, colony) * (colony.buildings.includes('cloningCenter') ? 1.3 : 1)
   if (colony.pop < colony.maxPop) colony.pop = Math.min(colony.maxPop, colony.pop + growth)
   colony.food = Math.max(0, colony.food - colony.pop * 0.4)
 

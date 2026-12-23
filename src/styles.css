@@ -799,3 +799,303 @@ select, input[type="number"] {
   .freighter-bar { margin-bottom: 4px; font-size: 11px; }
   .planets-table-wrap { max-height: 42dvh; }
 }
+
+.cutscene-back {
+  position: absolute; inset: 0;
+  z-index: calc(var(--z-modal) + 8);
+  display: grid; place-items: center;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: rgba(2, 5, 12, 0.78);
+  overflow: hidden;
+}
+.cutscene-planet {
+  position: absolute; inset: 0;
+  background-size: cover; background-position: center;
+  filter: saturate(1.05) contrast(1.08) brightness(0.55);
+}
+.cutscene-stage {
+  position: relative;
+  width: min(1080px, 96vw);
+  height: min(680px, calc(100dvh - 16px));
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
+  display: grid;
+  grid-template-columns: minmax(240px, 0.9fr) 1.2fr;
+  overflow: hidden;
+  background: var(--gunmetal);
+  border: 1px solid var(--bezel);
+  box-shadow:
+    0 24px 70px rgba(0,0,0,0.5),
+    inset 0 1px 0 rgba(255,255,255,0.16),
+    inset 0 0 0 1px rgba(126,231,255,0.08);
+}
+.cutscene-stage::before {
+  content: '';
+  position: absolute; inset: 5px; pointer-events: none; z-index: 3;
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) top left / 16px 1.5px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top left / 1.5px 16px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top right / 16px 1.5px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top right / 1.5px 16px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom left / 16px 1.5px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom left / 1.5px 16px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom right / 16px 1.5px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom right / 1.5px 16px no-repeat;
+}
+.cutscene-viewport { position: relative; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
+.cutscene-planet-fill {
+  position: absolute; inset: 0;
+  background-size: cover; background-position: center;
+  filter: saturate(1.08) contrast(1.05);
+}
+.cutscene-canvas { position: relative; z-index: 1; width: 100%; height: 100%; display: block; background: radial-gradient(circle at 50% 42%, rgba(30,70,110,0.35), rgba(3,6,15,0.92)); }
+.cutscene-spy_theft .cutscene-canvas,
+.cutscene-spy_breach .cutscene-canvas { background: radial-gradient(circle at 50% 40%, rgba(80,16,24,0.45), rgba(3,6,15,0.95)); }
+.cutscene-invasion_salvage .cutscene-canvas { background: linear-gradient(180deg, rgba(3,6,15,0.12), rgba(40,12,6,0.38)); }
+.cutscene-body {
+  position: relative; z-index: 2;
+  min-width: 0; min-height: 0;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  padding: 18px 18px 14px;
+  background: linear-gradient(180deg, rgba(8,14,28,0.55), rgba(6,10,20,0.88));
+}
+.cutscene-kicker {
+  font-family: Orbitron, sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-size: 11px;
+}
+.cutscene-title {
+  font-family: Orbitron, sans-serif;
+  letter-spacing: 0.1em;
+  margin: 6px 0 8px;
+  font-size: clamp(18px, 2.4vw, 28px);
+  color: #eaf9ff;
+  text-shadow: 0 0 18px rgba(126,231,255,0.35);
+}
+.cutscene-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cutscene-empire, .cutscene-pill, .cutscene-field, .cutscene-tier, .cutscene-unlocks span {
+  border: 1px solid var(--line);
+  padding: 3px 8px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cutscene-pill.status-undetected { border-color: #7ef0ff88; color: var(--cyan); }
+.cutscene-pill.status-framed { border-color: #f4c56a88; color: var(--gold); }
+.cutscene-pill.status-breach { border-color: #ff6b7a88; color: var(--danger); }
+.cutscene-cards { display: grid; gap: 8px; min-height: 0; overflow: auto; flex: 1; }
+.cutscene-cards.multi { grid-template-columns: 1fr 1fr; }
+.cutscene-card {
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.03);
+  padding: 10px;
+  min-width: 0;
+}
+.cutscene-card header { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.cutscene-card b { font-family: Orbitron, sans-serif; letter-spacing: 0.06em; }
+.cutscene-card p { margin: 0 0 8px; }
+.cutscene-unlocks { display: flex; flex-wrap: wrap; gap: 4px; }
+.cutscene-unlocks span { color: var(--cyan); background: rgba(126,240,255,0.06); }
+.cutscene-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cutscene-actions .btn { flex: 1 1 120px; white-space: nowrap; }
+.cutscene-hint { margin-top: 6px; font-size: 11px; letter-spacing: 0.06em; }
+
+.assault-cinema {
+  position: absolute; inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: stretch;
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  background: rgba(2, 5, 12, 0.72);
+}
+.assault-cinema-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  padding: 10px 12px 8px;
+  background: var(--gunmetal);
+  border: 1px solid var(--bezel);
+  box-shadow:
+    0 20px 60px rgba(0,0,0,0.42),
+    inset 0 1px 0 rgba(255,255,255,0.16),
+    inset 0 0 0 1px rgba(126,231,255,0.08);
+  overflow: hidden;
+}
+.assault-cinema-frame::before {
+  content: '';
+  position: absolute; inset: 5px; pointer-events: none; z-index: 2;
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) top left / 16px 1.5px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top left / 1.5px 16px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top right / 16px 1.5px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top right / 1.5px 16px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom left / 16px 1.5px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom left / 1.5px 16px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom right / 16px 1.5px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom right / 1.5px 16px no-repeat;
+  opacity: 0.85;
+}
+.assault-cinema-head {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  flex: 0 0 auto; margin-bottom: 6px;
+}
+.assault-cinema-head h2 {
+  margin: 0; font-family: Orbitron, sans-serif; letter-spacing: 0.1em; font-size: 18px;
+}
+.assault-kicker {
+  color: var(--gold); letter-spacing: 0.14em; text-transform: uppercase; font-size: 11px;
+}
+.assault-speed { display: flex; gap: 6px; }
+.assault-speed .btn, .assault-actions .btn { min-height: 36px; padding: 4px 10px; }
+.assault-stage {
+  position: relative; flex: 1 1 auto; min-height: 0;
+  overflow: hidden; background: #03060f; border: 1px solid var(--line);
+}
+.assault-planetscape {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center 62%;
+}
+.assault-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(3,6,15,0.42), rgba(3,6,15,0.04) 38%, rgba(3,6,15,0.55)),
+    radial-gradient(ellipse at center, transparent 46%, rgba(3,6,15,0.5) 100%);
+}
+.assault-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.assault-banner {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
+  font-family: Orbitron, sans-serif; letter-spacing: 0.16em;
+  font-size: clamp(16px, 3.4vw, 32px);
+  color: #f4c56a; text-shadow: 0 0 18px rgba(244,197,106,0.7), 0 2px 10px #000;
+  background: rgba(3,6,15,0.62); border: 1px solid var(--gold);
+  padding: 8px 16px; white-space: nowrap; z-index: 3;
+}
+.assault-telemetry, .assault-battle-tele {
+  display: grid; gap: 6px; flex: 0 0 auto; margin-top: 6px;
+}
+.assault-telemetry { grid-template-columns: repeat(4, 1fr); }
+.assault-telemetry div, .assault-side, .assault-mods {
+  border: 1px solid var(--line); background: rgba(3,6,15,0.45); padding: 4px 8px;
+}
+.assault-telemetry span, .assault-mods em {
+  display: block; color: var(--muted); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-style: normal;
+}
+.assault-telemetry b, .assault-side b { font-family: Orbitron, sans-serif; font-size: 16px; }
+.assault-battle-tele { grid-template-columns: 0.9fr 1.4fr 0.9fr; align-items: stretch; }
+.assault-side { display: grid; gap: 2px; }
+.assault-side.right { text-align: right; }
+.assault-side i { display: block; height: 7px; }
+.assault-mods { display: grid; gap: 2px; font-size: 12px; }
+.assault-mods div { display: grid; grid-template-columns: 1.1fr 0.9fr 0.9fr; gap: 6px; align-items: baseline; }
+.assault-mods em { color: var(--muted); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-style: normal; }
+.assault-power { color: var(--cyan); margin-top: 2px; }
+.assault-log { flex: 0 0 auto; font-size: 12px; min-height: 16px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.assault-actions { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 auto; margin-top: 6px; }
+
+@media (max-width: 960px), (max-height: 520px) {
+  .cutscene-stage {
+    width: min(100%, 98vw);
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);
+    grid-template-columns: minmax(180px, 0.78fr) 1.22fr;
+  }
+  .cutscene-body { padding: 8px 10px; }
+  .cutscene-title { font-size: 15px; margin: 2px 0 4px; letter-spacing: 0.06em; }
+  .cutscene-kicker { font-size: 9px; }
+  .cutscene-card { padding: 6px; }
+  .cutscene-card p { font-size: 11px; margin-bottom: 4px; }
+  .cutscene-empire, .cutscene-pill, .cutscene-field, .cutscene-tier, .cutscene-unlocks span { font-size: 10px; padding: 2px 6px; }
+  .cutscene-actions { margin-top: 6px; gap: 4px; }
+  .cutscene-actions .btn { min-height: 28px; font-size: 10px; padding: 2px 6px; flex-basis: 90px; white-space: nowrap; }
+  .cutscene-hint { display: none; }
+  .cutscene-cards.multi { grid-template-columns: 1fr 1fr; }
+  .assault-cinema { padding: 4px; }
+  .assault-cinema-frame { padding: 6px 8px 4px; }
+  .assault-cinema-head h2 { font-size: 13px; }
+  .assault-kicker { font-size: 9px; }
+  .assault-cinema-head .muted { font-size: 10px; }
+  .assault-speed .btn, .assault-actions .btn { min-height: 28px; padding: 2px 8px; font-size: 11px; }
+  .assault-telemetry { grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 4px; }
+  .assault-telemetry div, .assault-side, .assault-mods { padding: 2px 5px; }
+  .assault-telemetry span, .assault-mods em { font-size: 9px; }
+  .assault-telemetry b, .assault-side b { font-size: 12px; }
+  .assault-battle-tele { grid-template-columns: 0.8fr 1.5fr 0.8fr; gap: 4px; margin-top: 4px; }
+  .assault-mods { font-size: 10px; }
+  .assault-mods em { font-size: 9px; }
+  .assault-log { font-size: 10px; margin-top: 2px; }
+  .assault-actions { margin-top: 4px; }
+  .assault-banner { font-size: 14px; padding: 4px 10px; }
+}
+
+.colony-surface-view {
+  position: relative; overflow: hidden; background: #03060f;
+  border: 1px solid var(--line);
+  height: min(42dvh, 280px);
+}
+.assault-stage .colony-surface-view { position: absolute; inset: 0; height: 100%; border: 0; }
+.colony-surface-biome, .founding-biome, .ending-art, .council-art, .gnn-studio img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.colony-surface-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(3,6,15,0.12), rgba(3,6,15,0.08) 40%, rgba(3,6,15,0.45));
+}
+.colony-shield-dome {
+  position: absolute; left: 8%; right: 8%; top: 18%; height: 58%;
+  border: 2px solid rgba(126,231,255,0.7);
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0;
+  box-shadow: 0 0 24px rgba(126,231,255,0.35), inset 0 0 30px rgba(126,231,255,0.12);
+  pointer-events: none;
+}
+.colony-civic-lights { position: absolute; inset: 0; pointer-events: none; }
+.colony-civic-lights i {
+  position: absolute; width: 5px; height: 5px; border-radius: 50%;
+  background: #ffe08a; box-shadow: 0 0 8px #f4c56a;
+}
+.colony-sprite {
+  position: absolute; transform: translate(-50%, -80%);
+  background: none; border: 0; padding: 0; min-height: 0;
+  clip-path: none; box-shadow: none;
+}
+.colony-sprite img { width: 100%; height: auto; display: block; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.45)); }
+.colony-sprite-tip {
+  position: absolute; left: 8px; bottom: 8px; z-index: 40;
+  background: rgba(3,6,15,0.82); border: 1px solid var(--line);
+  padding: 3px 8px; font-size: 12px;
+}
+.gnn-broadcast { width: min(920px, 96vw); }
+.gnn-studio { height: 180px; overflow: hidden; border: 1px solid var(--line); }
+.council-broadcast .gnn-studio { height: 200px; }
+.ending-overlay, .founding-cutscene {
+  position: absolute; inset: 0; z-index: 80;
+  display: grid; place-items: center;
+  background: rgba(2,5,12,0.55);
+}
+.ending-art, .founding-biome { position: absolute; inset: 0; }
+.ending-card, .founding-card {
+  position: relative; z-index: 2;
+  width: min(520px, 92vw);
+  padding: 18px;
+  background: var(--gunmetal);
+  border: 1px solid var(--bezel);
+  text-align: center;
+}
+.ending-stats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 14px; }
+.ending-stats span { border: 1px solid var(--line); padding: 3px 8px; font-size: 12px; }
+.founding-base {
+  position: absolute; left: 50%; bottom: 18%;
+  width: min(180px, 28vw); transform: translateX(-50%);
+  filter: drop-shadow(0 10px 16px rgba(0,0,0,0.5));
+  z-index: 1;
+}
+
+@media (max-width: 960px), (max-height: 520px) {
+  .colony-surface-view { height: min(28dvh, 120px); }
+  .gnn-studio, .council-broadcast .gnn-studio { height: 92px; }
+  .ending-card, .founding-card { padding: 10px; }
+  .founding-base { width: min(110px, 22vw); bottom: 22%; }
+}

@@ -33,7 +33,10 @@ import {
 import { loadIdentity } from './net/identity'
 import { saveLocalReplay } from './net/local'
 import { connectRoom } from './net/socket'
-import { AssaultHUD } from './ui/AssaultHUD'
+import { cinemaDemoKind, createAssaultCinemaDemo } from './ui/assaultCinemaModel'
+import { ColonyFoundingCutscene } from './ui/ColonyFoundingCutscene'
+import { EndingOverlay } from './ui/EndingOverlay'
+import { PlanetaryAssaultCinema } from './ui/PlanetaryAssaultCinema'
 import { ColonizeModal } from './ui/ColonizeModal'
 import { ColonySurfaceModal } from './ui/ColonySurfaceModal'
 import { CombatCanvas, type CombatCanvasHandle } from './ui/CombatCanvas'
@@ -59,6 +62,7 @@ import { ReplayCaster } from './ui/ReplayCaster'
 import { RotateBanner } from './ui/RotateBanner'
 import { SaveLoad } from './ui/SaveLoad'
 import { ShipDesigner } from './ui/ShipDesigner'
+import { TechCutsceneModal } from './ui/TechCutsceneModal'
 import { TechModal } from './ui/TechModal'
 import { TurnSummary } from './ui/TurnSummary'
 import './styles.css'
@@ -89,8 +93,9 @@ function readSave(): GameState | null {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('menu')
-  const [game, setGame] = useState<GameState | null>(null)
+  const [demoCinema, setDemoCinema] = useState(() => cinemaDemoKind())
+  const [screen, setScreen] = useState<Screen>(demoCinema ? 'game' : 'menu')
+  const [game, setGame] = useState<GameState | null>(() => (demoCinema ? createAssaultCinemaDemo() : null))
   const [menuPreview] = useState(() =>
     createGame({
       seed: 42,
@@ -110,13 +115,15 @@ export default function App() {
   const [hasSave, setHasSave] = useState(() => Boolean(localStorage.getItem(SAVE_KEY)))
   const [sfxMuted, setSfxMutedState] = useState(false)
   const [musicMuted, setMusicMutedState] = useState(false)
-  const [bombardPulse, setBombardPulse] = useState(0)
-  const [invadePulse, setInvadePulse] = useState(0)
   const [blitz, setBlitz] = useState<BlitzSession | null>(null)
   const [caster, setCaster] = useState<BlitzReplay | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [focusStarId, setFocusStarId] = useState<string | null>(null)
   const [focusNonce, setFocusNonce] = useState(0)
+  const [skipCutscenes, setSkipCutscenes] = useState(() => localStorage.getItem('spaceforce-skip-cutscenes') === '1')
+  const [openTechAfterCutscene, setOpenTechAfterCutscene] = useState(false)
+  const [founding, setFounding] = useState<{ planetName: string; biome: string } | null>(null)
+  const knownColonies = useRef<Set<string> | null>(null)
   const combatViewRef = useRef<CombatCanvasHandle | null>(null)
 
   const closePanels = () => {
@@ -171,6 +178,8 @@ export default function App() {
     setBlitz(null)
     setGame(createGame(options))
     setScreen('game')
+    knownColonies.current = null
+    setFounding(null)
     closePanels()
   }
 
@@ -317,6 +326,8 @@ export default function App() {
     setBlitz(null)
     setGame(loaded)
     setScreen('game')
+    knownColonies.current = null
+    setFounding(null)
     setSaveMsg('Campaign loaded.')
     setSaveOpen(false)
     setActivePanel(null)
@@ -330,6 +341,21 @@ export default function App() {
     api.__sf = game
     api.__sfDispatch = dispatch
     ;(api as { __sfOpenSystem?: () => void }).__sfOpenSystem = () => openPanel('system')
+    ;(api as { __sfDemoCinema?: (kind?: 'bombard' | 'invade') => void }).__sfDemoCinema = (kind = 'bombard') => {
+      const next = createAssaultCinemaDemo()
+      setDemoCinema(kind)
+      setGame(next)
+      setScreen('game')
+      const url = new URL(window.location.href)
+      url.searchParams.set('cinema', kind)
+      window.history.replaceState({}, '', url)
+    }
+    ;(api as { __sfPreviewCutscene?: (scene: GameState['pendingTechCutscene']) => void }).__sfPreviewCutscene = (scene) => {
+      setGame((prev) => {
+        if (!prev || !scene) return prev
+        return { ...prev, pendingNews: null, pendingTechCutscene: scene, techCutsceneQueue: [] }
+      })
+    }
   }, [game])
 
   useEffect(() => {
@@ -338,6 +364,43 @@ export default function App() {
       setActivePanel(null)
     }
   }, [game?.pendingNews?.id])
+
+  useEffect(() => {
+    if (!game) {
+      knownColonies.current = null
+      return
+    }
+    const ids = game.colonies.filter((c) => c.empireId === game.playerEmpireId).map((c) => c.id)
+    if (!knownColonies.current) {
+      knownColonies.current = new Set(ids)
+      return
+    }
+    const fresh = game.colonies.find((c) => c.empireId === game.playerEmpireId && !knownColonies.current!.has(c.id))
+    knownColonies.current = new Set(ids)
+    if (!fresh) return
+    const planet = game.stars.flatMap((s) => s.planets).find((p) => p.id === fresh.planetId)
+    setFounding({ planetName: planet?.name ?? 'New Colony', biome: planet?.biome ?? 'terran' })
+  }, [game])
+
+  useEffect(() => {
+    const scene = game?.pendingTechCutscene
+    if (!scene) return
+    if (skipCutscenes) {
+      dispatch({ type: 'skipTechCutscenes' })
+      return
+    }
+    setActivePanel(null)
+    if (scene.kind === 'research') playSfx('research')
+    else if (scene.kind === 'invasion_salvage') playSfx('salvage')
+    else playSfx('spyTheft')
+  }, [game?.pendingTechCutscene?.id, skipCutscenes])
+
+  useEffect(() => {
+    if (!openTechAfterCutscene) return
+    if (game?.pendingTechCutscene) return
+    setActivePanel('tech')
+    setOpenTechAfterCutscene(false)
+  }, [openTechAfterCutscene, game?.pendingTechCutscene])
 
   useEffect(() => {
     const tactical = game?.phase === 'combat' || game?.phase === 'assault' || Boolean(game?.combat?.winnerEmpireId)
@@ -356,11 +419,12 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      if (game?.pendingTechCutscene) return
       if (ev.key === 'Escape') closePanels()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [game?.pendingTechCutscene])
 
   useEffect(() => {
     if (!blitz || screen !== 'game') return
@@ -393,7 +457,7 @@ export default function App() {
   const galaxyState = screen === 'game' ? game : menuPreview
   const showAssault = Boolean(game?.phase === 'assault' && game.assault)
   const showCombat = Boolean(!showAssault && game?.combat && (game.phase === 'combat' || game.combat.winnerEmpireId))
-  const showTactical = showCombat || showAssault
+  const showTactical = showCombat
   const timerLeft = blitz ? Math.max(0, Math.ceil((blitz.deadline - now) / 1000)) : 0
   const scoreSelf = game && blitz ? empireScore(game, game.playerEmpireId).total : 0
   const scoreFoe = game && blitz ? empireScore(game, game.playerEmpireId === BLITZ_P1 ? BLITZ_P2 : BLITZ_P1).total : 0
@@ -422,9 +486,9 @@ export default function App() {
           ref={combatViewRef}
           game={game}
           combat={showCombat ? game.combat : null}
-          assault={showAssault ? game.assault : null}
-          bombardPulse={bombardPulse}
-          invadePulse={invadePulse}
+          assault={null}
+          bombardPulse={0}
+          invadePulse={0}
           onShip={(shipId) => {
             const combat = game.combat
             if (!combat) return
@@ -543,18 +607,7 @@ export default function App() {
           />
         ) : null}
         {screen === 'game' && game?.phase === 'assault' ? (
-          <AssaultHUD
-            state={game}
-            dispatch={dispatch}
-            onBombard={() => {
-              setBombardPulse((n) => n + 1)
-              dispatch({ type: 'assaultBombard' })
-            }}
-            onInvade={() => {
-              setInvadePulse((n) => n + 1)
-              dispatch({ type: 'assaultInvade' })
-            }}
-          />
+          <PlanetaryAssaultCinema state={game} dispatch={dispatch} demo={demoCinema} />
         ) : null}
         {screen === 'game' && game && showCombat ? (
           <CombatHUD
@@ -600,7 +653,7 @@ export default function App() {
         {activePanel === 'surface' && game ? (
           <ColonySurfaceModal state={game} dispatch={dispatch} onClose={() => setActivePanel(null)} />
         ) : null}
-        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && (game.pendingColonizeStarId || game.pendingColonize) ? (
+        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && !game.pendingTechCutscene && (game.pendingColonizeStarId || game.pendingColonize) ? (
           <ColonizeModal
             state={game}
             dispatch={dispatch}
@@ -608,7 +661,7 @@ export default function App() {
             onColonized={() => setActivePanel('surface')}
           />
         ) : null}
-        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && !activePanel && !game.pendingColonizeStarId ? (
+        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && !game.pendingTechCutscene && !activePanel && !game.pendingColonizeStarId ? (
           <TurnSummary
             state={game}
             dispatch={dispatch}
@@ -667,8 +720,33 @@ export default function App() {
             onClose={() => setActivePanel(null)}
           />
         ) : null}
-        {screen === 'game' && game?.pendingNews && game.phase !== 'combat' && game.phase !== 'assault' ? (
+        {screen === 'game' && game?.pendingNews && !game.pendingTechCutscene && game.phase !== 'combat' && game.phase !== 'assault' ? (
           <NewsModal state={game} dispatch={dispatch} />
+        ) : null}
+        {screen === 'game' && game?.pendingTechCutscene && game.phase !== 'combat' && game.phase !== 'assault' ? (
+          <TechCutsceneModal
+            state={game}
+            dispatch={dispatch}
+            skipAll={skipCutscenes}
+            onSkipAll={(next) => {
+              setSkipCutscenes(next)
+              localStorage.setItem('spaceforce-skip-cutscenes', next ? '1' : '0')
+            }}
+            onChooseTech={() => setOpenTechAfterCutscene(true)}
+          />
+        ) : null}
+        {screen === 'game' && founding ? (
+          <ColonyFoundingCutscene planetName={founding.planetName} biome={founding.biome} onSkip={() => setFounding(null)} />
+        ) : null}
+        {screen === 'game' && game && (game.phase === 'victory' || game.phase === 'defeat' || game.phase === 'council' || game.phase === 'crisis') ? (
+          <EndingOverlay
+            state={game}
+            onMenu={() => {
+              setGame(null)
+              setBlitz(null)
+              setScreen('menu')
+            }}
+          />
         ) : null}
       </div>
     </div>

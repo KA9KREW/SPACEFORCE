@@ -362,6 +362,21 @@ export type CrisisState = {
   lastRaidTurn: number
 }
 
+export type TechCutsceneKind = 'research' | 'spy_theft' | 'spy_breach' | 'invasion_salvage'
+export type TechCutsceneStatus = 'undetected' | 'framed' | 'breach'
+
+export type TechCutscene = {
+  id: string
+  kind: TechCutsceneKind
+  techIds: string[]
+  empireId: string | null
+  framedEmpireId: string | null
+  colonyName: string | null
+  planetId: string | null
+  biome: BiomeId | null
+  status: TechCutsceneStatus | null
+}
+
 export type GameState = {
   version: 1
   seed: number
@@ -404,6 +419,8 @@ export type GameState = {
   pendingColonize: PendingColonize | null
   pendingColonizeQueue: PendingColonize[]
   colonistTransits: ColonistTransit[]
+  pendingTechCutscene: TechCutscene | null
+  techCutsceneQueue: TechCutscene[]
 }
 
 export type Command =
@@ -456,3 +473,5 @@ export type Command =
   | { type: 'assignAdmiral'; leaderId: string; fleetId: string | null }
   | { type: 'assignGovernor'; leaderId: string; colonyId: string | null }
   | { type: 'refitFleet'; fleetId: string; designId: string }
+  | { type: 'dismissTechCutscene' }
+  | { type: 'skipTechCutscenes' }

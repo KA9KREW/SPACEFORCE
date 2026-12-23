@@ -4,6 +4,7 @@ import { bankCombatStats, designBanks, normalizeDesign } from './design'
 import { grantCrisisVictory } from './invaders'
 import { grantVaultReward } from './monsters'
 import { Rng } from './rng'
+import { captureColonyWorld } from './assault'
 import { admiralBonus, designStats, empireById, logLine, starById } from './query'
 import { techEffects } from './techEffects'
 import type { CombatFx, CombatMount, CombatObstacle, CombatShip, CombatState, Fleet, GameState, ShipDesign } from './types'
@@ -896,8 +897,7 @@ export function combatInvade(state: GameState) {
     combat.log.unshift('No assault-capable ships.')
     return
   }
-  colony.empireId = state.playerEmpireId
-  colony.pop = Math.max(1, Math.round(colony.pop * 0.6))
+  captureColonyWorld(state, colony, state.playerEmpireId, colony.pop)
   combat.log.unshift('Ground invasion captures the colony.')
 }
 
