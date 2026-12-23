@@ -1,6 +1,6 @@
-import { BIOME_DEFS, BUILDING_BY_ID, HULL_BY_ID, SIZE_MAX_POP } from '../data'
+import { BIOME_DEFS, BUILDING_BY_ID, SIZE_MAX_POP } from '../data'
 import type { BuildingId } from '../data'
-import { colonyById, empireById, factionBonuses, governorBonus, logLine, lowGPenalty, planetById, planetYield } from './query'
+import { colonyById, designStats, empireById, factionBonuses, governorBonus, logLine, lowGPenalty, planetById, planetYield } from './query'
 import { pushSummary } from './summary'
 import { techEffects } from './techEffects'
 import type { Colony, GameState, SliderKey, Sliders } from './types'
@@ -239,8 +239,7 @@ function spawnShip(state: GameState, colony: Colony, designId: string) {
     }
     state.fleets.push(fleet)
   }
-  const hull = HULL_BY_ID[design.hullId]
-  const hp = hull.hp + techEffects(empire).armor
+  const hp = Math.round(designStats(design, empire).hp)
   fleet.ships.push({
     id: `shp-${state.nextId++}`,
     designId,

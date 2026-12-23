@@ -1,7 +1,10 @@
 import type {
   BiomeId,
   BuildingId,
+  ArmorId,
+  ChassisStyle,
   ComponentId,
+  ComputerId,
   FactionId,
   HullId,
   InvaderUnitKind,
@@ -13,6 +16,7 @@ import type {
   SpectralClass,
   SpyMissionId,
   TraitId,
+  WeaponModId,
 } from '../data'
 
 export type GalaxySize = 'small' | 'medium' | 'large'
@@ -88,14 +92,24 @@ export type Colony = {
   governorId: string | null
 }
 
+export type WeaponBank = {
+  weaponId: ComponentId
+  count: number
+  mods: WeaponModId[]
+}
+
 export type ShipDesign = {
   id: string
   name: string
   hullId: HullId
   weapons: ComponentId[]
+  weaponBanks?: WeaponBank[]
   shield: ComponentId | null
   drive: ComponentId
   specials: ComponentId[]
+  chassisStyle?: ChassisStyle
+  armor?: ArmorId
+  computer?: ComputerId
 }
 
 export type Ship = {
@@ -144,6 +158,14 @@ export type CombatMount = {
   range: number
   missile: boolean
   fired: boolean
+  count: number
+  shots: number
+  mods: WeaponModId[]
+  armorPiercing: boolean
+  pointDefense: boolean
+  arc360: boolean
+  autoFire: boolean
+  beam: boolean
 }
 
 export type CombatFx = {
@@ -161,6 +183,7 @@ export type CombatShip = {
   shipId: string
   empireId: string
   hullId: HullId
+  chassisStyle?: ChassisStyle
   unitKind: UnitKind
   name: string
   x: number
@@ -356,6 +379,7 @@ export type Command =
   | { type: 'rushBuild'; colonyId: string }
   | { type: 'setResearch'; techId: string }
   | { type: 'saveDesign'; design: ShipDesign }
+  | { type: 'deleteDesign'; designId: string }
   | { type: 'moveFleet'; fleetId: string; starId: string }
   | { type: 'colonize'; fleetId: string; planetId: string }
   | { type: 'terraform'; colonyId: string }

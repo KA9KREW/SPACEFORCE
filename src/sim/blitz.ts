@@ -14,7 +14,7 @@ import { canBuild, defaultSliders, tickColony } from './colony'
 import { autoResolveCombat, detectCombats } from './combat'
 import { emptyCrisis, emptyEspionage, makeLeaderPool } from './leaders'
 import { applyCommand } from './game'
-import { dist, fleetFuel } from './query'
+import { designStats, dist, fleetFuel } from './query'
 import { tickResearch } from './research'
 import { Rng, hashSeed } from './rng'
 import { starterDesigns } from './ships'
@@ -167,7 +167,7 @@ function spawnFleet(state: GameState, empire: Empire, star: Star): Fleet {
     admiralId: null,
     ships: (['scout', 'colony', 'destroyer'] as const).map((hullId) => {
       const design = empire.designs.find((d) => d.hullId === hullId) ?? empire.designs[0]!
-      const hp = hullId === 'destroyer' ? 22 : hullId === 'colony' ? 12 : 8
+      const hp = Math.round(designStats(design, empire).hp)
       return { id: `shp-${state.nextId++}`, designId: design.id, hullId, hp, maxHp: hp, unitKind: 'ship' as const }
     }),
   }

@@ -24,7 +24,7 @@ import { defaultSliders } from './colony'
 import { emptyCrisis, emptyEspionage, makeLeaderPool } from './leaders'
 import { placeAncientVault } from './monsters'
 import { pushMilestone } from './news'
-import { dist } from './query'
+import { designStats, dist } from './query'
 import { Rng } from './rng'
 import { starterDesigns } from './ships'
 import type { Empire, Fleet, GalaxySize, GameState, NewGameOptions, Planet, Star } from './types'
@@ -216,7 +216,7 @@ function spawnFleet(state: GameState, empire: Empire, star: Star, hulls: Array<'
     admiralId: null,
     ships: hulls.map((hullId) => {
       const design = empire.designs.find((d) => d.hullId === hullId) ?? empire.designs[0]!
-      const hp = hullId === 'destroyer' ? 22 : hullId === 'colony' ? 12 : 8
+      const hp = Math.round(designStats(design, empire).hp)
       return { id: `shp-${state.nextId++}`, designId: design.id, hullId, hp, maxHp: hp, unitKind: 'ship' as const }
     }),
   }

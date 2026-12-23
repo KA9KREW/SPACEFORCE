@@ -264,7 +264,7 @@ export function createCombatView(
           ? await loadInvaderMesh(ship.unitKind)
           : ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'starbase' && ship.unitKind !== 'missileBase'
             ? await loadMonsterMesh(ship.unitKind as 'guardian' | 'shard' | 'leviathan')
-            : await loadShipMesh(ship.hullId, empire?.color ?? '#fff')
+            : await loadShipMesh(ship.hullId, empire?.color ?? '#fff', ship.chassisStyle ?? 0)
       const scale = ship.unitKind === 'rift' ? 1.28 : ship.unitKind === 'starbase' ? 1.12 : ship.unitKind === 'missileBase' ? 0.92 : ship.unitKind && ship.unitKind !== 'ship' ? 1.18 : 1.02
       mesh.scale.setScalar(scale)
       mesh.userData.baseScale = scale
@@ -604,6 +604,7 @@ export function createCombatView(
         shipId: s.id,
         empireId: next.attackerEmpireId,
         hullId: s.hullId,
+        chassisStyle: game.empires.find((e) => e.id === next.attackerEmpireId)?.designs.find((d) => d.id === s.designId)?.chassisStyle ?? 0,
         name: s.hullId,
         x: 1 + (i % 3),
         y: Math.min(COMBAT_HEIGHT - 1, 4 + Math.floor(i / 3)),

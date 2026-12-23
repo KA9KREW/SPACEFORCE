@@ -10,6 +10,8 @@ SpaceForce is a Vite + React + Three.js 4X slice. Keep the four source lanes iso
 
 Pass 6 adds MOO2 turn summaries, planet surface home screens, ship-by-ship tactical initiative, and a Web Audio music sequencer in `src/audio/music.ts`. Random events wait through a 10-turn grace period, then fire on a 12–18 turn cooldown.
 
+The ship designer now stores MOO2-style weapon banks, armor, battle computers, and a `chassisStyle` look on each `ShipDesign`. Legacy saves that only have `weapons: ComponentId[]` hydrate into banks on load.
+
 Techs, random events, GNN milestone copy, and monster stats live in `src/data/`. The sim owns research unlocks, the seeded event engine, news queues, vault placement, and monster movement.
 | Sim | `src/sim/` | `src/data/` | React, Three.js, DOM |
 | Render | `src/render/` | `src/data/`, `src/sim/` types | React UI state |
@@ -30,7 +32,7 @@ Pass 5 adds `src/sim/blitz.ts` (mirrored 1v1 galaxy, draft, simultaneous turns, 
 
 `src/render/galaxyView.ts` owns the strategic WebGL scene. `combatView.ts` owns the 22×14 tactical grid, asteroid obstacles, and combat camera pan/zoom. Both use `WebGLRenderer` + AgX tone mapping and a half-float `EffectComposer` with `UnrealBloomPass` and `OutputPass`.
 
-Ships and planets are procedural by default. `src/data/assets.json` maps hulls and biomes to optional Meshy `.glb` files under `public/assets/models/`. The loader resolves those paths against `import.meta.env.BASE_URL` so GitHub Pages hosting under `/SPACEFORCE/` still finds them. `GLTFLoader` swaps them in when the file exists.
+Ships and planets are procedural by default. `src/data/assets.json` maps hulls, chassis variants (`destroyer-1`), and biomes to optional Meshy `.glb` files under `public/assets/models/`. The loader resolves those paths against `import.meta.env.BASE_URL` so GitHub Pages hosting under `/SPACEFORCE/` still finds them. `GLTFLoader` swaps them in when the file exists. Missing variant files fall back to the hull default, then to one of four procedural silhouettes.
 
 ## Meshy / gltf-transform workflow
 

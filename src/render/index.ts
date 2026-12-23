@@ -1,4 +1,5 @@
 export { createGalaxyView } from './galaxyView'
 export { createCombatView } from './combatView'
 export { createPlanetPreview } from './planetPreview'
+export { createShipPreview } from './shipPreview'
 export { createInvaderMesh, createRiftMesh } from './invaders'

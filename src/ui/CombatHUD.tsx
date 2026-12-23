@@ -16,7 +16,8 @@ export function CombatHUD({ state, dispatch, onDismiss, onFit, onCenter }: Props
   const target = combat.ships.find((s) => s.id === combat.targetShipId)
   const playerTurn = Boolean(active && active.empireId === state.playerEmpireId && !combat.winnerEmpireId)
   const dist = active && target ? Math.abs(active.x - target.x) + Math.abs(active.y - target.y) : 0
-  const hit = active && target ? combatHitChance(active, target, dist, active.range) : 0
+  const readyMount = active?.mounts.find((m) => !m.fired)
+  const hit = active && target ? combatHitChance(active, target, dist, readyMount?.range ?? active.range, readyMount) : 0
   const expected = active && target ? combatExpectedDamage(active, target) : 0
   const specialLabel = active?.cloakReady ? (active.cloaked ? 'CLOAK ON' : 'CLOAK') : active?.tractor ? 'TRACTOR' : active?.repair ? 'REPAIR' : 'SPECIAL'
   const logLine = combat.log[0]
@@ -90,7 +91,7 @@ export function CombatHUD({ state, dispatch, onDismiss, onFit, onCenter }: Props
                     disabled={!playerTurn || !target || mount.fired || !inRange}
                     onClick={() => active && target && dispatch({ type: 'combatFire', shipId: active.id, targetId: target.id, mountIndex: index })}
                   >
-                    {COMPONENT_BY_ID[mount.id]?.name ?? mount.name}
+                    {mount.name || COMPONENT_BY_ID[mount.id]?.name}
                     {mount.fired ? ' · spent' : inRange ? ' · ready' : ' · out'}
                   </button>
                 )
