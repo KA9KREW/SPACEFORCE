@@ -7,6 +7,9 @@ type SfxName =
   | 'shield'
   | 'explode'
   | 'bombard'
+  | 'gnn'
+  | 'monster'
+  | 'guardian'
 
 let ctx: AudioContext | null = null
 let muted = false
@@ -94,6 +97,21 @@ export function playSfx(name: SfxName) {
     case 'bombard':
       tone(140, 0.32, 'sawtooth', 0.08, 50)
       noiseBurst(0.28, 0.14, 200)
+      break
+    case 'gnn':
+      tone(660, 0.1, 'square', 0.05)
+      tone(880, 0.14, 'triangle', 0.06)
+      tone(1320, 0.22, 'sine', 0.05, 990)
+      break
+    case 'monster':
+      tone(90, 0.35, 'sawtooth', 0.08, 40)
+      noiseBurst(0.22, 0.1, 180)
+      tone(210, 0.18, 'square', 0.05, 70)
+      break
+    case 'guardian':
+      tone(140, 0.28, 'triangle', 0.07, 420)
+      tone(520, 0.2, 'sine', 0.06, 180)
+      noiseBurst(0.16, 0.08, 500)
       break
     default:
       break

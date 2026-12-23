@@ -14,6 +14,7 @@ export function beginAssault(state: GameState, fleetId: string, planetId: string
   if (enemyFleet) return
   const missileBases = colony.buildings.filter((b) => b === 'missile').length
   const starBases = colony.buildings.filter((b) => b === 'starbase').length
+  const shielded = colony.buildings.includes('planetaryShield')
   state.assault = {
     starId: planet.starId,
     planetId: planet.id,
@@ -21,7 +22,7 @@ export function beginAssault(state: GameState, fleetId: string, planetId: string
     attackerEmpireId: fleet.empireId,
     defenderEmpireId: colony.empireId,
     attackerFleetId: fleet.id,
-    defense: 8 + missileBases * 10 + starBases * 16 + colony.pop,
+    defense: 8 + missileBases * 10 + starBases * 16 + colony.pop + (shielded ? 18 : 0),
     pop: colony.pop,
     missileBases,
     starBases,
@@ -66,7 +67,10 @@ export function assaultBombard(state: GameState) {
   if (!fleet) return
   fireDefenses(state)
   if (state.assault?.resolved) return
-  const power = fleet.ships.reduce((sum, s) => sum + (s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4), 0)
+  let power = fleet.ships.reduce((sum, s) => sum + (s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4), 0)
+  const attacker = empireById(state, assault.attackerEmpireId)
+  power = Math.round(power * (1 + (attacker.techs.includes('disruptor') ? 0.2 : attacker.techs.includes('neutron') ? 0.16 : attacker.techs.includes('plasma') ? 0.12 : 0)))
+  if (colonyById(state, assault.colonyId).buildings.includes('planetaryShield')) power = Math.round(power * 0.5)
   assault.defense = Math.max(0, assault.defense - power)
   assault.pop = Math.max(0, assault.pop - Math.max(1, Math.round(power / 6)))
   assault.bombarded = true
@@ -129,7 +133,7 @@ function autoAssault(state: GameState) {
 export function checkEnd(state: GameState): GameState['phase'] {
   const playerColonies = state.colonies.filter((c) => c.empireId === state.playerEmpireId)
   if (playerColonies.length === 0) return 'defeat'
-  const enemies = state.empires.filter((e) => !e.isPlayer && e.factionId !== 'remnant' && e.alive)
+  const enemies = state.empires.filter((e) => !e.isPlayer && e.factionId !== 'remnant' && e.factionId !== 'ancient' && e.factionId !== 'monster' && e.alive)
   const enemyColonies = state.colonies.filter((c) => enemies.some((e) => e.id === c.empireId))
   if (enemyColonies.length === 0) return 'victory'
   return 'galaxy'

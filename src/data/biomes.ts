@@ -20,18 +20,19 @@ export type BiomeDef = {
   habitability: number
   food: number
   colonizable: boolean
+  envTier: 0 | 1 | 2 | 3
 }
 
 export const BIOME_DEFS: Record<BiomeId, BiomeDef> = {
-  terran: { id: 'terran', name: 'Terran', color: '#3d8f5a', atmosphere: '#7ec8ff', habitability: 1, food: 1.2, colonizable: true },
-  ocean: { id: 'ocean', name: 'Ocean', color: '#1d6fa8', atmosphere: '#8ad4ff', habitability: 0.9, food: 1.15, colonizable: true },
-  arid: { id: 'arid', name: 'Arid', color: '#c4924a', atmosphere: '#e8c48a', habitability: 0.75, food: 0.85, colonizable: true },
-  tundra: { id: 'tundra', name: 'Tundra', color: '#8fb4c9', atmosphere: '#d7eef8', habitability: 0.7, food: 0.8, colonizable: true },
-  barren: { id: 'barren', name: 'Barren', color: '#8a8178', atmosphere: '#b0aaa4', habitability: 0.45, food: 0.45, colonizable: true },
-  toxic: { id: 'toxic', name: 'Toxic', color: '#7aa03a', atmosphere: '#c6e36a', habitability: 0.35, food: 0.4, colonizable: true },
-  radiated: { id: 'radiated', name: 'Radiated', color: '#b85cff', atmosphere: '#e0a0ff', habitability: 0.3, food: 0.3, colonizable: true },
-  inferno: { id: 'inferno', name: 'Inferno', color: '#c43b1d', atmosphere: '#ff8a4a', habitability: 0.2, food: 0.2, colonizable: true },
-  gas: { id: 'gas', name: 'Gas Giant', color: '#d2a15a', atmosphere: '#f0d2a0', habitability: 0, food: 0, colonizable: false },
+  terran: { id: 'terran', name: 'Terran', color: '#3d8f5a', atmosphere: '#7ec8ff', habitability: 1, food: 1.2, colonizable: true, envTier: 0 },
+  ocean: { id: 'ocean', name: 'Ocean', color: '#1d6fa8', atmosphere: '#8ad4ff', habitability: 0.9, food: 1.15, colonizable: true, envTier: 0 },
+  arid: { id: 'arid', name: 'Arid', color: '#c4924a', atmosphere: '#e8c48a', habitability: 0.75, food: 0.85, colonizable: true, envTier: 0 },
+  tundra: { id: 'tundra', name: 'Tundra', color: '#8fb4c9', atmosphere: '#d7eef8', habitability: 0.7, food: 0.8, colonizable: true, envTier: 0 },
+  barren: { id: 'barren', name: 'Barren', color: '#8a8178', atmosphere: '#b0aaa4', habitability: 0.45, food: 0.45, colonizable: true, envTier: 1 },
+  toxic: { id: 'toxic', name: 'Toxic', color: '#7aa03a', atmosphere: '#c6e36a', habitability: 0.35, food: 0.4, colonizable: true, envTier: 1 },
+  radiated: { id: 'radiated', name: 'Radiated', color: '#b85cff', atmosphere: '#e0a0ff', habitability: 0.3, food: 0.3, colonizable: true, envTier: 2 },
+  inferno: { id: 'inferno', name: 'Inferno', color: '#c43b1d', atmosphere: '#ff8a4a', habitability: 0.2, food: 0.2, colonizable: true, envTier: 2 },
+  gas: { id: 'gas', name: 'Gas Giant', color: '#d2a15a', atmosphere: '#f0d2a0', habitability: 0, food: 0, colonizable: false, envTier: 3 },
 }
 
 export const SPECIALS = [

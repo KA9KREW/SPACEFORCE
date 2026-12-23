@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { BIOME_DEFS, BUILDINGS, BUILDING_BY_ID, SPECIAL_DEFS } from '../data'
 import {
   SLIDER_KEYS,
+  biomeLockReason,
   canBuild,
   colonyOutput,
   dist,
   fleetFuel,
+  vaultLocked,
   type Command,
   type GameState,
   type SliderKey,
@@ -70,6 +72,8 @@ export function ColonyPanel({ state, dispatch }: Props) {
         {tab === 'colony' && colony && colony.empireId === state.playerEmpireId ? (
           <>
             <div className="muted">Population {colony.pop.toFixed(1)} / {colony.maxPop}</div>
+            {colony.plague > 0 ? <div className="muted">Plague outbreak · {colony.plague.toFixed(1)} cycles remaining</div> : null}
+            {planet ? <div className="muted">Terraform {planet.terraform.toFixed(1)} / 3</div> : null}
             <div className="muted">
               Output I{colonyOutput(state, colony).industry.toFixed(1)} · R{colonyOutput(state, colony).research.toFixed(1)}
             </div>
@@ -150,10 +154,17 @@ export function ColonyPanel({ state, dispatch }: Props) {
                 )
               })}
             </div>
-            {playerFleets[0] && planet && !planet.colonyId ? (
+            {star.vault && vaultLocked(state, star.id) ? <p className="muted">Ancient Vault sealed. Defeat the Guardian to land.</p> : null}
+            {player && planet && biomeLockReason(player, planet.biome) && !planet.colonyId ? (
+              <p className="muted">{biomeLockReason(player, planet.biome)}</p>
+            ) : null}
+            {playerFleets[0] && planet && !planet.colonyId && !vaultLocked(state, star.id) ? (
               <button className="btn gold" onClick={() => dispatch({ type: 'colonize', fleetId: playerFleets[0]!.id, planetId: planet.id })}>
                 Colonize {planet.name}
               </button>
+            ) : null}
+            {colony && colony.empireId === state.playerEmpireId && player?.techs.includes('terraforming') ? (
+              <button className="btn" onClick={() => dispatch({ type: 'terraform', colonyId: colony.id })}>Terraform World (20)</button>
             ) : null}
             {playerFleets[0] && colony && colony.empireId !== state.playerEmpireId ? (
               <button className="btn danger" onClick={() => dispatch({ type: 'beginAssault', fleetId: playerFleets[0]!.id, planetId: colony.planetId })}>

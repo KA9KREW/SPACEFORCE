@@ -1,30 +1,29 @@
-import { COMPONENT_BY_ID } from '../data'
+import { ANCIENT_EMPIRE_ID, COMPONENT_BY_ID, MONSTER_EMPIRE_ID } from '../data'
+import { empireMods } from './bonuses'
+import { onGuardianDefeated } from './monsters'
 import { Rng } from './rng'
-import { designStats, empireById, logLine, starById } from './query'
+import { empireById, logLine, shipCombatStats, starById } from './query'
 import type { CombatShip, CombatState, Fleet, GameState } from './types'
 
 function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, x: number, y: number): CombatShip {
   const ship = fleet.ships[shipIndex]!
-  const empire = empireById(state, fleet.empireId)
-  const design = empire.designs.find((d) => d.id === ship.designId)
-  const stats = design ? designStats(design) : { hp: ship.maxHp, shields: 4, damage: 4, range: 3, speed: 2 }
-  const weapon = design?.weapons[0] ?? 'laser'
+  const stats = shipCombatStats(state, fleet.empireId, ship.designId, ship.hullId, ship.hp, ship.maxHp)
   return {
     id: `cbt-${ship.id}`,
     shipId: ship.id,
     empireId: fleet.empireId,
     hullId: ship.hullId,
-    name: design?.name ?? ship.hullId,
+    name: stats.name,
     x,
     y,
     hp: ship.hp,
     maxHp: ship.maxHp,
     shields: stats.shields,
     maxShields: stats.shields,
-    damage: stats.damage * (empire.factionId === 'varkhul' ? 1.25 : 1),
+    damage: stats.damage,
     range: stats.range,
-    move: Math.max(2, Math.round(stats.speed)),
-    weapon,
+    move: stats.move,
+    weapon: stats.weapon,
     moved: false,
     fired: false,
   }
@@ -101,7 +100,12 @@ export function combatFire(state: GameState, shipId: string, targetId: string) {
   const dist = Math.abs(ship.x - target.x) + Math.abs(ship.y - target.y)
   if (dist > ship.range) return
   const rng = new Rng(state.rngState)
-  const hit = rng.chance(0.82)
+  const attacker = state.empires.find((e) => e.id === ship.empireId)
+  const defender = state.empires.find((e) => e.id === target.empireId)
+  const atkMods = attacker ? empireMods(attacker) : null
+  const defMods = defender ? empireMods(defender) : null
+  const hitChance = Math.max(0.28, Math.min(0.96, 0.74 + (atkMods?.accuracy ?? 0) - (defMods?.ecm ?? 0)))
+  const hit = rng.chance(hitChance)
   state.rngState = rng.state
   ship.fired = true
   if (!hit) {
@@ -154,6 +158,8 @@ function applyCombatResults(state: GameState) {
   state.fleets = state.fleets.filter((f) => f.ships.length > 0)
   const winner = empireById(state, combat.winnerEmpireId)
   logLine(state, `${winner.name} won the battle at ${starById(state, combat.starId).name}.`)
+  const loserId = combat.winnerEmpireId === combat.attackerEmpireId ? combat.defenderEmpireId : combat.attackerEmpireId
+  if (loserId === ANCIENT_EMPIRE_ID) onGuardianDefeated(state, combat.winnerEmpireId)
   if (combat.playerInvolved) {
     state.phase = 'galaxy'
   }
@@ -263,7 +269,11 @@ export function combatBombard(state: GameState) {
   }
   const fleet = state.fleets.find((f) => f.empireId === state.playerEmpireId && f.starId === combat.starId)
   if (!fleet) return
-  const power = fleet.ships.reduce((sum, s) => sum + (s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4), 0)
+  const player = empireById(state, state.playerEmpireId)
+  const mods = empireMods(player)
+  let power = fleet.ships.reduce((sum, s) => sum + (s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4), 0)
+  power = Math.round(power * (1 + mods.bombard))
+  if (colony.buildings.includes('planetaryShield')) power = Math.round(power * 0.45)
   colony.pop = Math.max(0, colony.pop - Math.max(1, Math.round(power / 6)))
   combat.log.unshift(`Orbital bombardment strikes the colony for ${power}.`)
 }
@@ -296,8 +306,9 @@ export function detectCombats(state: GameState) {
     const empires = [...new Set(fleets.map((f) => f.empireId))]
     if (empires.length < 2) continue
     const playerHere = empires.includes(state.playerEmpireId)
+    const hostileNpc = empires.find((id) => id === ANCIENT_EMPIRE_ID || id === MONSTER_EMPIRE_ID)
     const attacker = playerHere ? state.playerEmpireId : empires[0]!
-    const defender = empires.find((id) => id !== attacker) ?? empires[1]!
+    const defender = hostileNpc && hostileNpc !== attacker ? hostileNpc : (empires.find((id) => id !== attacker) ?? empires[1]!)
     startCombat(state, starId, attacker, defender)
     if (state.phase === 'combat') return
   }

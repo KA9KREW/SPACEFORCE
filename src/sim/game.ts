@@ -1,5 +1,5 @@
 import { generateGame } from './galaxy'
-import { cancelQueue, queueBuilding, setSlider } from './colony'
+import { cancelQueue, queueBuilding, setSlider, terraformColony } from './colony'
 import { colonize, moveFleet } from './fleet'
 import { setResearch } from './research'
 import { queueShip, saveDesign } from './ships'
@@ -16,6 +16,8 @@ import {
 } from './combat'
 import { assaultBombard, assaultInvade, assaultLeave, beginAssault, maybeOfferAssault } from './assault'
 import { applyDiplomacy, callCouncil } from './diplomacy'
+import { applyNewsChoice } from './events'
+import { dismissNews } from './news'
 import { cloneState } from './ids'
 import { endTurn } from './turn'
 import type { Command, GameState, NewGameOptions } from './types'
@@ -56,6 +58,15 @@ export function applyCommand(state: GameState, command: Command): GameState {
       break
     case 'colonize':
       colonize(next, command.fleetId, command.planetId)
+      break
+    case 'terraform':
+      terraformColony(next, command.colonyId)
+      break
+    case 'dismissNews':
+      dismissNews(next)
+      break
+    case 'newsChoice':
+      applyNewsChoice(next, command.choiceId)
       break
     case 'endTurn':
       endTurn(next)
@@ -128,6 +139,18 @@ export function deserializeGame(raw: string): GameState {
   parsed.treaties ??= []
   parsed.metEmpireIds ??= []
   parsed.councilCooldown ??= 0
+  parsed.newsLog ??= []
+  parsed.pendingNews ??= null
+  parsed.newsQueue ??= []
+  parsed.firedEvents ??= []
+  parsed.ancientVaultStarId ??= null
+  parsed.ancientVaultConquered ??= false
+  parsed.monstersSpawned ??= 0
+  for (const star of parsed.stars) {
+    star.vault ??= false
+    for (const planet of star.planets) planet.terraform ??= 0
+  }
+  for (const colony of parsed.colonies) colony.plague ??= 0
   return parsed
 }
 

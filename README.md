@@ -1,6 +1,6 @@
 # SpaceForce
 
-A playable v0.1 vertical slice of an original 4X space strategy game: explore a generated galaxy, manage colonies with five production sliders, research tech, design ships, and fight tactical battles.
+A playable 4X space strategy game: explore a generated galaxy, manage colonies with five production sliders, research a six-field tech tree, design ships, follow GNN broadcasts, hunt space monsters, and fight tactical battles.
 
 ## Run
 
@@ -18,6 +18,7 @@ npm run build
 
 - New Game: pick a faction, galaxy size, opponents, and difficulty.
 - Click stars, drag colony sliders, queue buildings and ships, then End Turn.
+- Open Tech for the six research fields. News Log reviews GNN broadcasts.
 - Select a fleet and click a destination inside its fuel ring.
 - Hostile fleets at the same star open tactical combat.
 - Save / Load uses browser localStorage.

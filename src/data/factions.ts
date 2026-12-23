@@ -100,3 +100,5 @@ export const FACTION_BY_ID: Record<FactionId, FactionDef> = Object.fromEntries(
 
 export const REMNANT_EMPIRE_ID = 'remnant'
 export const REMNANT_COLOR = '#c9a227'
+
+export type EmpireKind = FactionId | 'remnant' | 'ancient' | 'monster'

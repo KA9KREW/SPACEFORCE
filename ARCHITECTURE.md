@@ -6,7 +6,7 @@ SpaceForce is a Vite + React + Three.js 4X slice. Keep the four source lanes iso
 
 | Lane | Path | May import | Must not import |
 | --- | --- | --- | --- |
-| Data | `src/data/` | nothing from sim/render/ui | React, Three.js |
+| Data | `src/data/` | nothing from sim/render/ui | React, Three.js. Catalogs include techs, events, monsters, and `assets.json`. |
 | Sim | `src/sim/` | `src/data/` | React, Three.js, DOM |
 | Render | `src/render/` | `src/data/`, `src/sim/` types | React UI state |
 | UI | `src/ui/`, `src/App.tsx` | all of the above | direct WebGL calls |

@@ -1,4 +1,5 @@
-import { BIOME_DEFS, COMPONENT_BY_ID, FACTION_BY_ID, HULL_BY_ID, SPECIAL_DEFS } from '../data'
+import { BIOME_DEFS, COMPONENT_BY_ID, FACTION_BY_ID, HULL_BY_ID, MONSTER_BY_HULL, SPECIAL_DEFS, isMonsterHull } from '../data'
+import { empireMods } from './bonuses'
 import type { Colony, Empire, Fleet, GameState, Planet, ShipDesign, Star } from './types'
 
 export function empireById(state: GameState, id: string): Empire {
@@ -47,23 +48,25 @@ export function dist(a: { x: number; y: number }, b: { x: number; y: number }): 
   return Math.hypot(dx, dy)
 }
 
-export function designStats(design: ShipDesign) {
+export function designStats(design: ShipDesign, empire?: Empire) {
   const hull = HULL_BY_ID[design.hullId]
   const drive = COMPONENT_BY_ID[design.drive]
   const shield = design.shield ? COMPONENT_BY_ID[design.shield] : null
   const weapons = design.weapons.map((id) => COMPONENT_BY_ID[id])
   const damage = weapons.reduce((sum, w) => sum + (w.damage ?? 0), 0)
   const range = weapons.reduce((max, w) => Math.max(max, w.range ?? 0), 2)
-  const speed = hull.speed * (drive.speed ?? 1)
-  const fuel = drive.fuel ?? 16
-  const cost =
+  const mods = empire ? empireMods(empire) : null
+  const speed = hull.speed * (drive.speed ?? 1) * (1 + (mods?.speed ?? 0))
+  const fuel = (drive.fuel ?? 16) + (mods?.fuel ?? 0)
+  const rawCost =
     hull.cost +
     (drive.cost ?? 0) +
     (shield?.cost ?? 0) +
     weapons.reduce((sum, w) => sum + w.cost, 0) +
     design.specials.reduce((sum, id) => sum + COMPONENT_BY_ID[id].cost, 0)
+  const cost = Math.max(8, Math.round(rawCost * (1 - Math.min(0.35, mods?.shipCost ?? 0))))
   return {
-    hp: hull.hp + (shield?.shield ?? 0) * 0.25,
+    hp: Math.round((hull.hp + (shield?.shield ?? 0) * 0.25) * (1 + (mods?.armor ?? 0))),
     shields: shield?.shield ?? 0,
     damage: Math.max(2, damage),
     range: Math.max(2, range),
@@ -79,12 +82,41 @@ export function designStats(design: ShipDesign) {
   }
 }
 
+export function shipCombatStats(state: GameState, empireId: string, designId: string, hullId: ShipDesign['hullId'], hp: number, maxHp: number) {
+  const monster = isMonsterHull(hullId) ? MONSTER_BY_HULL[hullId] ?? null : null
+  if (monster) {
+    return {
+      hp,
+      maxHp,
+      shields: monster.shields,
+      damage: monster.damage,
+      range: monster.range,
+      move: monster.move,
+      weapon: 'disruptor' as const,
+      name: monster.name,
+    }
+  }
+  const empire = empireById(state, empireId)
+  const design = empire.designs.find((d) => d.id === designId)
+  const stats = design ? designStats(design, empire) : { hp: maxHp, shields: 4, damage: 4, range: 3, speed: 2 }
+  return {
+    hp,
+    maxHp,
+    shields: stats.shields,
+    damage: stats.damage * (empire.factionId === 'varkhul' ? 1.25 : 1),
+    range: stats.range,
+    move: Math.max(2, Math.round(stats.speed)),
+    weapon: design?.weapons[0] ?? 'laser',
+    name: design?.name ?? hullId,
+  }
+}
+
 export function fleetSpeed(state: GameState, fleet: Fleet): number {
   const empire = empireById(state, fleet.empireId)
   let slowest = 99
   for (const ship of fleet.ships) {
     const design = empire.designs.find((d) => d.id === ship.designId)
-    const speed = design ? designStats(design).speed : HULL_BY_ID[ship.hullId].speed
+    const speed = design ? designStats(design, empire).speed : HULL_BY_ID[ship.hullId].speed
     slowest = Math.min(slowest, speed)
   }
   return slowest === 99 ? 2 : slowest
@@ -95,7 +127,7 @@ export function fleetFuel(state: GameState, fleet: Fleet): number {
   let range = 99
   for (const ship of fleet.ships) {
     const design = empire.designs.find((d) => d.id === ship.designId)
-    const fuel = design ? designStats(design).fuel : 16
+    const fuel = design ? designStats(design, empire).fuel : 16
     range = Math.min(range, fuel)
   }
   return range === 99 ? 16 : range
@@ -107,7 +139,7 @@ export function colonyOwner(state: GameState, starId: string): Empire | undefine
 }
 
 export function factionBonuses(empire: Empire) {
-  if (empire.factionId === 'remnant') {
+  if (empire.factionId === 'remnant' || empire.factionId === 'ancient' || empire.factionId === 'monster') {
     return { growth: 1, industry: 1, research: 1, combat: 1, diplomacy: 1, food: 1 }
   }
   return FACTION_BY_ID[empire.factionId].bonuses

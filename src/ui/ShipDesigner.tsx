@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { COMPONENTS, HULLS, type ComponentId, type HullId } from '../data'
+import { COMPONENTS, PLAYABLE_HULLS, type ComponentId, type HullId } from '../data'
 import { designLegal, designStats, hullUnlocked, type Command, type GameState, type ShipDesign } from '../sim'
 
 type Props = { state: GameState; dispatch: (c: Command) => void; onClose: () => void }
@@ -22,7 +22,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
     }),
     [drive, empire.id, hullId, shield, weapon],
   )
-  const stats = designStats(design)
+  const stats = designStats(design, empire)
   const reason = designLegal(state, empire.id, design)
 
   return (
@@ -32,7 +32,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
         <div className="design-grid">
           <label className="field">Hull
             <select value={hullId} onChange={(e) => setHullId(e.target.value as HullId)}>
-              {HULLS.map((h) => (
+              {PLAYABLE_HULLS.map((h) => (
                 <option key={h.id} value={h.id} disabled={!hullUnlocked(empire.techs, h.id)}>{h.name}</option>
               ))}
             </select>
@@ -40,7 +40,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
           <label className="field">Weapon
             <select value={weapon} onChange={(e) => setWeapon(e.target.value as ComponentId)}>
               {COMPONENTS.filter((c) => c.kind === 'weapon').map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id} disabled={Boolean(c.requiredTech && !empire.techs.includes(c.requiredTech))}>{c.name}</option>
               ))}
             </select>
           </label>
@@ -48,14 +48,14 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
             <select value={shield} onChange={(e) => setShield(e.target.value as ComponentId | '')}>
               <option value="">None</option>
               {COMPONENTS.filter((c) => c.kind === 'shield').map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id} disabled={Boolean(c.requiredTech && !empire.techs.includes(c.requiredTech))}>{c.name}</option>
               ))}
             </select>
           </label>
           <label className="field">Drive
             <select value={drive} onChange={(e) => setDrive(e.target.value as ComponentId)}>
               {COMPONENTS.filter((c) => c.kind === 'drive').map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id} disabled={Boolean(c.requiredTech && !empire.techs.includes(c.requiredTech))}>{c.name}</option>
               ))}
             </select>
           </label>

@@ -1,3 +1,5 @@
+import { maybeBroadcastCouncil } from './events'
+import { pushNews } from './news'
 import { empireById, logLine } from './query'
 import type { GameState, TreatyKind } from './types'
 
@@ -23,7 +25,17 @@ export function meetEmpire(state: GameState, empireId: string) {
   if (!state.metEmpireIds.includes(empireId)) {
     state.metEmpireIds.push(empireId)
     const empire = state.empires.find((e) => e.id === empireId)
-    if (empire) logLine(state, `First contact with ${empire.name}.`)
+    if (empire && empire.factionId !== 'ancient' && empire.factionId !== 'monster' && empire.factionId !== 'remnant') {
+      logLine(state, `First contact with ${empire.name}.`)
+      pushNews(state, 'firstContact', {
+        title: `First Contact: ${empire.name}`,
+        body: `Translation lattices lock with ${empire.name}. A new flag now has a name, a voice, and a place on the council rolls.`,
+        impact: `Diplomatic channels open with ${empire.name}.`,
+        payload: { empireId },
+      })
+    } else if (empire) {
+      logLine(state, `Contact: ${empire.name}.`)
+    }
   }
 }
 
@@ -49,6 +61,12 @@ export function applyDiplomacy(state: GameState, empireId: string, action: 'trad
     state.treaties.push({ a: player, b: empireId, kind: 'war' })
     setRelation(state, player, empireId, Math.min(rel, -40))
     logLine(state, `War declared on ${other.name}.`)
+    pushNews(state, 'warDeclared', {
+      title: `War with ${other.name}`,
+      body: `The lane treaties with ${other.name} are ash. Fleets are already plotting intercept courses.`,
+      impact: `War state is active against ${other.name}.`,
+      payload: { empireId },
+    })
   } else if (action === 'peace') {
     state.treaties = state.treaties.filter((t) => t.kind !== 'war' || !((t.a === player && t.b === empireId) || (t.a === empireId && t.b === player)))
     setRelation(state, player, empireId, Math.max(rel, -5))
@@ -83,7 +101,9 @@ export function callCouncil(state: GameState) {
     if (rel >= 20 || trade) yes += 1
   }
   state.councilCooldown = 8
-  logLine(state, `Galactic Council vote: ${yes}/${voters.length} in favor.`)
+  const summary = `Galactic Council vote: ${yes}/${voters.length} in favor.`
+  logLine(state, summary)
+  maybeBroadcastCouncil(state, summary)
   if (yes > voters.length / 2) {
     state.phase = 'council'
   }

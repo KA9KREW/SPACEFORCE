@@ -8,6 +8,7 @@ import type { StarLabel } from './labels'
 import { createNebula, tickNebula } from './nebula'
 import { createPostStack, createRenderer, type PostStack } from './postfx'
 import { createStarfield, parallaxStarfield, tickStarfield } from './starfield'
+import { tickMonster } from './monsters'
 import { tickShip } from './ships'
 
 export type GalaxyViewHandle = {
@@ -254,7 +255,11 @@ export function createGalaxyView(
     starNodes.forEach((node, i) => {
       node.group.children[1]!.scale.setScalar(1 + Math.sin(t * 1.6 + i) * 0.08)
     })
-    fleetRoot.children.forEach((child) => tickShip(child as THREE.Group, t))
+    fleetRoot.children.forEach((child) => {
+      const group = child as THREE.Group
+      if (group.userData.kind === 'monster') tickMonster(group, t)
+      else tickShip(group, t)
+    })
     emitLabels()
     post?.render()
   }
