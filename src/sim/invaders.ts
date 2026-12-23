@@ -83,7 +83,7 @@ export function openRift(state: GameState) {
   state.crisis.opened = true
   state.crisis.portalStarId = star.id
   state.crisis.portalAlive = true
-  spawnInvaderFleet(state, star, 'rift', 'Invader Rift Portal', ['invader', 'invader'])
+  spawnInvaderFleet(state, star, 'rift', 'Invader Rift Portal', ['raider', 'invaderCruiser'])
   const player = state.empires.find((e) => e.id === state.playerEmpireId)
   if (player && !player.knownStars.includes(star.id)) player.knownStars.push(star.id)
   pushMilestone(state, 'riftOpened', {
@@ -114,7 +114,9 @@ export function spawnRaid(state: GameState) {
   const prey = nearestPlayerStar(state, portal)
   if (!prey) return
   const rng = new Rng(state.rngState)
-  const fleet = spawnInvaderFleet(state, portal, 'invader', 'Rift Raid', rng.chance(0.5) ? ['invader'] : [])
+  const tier: InvaderUnitKind = state.crisis.raids >= 4 ? 'dreadnought' : state.crisis.raids >= 2 ? 'invaderCruiser' : 'raider'
+  const extras: InvaderUnitKind[] = rng.chance(0.5) ? [tier === 'dreadnought' ? 'invaderCruiser' : 'raider'] : []
+  const fleet = spawnInvaderFleet(state, portal, tier, 'Rift Raid', extras)
   state.rngState = rng.state
   fleet.destStarId = prey.id
   fleet.eta = Math.max(1, Math.ceil(dist(portal, prey) / 16))

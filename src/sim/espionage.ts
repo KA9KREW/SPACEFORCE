@@ -50,9 +50,9 @@ function sabotage(state: GameState, targetId: string, rng: Rng) {
   if (colonies.length === 0) return 'found no industry to wreck'
   const colony = rng.pick(colonies)
   const planet = planetById(state, colony.planetId)
-  if (colony.buildings.includes('starbase') && rng.chance(0.45)) {
-    colony.buildings = colony.buildings.filter((b) => b !== 'starbase')
-    return `destroyed the star base at ${planet.name}`
+  if ((colony.buildings.includes('starFortress') || colony.buildings.includes('battlestation') || colony.buildings.includes('starbase')) && rng.chance(0.45)) {
+    colony.buildings = colony.buildings.filter((b) => b !== 'starbase' && b !== 'battlestation' && b !== 'starFortress')
+    return `destroyed the orbital defenses at ${planet.name}`
   }
   if (colony.buildings.includes('missile')) {
     colony.buildings = colony.buildings.filter((b) => b !== 'missile')

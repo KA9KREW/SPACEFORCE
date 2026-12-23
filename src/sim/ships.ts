@@ -119,7 +119,7 @@ export function canRefitAt(state: GameState, fleetId: string): string | null {
   if (fleet.empireId !== state.playerEmpireId || !fleet.starId || fleet.eta > 0) return 'Fleet must be in orbit'
   const colony = state.colonies.find((c) => c.starId === fleet.starId && c.empireId === state.playerEmpireId)
   if (!colony) return 'Need a friendly colony'
-  if (!colony.buildings.includes('shipyard') && !colony.buildings.includes('starbase')) return 'Need a Shipyard or Star Base'
+  if (!colony.buildings.includes('shipyard') && !colony.buildings.includes('starbase') && !colony.buildings.includes('battlestation') && !colony.buildings.includes('starFortress')) return 'Need a Shipyard or Star Base'
   return null
 }
 

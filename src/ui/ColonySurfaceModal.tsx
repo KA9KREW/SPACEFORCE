@@ -1,5 +1,6 @@
-import { BIOME_DEFS, BUILDINGS, BUILDING_BY_ID, LEADER_BY_ID, SPECIAL_DEFS } from '../data'
+import { ASSETS, BIOME_DEFS, BUILDINGS, BUILDING_BY_ID, LEADER_BY_ID, SPECIAL_DEFS, orbitalStationTier } from '../data'
 import { biomeBackdropUrl } from './biomeBackdrop'
+import { publicUrl } from './publicUrl'
 import {
   SLIDER_KEYS,
   canBuild,
@@ -39,7 +40,9 @@ function SurfaceSkyline({
   const labs = buildings.filter((b) => b === 'lab').length
   const farms = buildings.filter((b) => b === 'hydroponic').length
   const missiles = buildings.filter((b) => b === 'missile').length
-  const bases = buildings.filter((b) => b === 'starbase' || b === 'shipyard').length
+  const station = orbitalStationTier(buildings)
+  const sprites = ASSETS.colonySprites as Record<string, string>
+  const stationSprite = station ? sprites[station] : buildings.includes('shipyard') ? sprites.starbase : undefined
   const shield = buildings.includes('planetaryShield')
   const cities = Math.max(1, Math.round(pop / 2))
   const biomeName = BIOME_DEFS[biome as keyof typeof BIOME_DEFS]?.name ?? biome
@@ -47,6 +50,7 @@ function SurfaceSkyline({
     <div className="surface-planetscape" role="img" aria-label={`${biomeName} surface`}>
       <img className="surface-skyline" src={biomeBackdropUrl(biome)} alt="" />
       <div className="surface-vignette" />
+      {stationSprite ? <img className="surface-orbital" src={publicUrl(stationSprite)} alt="" /> : null}
       <svg className="surface-overlay" viewBox="0 0 640 280" aria-hidden="true">
         {Array.from({ length: cities }).map((_, i) => (
           <g key={`city-${i}`} transform={`translate(${48 + i * 46}, ${168 - (i % 3) * 8})`}>
@@ -80,13 +84,6 @@ function SurfaceSkyline({
             <polygon points="10,0 16,12 4,12" fill="#ff6b7a" />
           </g>
         ))}
-        {bases > 0 ? (
-          <g transform="translate(560, 42)">
-            <rect x="0" y="18" width="46" height="10" fill="#9eb4c8" />
-            <rect x="16" y="0" width="14" height="28" fill="#d7e6f5" />
-            <circle cx="23" cy="8" r="5" fill="#7ef0ff" />
-          </g>
-        ) : null}
         {shield ? <ellipse cx="320" cy="168" rx="250" ry="78" fill="none" stroke="#7ef0ff" strokeWidth="3" opacity="0.55" /> : null}
       </svg>
     </div>

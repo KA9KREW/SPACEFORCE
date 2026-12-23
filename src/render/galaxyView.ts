@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { SPECTRAL_COLOR } from '../data'
+import { SPECTRAL_COLOR, isInvaderUnitKind, isMonsterKind } from '../data'
 import { fleetFuel, starById } from '../sim'
 import type { GameState } from '../sim'
-import { loadInvaderMesh, loadMonsterMesh, loadShipMesh } from './assets'
+import { loadInvaderMesh, loadMonsterMesh, loadShipMesh, loadSupportMesh } from './assets'
 import { applyPbrLighting } from './lighting'
 import { tickInvader } from './invaders'
 import { tickMonster } from './monsters'
@@ -116,16 +116,17 @@ export function createGalaxyView(
     for (const fleet of game.fleets) {
       const empire = game.empires.find((e) => e.id === fleet.empireId)
       const lead = fleet.ships[0]
-      const invader = lead?.unitKind === 'invader' || lead?.unitKind === 'rift' ? lead.unitKind : null
-      const monster = !invader && lead?.unitKind && lead.unitKind !== 'ship' ? lead.unitKind : null
+      const invader = isInvaderUnitKind(lead?.unitKind) ? lead.unitKind : null
+      const monster = !invader && isMonsterKind(lead?.unitKind) ? lead.unitKind : null
       const mesh = invader
         ? await loadInvaderMesh(invader)
         : monster
-          ? await loadMonsterMesh(monster as 'guardian' | 'shard' | 'leviathan')
+          ? await loadMonsterMesh(monster)
           : await loadShipMesh(
             lead?.hullId ?? 'scout',
             empire?.color ?? '#ffffff',
             empire?.designs.find((d) => d.id === lead?.designId)?.chassisStyle ?? 0,
+            empire?.factionId,
           )
       mesh.scale.multiplyScalar(invader || monster ? 1.7 : 3.4)
       mesh.position.set(fleet.x + 2.4, 1.6, fleet.y)
@@ -134,6 +135,17 @@ export function createGalaxyView(
       mesh.userData.invader = Boolean(invader)
       mesh.userData.baseY = 1.6
       fleetRoot.add(mesh)
+    }
+    for (const empire of game.empires) {
+      if (!empire.alive || (empire.freighters?.total ?? 0) <= 0) continue
+      const colony = game.colonies.find((c) => c.empireId === empire.id)
+      const star = colony ? game.stars.find((s) => s.id === colony.starId) : undefined
+      if (!star) continue
+      const freighter = await loadSupportMesh('freighter', empire.color)
+      freighter.scale.multiplyScalar(2.2)
+      freighter.position.set(star.x - 2.6, 1.1, star.y + 1.8)
+      freighter.userData.baseY = 1.1
+      fleetRoot.add(freighter)
     }
   }
 

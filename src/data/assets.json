@@ -10,6 +10,40 @@
     "doomstar": "models/doomStar.glb",
     "starbase": "models/starbase.glb"
   },
+  "factionShips": {
+    "aetheri": {
+      "cruiser": "assets/models/aetheri-cruiser.glb",
+      "titan": "assets/models/aetheri-titan.glb"
+    },
+    "varkhul": {
+      "cruiser": "assets/models/varkhul-cruiser.glb",
+      "titan": "assets/models/varkhul-titan.glb"
+    },
+    "kith": {
+      "cruiser": "assets/models/kith-cruiser.glb",
+      "titan": "assets/models/kith-titan.glb"
+    },
+    "ferrum": {
+      "cruiser": "assets/models/ferrum-cruiser.glb",
+      "titan": "assets/models/ferrum-titan.glb"
+    },
+    "lumen": {
+      "cruiser": "assets/models/lumen-cruiser.glb",
+      "titan": "assets/models/lumen-titan.glb"
+    }
+  },
+  "support": {
+    "battlestation": "assets/models/battlestation.glb",
+    "starFortress": "assets/models/star-fortress.glb",
+    "troopTransport": "assets/models/troop-transport.glb",
+    "freighter": "assets/models/freighter.glb",
+    "strikeFighter": "assets/models/strike-fighter.glb"
+  },
+  "colonySprites": {
+    "starbase": "assets/colony/sprites/starbase.webp",
+    "battlestation": "assets/colony/sprites/battlestation.webp",
+    "starFortress": "assets/colony/sprites/star-fortress.webp"
+  },
   "shipYaw": {
     "scout": 1.5707963267948966,
     "colony": 3.141592653589793,
@@ -19,7 +53,37 @@
     "battleship": 1.5707963267948966,
     "titan": 1.5707963267948966,
     "doomstar": 1.5707963267948966,
-    "starbase": 0
+    "starbase": 0,
+    "aetheri-cruiser": 1.5707963267948966,
+    "aetheri-titan": 1.5707963267948966,
+    "varkhul-cruiser": 1.5707963267948966,
+    "varkhul-titan": 1.5707963267948966,
+    "kith-cruiser": 1.5707963267948966,
+    "kith-titan": 1.5707963267948966,
+    "ferrum-cruiser": 1.5707963267948966,
+    "ferrum-titan": 1.5707963267948966,
+    "lumen-cruiser": 1.5707963267948966,
+    "lumen-titan": 0,
+    "battlestation": 0,
+    "starFortress": 0,
+    "troopTransport": 1.5707963267948966,
+    "freighter": 1.5707963267948966,
+    "strikeFighter": 1.5707963267948966,
+    "guardian": 1.5707963267948966,
+    "dragon": 1.5707963267948966,
+    "leviathan": 1.5707963267948966,
+    "eel": 1.5707963267948966,
+    "amoeba": 0,
+    "crystal": 0,
+    "shard": 0,
+    "raider": 1.5707963267948966,
+    "invaderCruiser": 1.5707963267948966,
+    "dreadnought": 1.5707963267948966,
+    "invader": 1.5707963267948966
+  },
+  "shipPitch": {
+    "varkhul-titan": 1.5707963267948966,
+    "lumen-titan": 1.5707963267948966
   },
   "planets": {
     "terran": "assets/models/planets/terran.glb",
@@ -50,12 +114,19 @@
     "title": "assets/biomes/title-backdrop.webp"
   },
   "monsters": {
-    "guardian": "assets/models/monsters/guardian.glb",
-    "shard": "assets/models/monsters/shard.glb",
-    "leviathan": "assets/models/monsters/leviathan.glb"
+    "guardian": "assets/models/orion-guardian.glb",
+    "shard": "assets/models/space-crystal.glb",
+    "crystal": "assets/models/space-crystal.glb",
+    "leviathan": "assets/models/space-dragon.glb",
+    "dragon": "assets/models/space-dragon.glb",
+    "eel": "assets/models/space-eel.glb",
+    "amoeba": "assets/models/space-amoeba.glb"
   },
   "invaders": {
-    "invader": "assets/models/invaders/dreadnought.glb",
+    "invader": "assets/models/invader-dreadnought.glb",
+    "dreadnought": "assets/models/invader-dreadnought.glb",
+    "invaderCruiser": "assets/models/invader-cruiser.glb",
+    "raider": "assets/models/invader-raider.glb",
     "rift": "assets/models/invaders/rift.glb"
   }
 }

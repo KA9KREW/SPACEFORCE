@@ -208,7 +208,7 @@ function canColonizePlanet(state: GameState, empireId: string, planetId: string,
     return false
   }
   if (vaultLocked(state, planet.starId)) {
-    logLine(state, 'The Ancient Guardian still seals Aether Vault.')
+    logLine(state, 'The Orion Guardian still seals Aether Vault.')
     return false
   }
   if (riftLocked(state, planet.starId)) {
@@ -251,7 +251,7 @@ export function establishOutpost(state: GameState, fleetId: string, planetId: st
     return
   }
   if (vaultLocked(state, planet.starId)) {
-    logLine(state, 'The Ancient Guardian still seals Aether Vault.')
+    logLine(state, 'The Orion Guardian still seals Aether Vault.')
     return
   }
   if (riftLocked(state, planet.starId)) {

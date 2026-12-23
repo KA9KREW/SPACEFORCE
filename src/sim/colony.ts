@@ -71,6 +71,10 @@ export function canBuild(state: GameState, colony: Colony, buildingId: BuildingI
   if (buildingId === 'missile' && !empire.techs.includes('missiles')) return 'Requires Missile Rack'
   if (buildingId === 'hydroponic' && !empire.techs.includes('hydroponics')) return 'Requires Hydroponics'
   if (buildingId === 'starbase' && !empire.techs.includes('reinforcedHull')) return 'Requires Reinforced Hull'
+  if (buildingId === 'battlestation' && !colony.buildings.includes('starbase')) return 'Requires Star Base'
+  if (buildingId === 'battlestation' && !empire.techs.includes('capitalHull')) return 'Requires Capital Hull'
+  if (buildingId === 'starFortress' && !colony.buildings.includes('battlestation')) return 'Requires Battle Station'
+  if (buildingId === 'starFortress' && !empire.techs.includes('titanHull')) return 'Requires Titan Hull'
   if (buildingId === 'planetaryShield' && !empire.techs.includes('planetaryBarrier')) return 'Requires Planetary Barrier'
   if (buildingId === 'gravityGenerator' && !empire.techs.includes('gravityControl') && !empire.techs.includes('terraforming')) {
     return 'Requires Gravity Control'
