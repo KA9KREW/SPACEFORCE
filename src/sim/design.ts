@@ -62,7 +62,7 @@ export function designBanks(design: ShipDesign): WeaponBank[] {
 
 export function normalizeDesign(design: ShipDesign): ShipDesign {
   const hullId: HullId = HULL_BY_ID[design.hullId] ? design.hullId : 'scout'
-  const banks = hullId === 'colony' ? [] : designBanks({ ...design, hullId })
+  const banks = hullId === 'colony' || hullId === 'outpost' ? [] : designBanks({ ...design, hullId })
   const armor: ArmorId = design.armor && ARMOR_BY_ID[design.armor] ? design.armor : 'titanium'
   const computer: ComputerId = design.computer && COMPUTER_BY_ID[design.computer] ? design.computer : 'none'
   const drive = COMPONENT_BY_ID[design.drive]?.kind === 'drive' ? design.drive : 'drive1'
@@ -76,7 +76,16 @@ export function normalizeDesign(design: ShipDesign): ShipDesign {
     weaponBanks: banks,
     shield,
     drive,
-    specials: hullId === 'colony' ? (specials.includes('colonyModule') ? specials : ['colonyModule', ...specials]) : specials,
+    specials:
+      hullId === 'colony'
+        ? specials.includes('colonyModule')
+          ? specials
+          : ['colonyModule', ...specials]
+        : hullId === 'outpost'
+          ? specials.includes('outpostModule')
+            ? specials
+            : ['outpostModule', ...specials]
+          : specials,
     chassisStyle: isChassisStyle(design.chassisStyle) ? design.chassisStyle : 0,
     armor,
     computer,

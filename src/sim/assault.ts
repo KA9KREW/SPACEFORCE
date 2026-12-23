@@ -91,7 +91,7 @@ export function assaultInvade(state: GameState) {
   if (!assault || assault.resolved) return
   const fleet = state.fleets.find((f) => f.id === assault.attackerFleetId)
   if (!fleet) return
-  const troops = fleet.ships.filter((s) => s.hullId !== 'scout' && s.hullId !== 'colony').length
+  const troops = fleet.ships.filter((s) => s.hullId !== 'scout' && s.hullId !== 'colony' && s.hullId !== 'outpost').length
   if (troops <= 0) {
     assault.log.unshift('No assault-capable ships in fleet.')
     return

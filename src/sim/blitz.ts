@@ -95,6 +95,7 @@ function makeBlitzEmpire(id: string, factionId: FactionId, isPlayer: boolean): E
     alive: true,
     traitIds: [],
     bonuses: { ...faction.bonuses },
+    freighters: { total: 5, inUse: 0 },
   }
 }
 
@@ -112,14 +113,17 @@ function makeWorld(star: Star, index: number, biome: Planet['biome'], size: Plan
     colonyId: null,
     kind: biome === 'gas' ? 'gas' : biome === 'asteroid' ? 'belt' : 'world',
     orbit: index,
+    gravity: size === 'tiny' || size === 'small' ? 'low' : size === 'large' || size === 'huge' ? 'heavy' : 'normal',
   }
 }
 
 function homePlanets(star: Star): Planet[] {
-  return [
+  const worlds = [
     makeWorld(star, 0, 'terran', 'large', 'none'),
     makeWorld(star, 1, 'arid', 'medium', 'none'),
   ]
+  worlds[0]!.gravity = 'normal'
+  return worlds
 }
 
 function richPlanets(star: Star): Planet[] {
@@ -165,7 +169,7 @@ function spawnFleet(state: GameState, empire: Empire, star: Star): Fleet {
     y: star.y,
     eta: 0,
     admiralId: null,
-    ships: (['scout', 'colony', 'destroyer'] as const).map((hullId) => {
+    ships: (['scout', 'colony', 'outpost', 'destroyer'] as const).map((hullId) => {
       const design = empire.designs.find((d) => d.hullId === hullId) ?? empire.designs[0]!
       const hp = Math.round(designStats(design, empire).hp)
       return { id: `shp-${state.nextId++}`, designId: design.id, hullId, hp, maxHp: hp, unitKind: 'ship' as const }
@@ -193,6 +197,8 @@ function foundColony(state: GameState, empire: Empire, star: Star, planet: Plane
     food: 6,
     plagueTurns: 0,
     governorId: null,
+    foodImport: 0,
+    foodExport: 0,
   })
 }
 
@@ -249,6 +255,11 @@ function emptyBlitzState(seed: number, p1: FactionId): GameState {
     espionage: emptyEspionage(),
     leaders: makeLeaderPool(),
     crisis: emptyCrisis(false),
+    outposts: [],
+    pendingColonizeStarId: null,
+    pendingColonize: null,
+    pendingColonizeQueue: [],
+    colonistTransits: [],
   }
 }
 
@@ -522,7 +533,7 @@ function maybeAssault(state: GameState, empireId: string) {
     if (!colony) continue
     const defenders = state.fleets.some((f) => f.starId === fleet.starId && f.empireId === colony.empireId)
     if (defenders) continue
-    if (!fleet.ships.some((s) => s.hullId !== 'scout' && s.hullId !== 'colony')) continue
+    if (!fleet.ships.some((s) => s.hullId !== 'scout' && s.hullId !== 'colony' && s.hullId !== 'outpost')) continue
     const planet = state.stars.flatMap((s) => s.planets).find((p) => p.id === colony.planetId)
     if (!planet) continue
     colony.pop = Math.max(0, colony.pop - 1)
@@ -710,7 +721,7 @@ export function planAiBlitzCommands(state: GameState, empireId: string): Command
       if (target) commands.push({ type: 'moveFleet', fleetId: fleet.id, starId: target })
       continue
     }
-    const war = fleet.ships.some((s) => s.hullId !== 'scout' && s.hullId !== 'colony')
+    const war = fleet.ships.some((s) => s.hullId !== 'scout' && s.hullId !== 'colony' && s.hullId !== 'outpost')
     if (!war) continue
     const preyColony = state.colonies.find((c) => c.empireId !== empireId)
     const vaultStar = state.stars.find((s) => s.ancientVault)

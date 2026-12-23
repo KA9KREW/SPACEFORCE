@@ -66,6 +66,7 @@ export function GalaxyCanvas({ state, menuMode, onHover, onClick, focusStarId, f
             <span className="pip" style={{ background: label.color }} />
             <span>{label.name}</span>
             {label.colony ? <span className="colony-ico">◆</span> : null}
+            {label.outpost && !label.colony ? <span className="outpost-ico">◎</span> : null}
             {label.fleets > 0 ? <span className="fleet-badge">{label.fleets}</span> : null}
           </div>
         ))}

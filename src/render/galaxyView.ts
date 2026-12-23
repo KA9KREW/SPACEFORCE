@@ -159,6 +159,24 @@ export function createGalaxyView(
       ring.position.set(star.x, 0.05, star.y)
       ringRoot.add(ring)
     }
+    for (const outpost of game.outposts ?? []) {
+      if (game.colonies.some((c) => c.starId === outpost.starId && c.empireId === outpost.empireId)) continue
+      const star = game.stars.find((s) => s.id === outpost.starId)
+      const empire = game.empires.find((e) => e.id === outpost.empireId)
+      if (!star || !empire) continue
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(2.55, 2.82, 28),
+        new THREE.MeshBasicMaterial({
+          color: empire.color,
+          transparent: true,
+          opacity: 0.42,
+          side: THREE.DoubleSide,
+        }),
+      )
+      ring.rotation.x = -Math.PI / 2
+      ring.position.set(star.x, 0.04, star.y)
+      ringRoot.add(ring)
+    }
     for (const fleet of game.fleets) {
       if (!fleet.destStarId) continue
       const dest = game.stars.find((s) => s.id === fleet.destStarId)
@@ -244,7 +262,12 @@ export function createGalaxyView(
       const y = (-proj.y * 0.5 + 0.5) * h
       const known = Boolean(player?.knownStars.includes(star.id))
       const colony = game.colonies.find((c) => c.starId === star.id)
-      const empire = colony ? game.empires.find((e) => e.id === colony.empireId) : undefined
+      const outpost = (game.outposts ?? []).find((o) => o.starId === star.id)
+      const empire = colony
+        ? game.empires.find((e) => e.id === colony.empireId)
+        : outpost
+          ? game.empires.find((e) => e.id === outpost.empireId)
+          : undefined
       const fleets = game.fleets.filter((f) => f.starId === star.id).reduce((n, f) => n + f.ships.length, 0)
       labels.push({
         id: star.id,
@@ -254,6 +277,7 @@ export function createGalaxyView(
         visible: proj.z < 1 && x > -40 && y > -20 && x < w + 40 && y < h + 20,
         color: empire?.color ?? '#d7e6f5',
         colony: Boolean(colony),
+        outpost: Boolean(outpost),
         fleets,
         known,
         scale,

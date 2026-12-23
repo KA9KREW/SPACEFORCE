@@ -3,6 +3,7 @@ import {
   SLIDER_KEYS,
   canBuild,
   colonyOutput,
+  gravityLabel,
   queueTurnsLeft,
   rushCost,
   type Command,
@@ -22,12 +23,6 @@ const SLIDER_LABEL: Record<SliderKey, string> = {
   ind: 'Ind',
   eco: 'Eco',
   tech: 'Tech',
-}
-
-function gravityLabel(size: string) {
-  if (size === 'tiny' || size === 'small') return 'Low-G'
-  if (size === 'huge' || size === 'large') return 'High-G'
-  return 'Normal-G'
 }
 
 function skyPalette(biome: string) {
@@ -164,10 +159,14 @@ export function ColonySurfaceModal({ state, dispatch, onClose }: Props) {
             {planet ? <SurfaceSkyline biome={planet.biome} buildings={colony.buildings} pop={colony.pop} /> : null}
             <div className="surface-badges">
               <span>{planet ? BIOME_DEFS[planet.biome].name : ''}</span>
-              <span>{planet ? gravityLabel(planet.size) : ''}</span>
+              <span>{planet ? gravityLabel(planet.gravity) : ''}</span>
+              <span>
+                Food {output.food.toFixed(1)} ({output.foodNet >= 0 ? '+' : ''}{output.foodNet.toFixed(1)}
+                {colony.foodImport > 0 ? ` / +${colony.foodImport.toFixed(1)} via Freighters` : ''}
+                {colony.foodExport > 0 ? ` / -${colony.foodExport.toFixed(1)} via Freighters` : ''})
+              </span>
               <span>{planet && planet.special !== 'none' ? SPECIAL_DEFS[planet.special].name : 'Normal'}</span>
               <span>Pop {colony.pop.toFixed(1)}/{colony.maxPop}</span>
-              <span>Food {output.food.toFixed(1)}</span>
               <span>Prod {output.industry.toFixed(1)}</span>
               <span>Res {output.research.toFixed(1)}</span>
               <span className="gov-badge">{governor ? `Gov ${governor.name}` : 'Gov —'}</span>
@@ -205,6 +204,22 @@ export function ColonySurfaceModal({ state, dispatch, onClose }: Props) {
               <button className="btn gold" disabled={!current || (player?.treasury ?? 0) < buy} onClick={() => dispatch({ type: 'rushBuild', colonyId: colony.id })}>
                 Buy / Rush · {buy} BC
               </button>
+            </div>
+            <div className="colonist-send">
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  if (!e.target.value) return
+                  dispatch({ type: 'sendColonist', fromColonyId: colony.id, toColonyId: e.target.value })
+                  e.target.value = ''
+                }}
+              >
+                <option value="">Send colonist to…</option>
+                {colonies.filter((c) => c.id !== colony.id).map((c) => {
+                  const dest = state.stars.flatMap((s) => s.planets).find((p) => p.id === c.planetId)
+                  return <option key={c.id} value={c.id}>{dest?.name ?? c.id}</option>
+                })}
+              </select>
             </div>
             <div className="build-grid surface-build">
               {BUILDINGS.map((b) => {

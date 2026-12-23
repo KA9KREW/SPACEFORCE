@@ -34,6 +34,7 @@ import { loadIdentity } from './net/identity'
 import { saveLocalReplay } from './net/local'
 import { connectRoom } from './net/socket'
 import { AssaultHUD } from './ui/AssaultHUD'
+import { ColonizeModal } from './ui/ColonizeModal'
 import { ColonySurfaceModal } from './ui/ColonySurfaceModal'
 import { CombatCanvas, type CombatCanvasHandle } from './ui/CombatCanvas'
 import { CombatHUD } from './ui/CombatHUD'
@@ -585,7 +586,15 @@ export default function App() {
         {activePanel === 'surface' && game ? (
           <ColonySurfaceModal state={game} dispatch={dispatch} onClose={() => setActivePanel(null)} />
         ) : null}
-        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && !activePanel ? (
+        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && (game.pendingColonizeStarId || game.pendingColonize) ? (
+          <ColonizeModal
+            state={game}
+            dispatch={dispatch}
+            onClose={() => undefined}
+            onColonized={() => setActivePanel('surface')}
+          />
+        ) : null}
+        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && !activePanel && !game.pendingColonizeStarId ? (
           <TurnSummary
             state={game}
             dispatch={dispatch}

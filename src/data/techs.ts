@@ -53,6 +53,7 @@ export const TECHS: TechDef[] = [
   { id: 'hydroponics', name: 'Hydroponics', field: 'planetology', tier: 1, cost: 40, requires: [], desc: 'Unlocks Hydroponic Farms and faster growth.' },
   { id: 'controlledBiosphere', name: 'Controlled Biosphere', field: 'planetology', tier: 2, cost: 80, requires: ['hydroponics'], desc: 'Colonize Barren and Toxic worlds.' },
   { id: 'terraforming', name: 'Terraforming', field: 'planetology', tier: 3, cost: 120, requires: ['controlledBiosphere'], desc: 'Improve a colony biome one habitability step.' },
+  { id: 'gravityControl', name: 'Gravity Control', field: 'planetology', tier: 3, cost: 120, requires: ['controlledBiosphere'], desc: 'Unlocks Gravity Generators that negate Low-G and Heavy-G penalties.' },
   { id: 'ecoRestoration', name: 'Eco Restoration', field: 'planetology', tier: 4, cost: 170, requires: ['terraforming'], desc: 'Colonize Radiated worlds, cure plagues, +growth.' },
   { id: 'gaiaMandate', name: 'Gaia Mandate', field: 'planetology', tier: 5, cost: 230, requires: ['ecoRestoration'], desc: 'Colonize Inferno worlds and raise max population.' },
 

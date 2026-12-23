@@ -1,6 +1,6 @@
 import { generateGame } from './galaxy'
-import { cancelQueue, queueBuilding, rushBuild, setSlider, terraformColony } from './colony'
-import { colonize, moveFleet } from './fleet'
+import { cancelQueue, queueBuilding, rushBuild, sendColonist, setSlider, terraformColony } from './colony'
+import { colonize, dismissColonize, establishOutpost, landColonyBase, moveFleet, openColonize, scanPlayerColonizePrompts } from './fleet'
 import { setResearch } from './research'
 import { deleteDesign, normalizeDesign, queueShip, refitFleet, saveDesign } from './ships'
 import {
@@ -83,7 +83,22 @@ export function applyCommand(state: GameState, command: Command): GameState {
       moveFleet(next, command.fleetId, command.starId)
       break
     case 'colonize':
-      colonize(next, command.fleetId, command.planetId)
+      colonize(next, command.fleetId, command.planetId, command.name)
+      break
+    case 'establishOutpost':
+      establishOutpost(next, command.fleetId, command.planetId)
+      break
+    case 'openColonize':
+      openColonize(next, command.starId)
+      break
+    case 'dismissColonize':
+      dismissColonize(next)
+      break
+    case 'landColonyBase':
+      landColonyBase(next, command.starId, command.planetId, command.name)
+      break
+    case 'sendColonist':
+      sendColonist(next, command.fromColonyId, command.toColonyId)
       break
     case 'terraform':
       terraformColony(next, command.colonyId)
@@ -132,6 +147,7 @@ export function applyCommand(state: GameState, command: Command): GameState {
       break
     case 'assaultLeave':
       assaultLeave(next)
+      if (next.phase === 'galaxy') scanPlayerColonizePrompts(next)
       break
     case 'beginAssault':
       beginAssault(next, command.fleetId, command.planetId)
@@ -200,6 +216,7 @@ export function dismissCombat(state: GameState): GameState {
     }
   }
   maybeOfferAssault(next)
+  if (next.phase === 'galaxy') scanPlayerColonizePrompts(next)
   return next
 }
 
@@ -217,6 +234,7 @@ function hydratePlanet(planet: Planet, index: number): Planet {
     ...planet,
     kind,
     orbit: planet.orbit ?? index,
+    gravity: planet.gravity ?? 'normal',
   }
 }
 
@@ -247,6 +265,13 @@ export function deserializeGame(raw: string): GameState {
   parsed.leaders ??= makeLeaderPool()
   parsed.options.crisisEnabled ??= true
   parsed.crisis ??= emptyCrisis(parsed.options.crisisEnabled)
+  parsed.outposts ??= []
+  parsed.pendingColonizeStarId ??= null
+  parsed.pendingColonize ??= parsed.pendingColonizeStarId
+    ? { starId: parsed.pendingColonizeStarId, fleetId: null, source: 'ship' }
+    : null
+  parsed.pendingColonizeQueue ??= []
+  parsed.colonistTransits ??= []
   for (const star of parsed.stars) {
     star.ancientVault ??= false
     star.riftPortal ??= false
@@ -255,10 +280,15 @@ export function deserializeGame(raw: string): GameState {
   for (const colony of parsed.colonies) {
     colony.plagueTurns ??= 0
     colony.governorId ??= null
+    colony.foodImport ??= 0
+    colony.foodExport ??= 0
   }
   for (const empire of parsed.empires) {
     empire.designs = (empire.designs ?? []).map((design) => normalizeDesign(design))
     empire.traitIds ??= []
+    empire.freighters ??= { total: 5, inUse: 0 }
+    empire.freighters.total ??= 5
+    empire.freighters.inUse ??= 0
     if (!empire.bonuses) {
       if (empire.factionId === 'custom') empire.bonuses = bonusesFromTraits(empire.traitIds)
       else if (empire.factionId in FACTION_BY_ID) empire.bonuses = { ...FACTION_BY_ID[empire.factionId as keyof typeof FACTION_BY_ID].bonuses }

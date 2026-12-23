@@ -2,9 +2,21 @@ import { BIOME_DEFS } from '../data'
 import { biomeColonizable } from './events'
 import { riftLocked } from './invaders'
 import { vaultLocked } from './monsters'
-import { colonyAtStar, dist, empireById, fleetById, fleetFuel, fleetSpeed, logLine, planetById, starById } from './query'
+import {
+  colonyAtStar,
+  dist,
+  empireById,
+  fleetById,
+  fleetCanReach,
+  fleetFuel,
+  fleetSpeed,
+  logLine,
+  outpostAtPlanet,
+  planetById,
+  starById,
+} from './query'
 import { pushSummary } from './summary'
-import type { GameState } from './types'
+import type { GameState, PendingColonize } from './types'
 
 export function revealAround(state: GameState, empireId: string, starId: string, radius = 22) {
   const empire = empireById(state, empireId)
@@ -22,13 +34,12 @@ export function moveFleet(state: GameState, fleetId: string, starId: string) {
   if (fleet.eta > 0 || !fleet.starId) return
   const from = starById(state, fleet.starId)
   const to = starById(state, starId)
-  const range = fleetFuel(state, fleet)
-  const distance = dist(from, to)
-  if (distance > range + 0.01) {
+  if (!fleetCanReach(state, fleet, starId)) {
     logLine(state, `${fleet.name} lacks fuel range for ${to.name}.`)
     return
   }
   const speed = fleetSpeed(state, fleet)
+  const distance = dist(from, to)
   fleet.destStarId = starId
   fleet.eta = Math.max(1, Math.ceil(distance / (speed * 6)))
   fleet.starId = null
@@ -63,34 +74,95 @@ export function tickFleets(state: GameState) {
   }
 }
 
-export function colonize(state: GameState, fleetId: string, planetId: string) {
+function fleetHasColonyShip(fleet: { ships: { hullId: string }[] }) {
+  return fleet.ships.some((s) => s.hullId === 'colony')
+}
+
+function fleetHasOutpostShip(fleet: { ships: { hullId: string }[] }) {
+  return fleet.ships.some((s) => s.hullId === 'outpost')
+}
+
+export function scanPlayerColonizePrompts(state: GameState) {
+  if (state.phase !== 'galaxy') return
+  for (const fleet of state.fleets) {
+    if (fleet.empireId === state.playerEmpireId && fleet.starId && fleet.eta <= 0) {
+      maybeQueueColonize(state, fleet.id)
+    }
+  }
+}
+
+export function maybeQueueColonize(state: GameState, fleetId: string) {
+  const fleet = state.fleets.find((f) => f.id === fleetId)
+  if (!fleet?.starId || fleet.empireId !== state.playerEmpireId) return
+  if (hostilePresent(state, fleet.starId)) return
+  if (vaultLocked(state, fleet.starId) || riftLocked(state, fleet.starId)) return
+  if (!fleetHasColonyShip(fleet) && !fleetHasOutpostShip(fleet)) return
+  const star = starById(state, fleet.starId)
+  const canAct = star.planets.some((planet) => {
+    if (planet.colonyId) return false
+    const held = outpostAtPlanet(state, planet.id)
+    if (held && held.empireId !== fleet.empireId) return false
+    if (fleetHasOutpostShip(fleet) && !held) return true
+    if (fleetHasColonyShip(fleet) && planet.kind === 'world') return true
+    return false
+  })
+  if (!canAct) return
+  enqueueColonize(state, { starId: fleet.starId, fleetId: fleet.id, source: 'ship' })
+}
+
+export function enqueueColonize(state: GameState, pending: PendingColonize) {
+  state.pendingColonizeQueue ??= []
+  if (state.pendingColonize?.starId === pending.starId && state.pendingColonize.source === pending.source) return
+  if (state.pendingColonizeQueue.some((item) => item.starId === pending.starId && item.source === pending.source)) return
+  if (!state.pendingColonize) {
+    state.pendingColonize = pending
+    state.pendingColonizeStarId = pending.starId
+    return
+  }
+  state.pendingColonizeQueue.push(pending)
+}
+
+export function openColonize(state: GameState, starId: string) {
+  const fleet = state.fleets.find(
+    (f) => f.empireId === state.playerEmpireId && f.starId === starId && f.eta <= 0 && (fleetHasColonyShip(f) || fleetHasOutpostShip(f)),
+  )
+  const baseReady = state.pendingColonize?.starId === starId && state.pendingColonize.source === 'base'
+  if (!fleet && !baseReady) {
+    const colonyHere = state.colonies.some((c) => c.starId === starId && c.empireId === state.playerEmpireId)
+    if (!colonyHere) return
+  }
+  enqueueColonize(state, {
+    starId,
+    fleetId: fleet?.id ?? null,
+    source: baseReady ? 'base' : 'ship',
+  })
+  state.selectedStarId = starId
+}
+
+export function dismissColonize(state: GameState) {
+  const next = (state.pendingColonizeQueue ?? []).shift() ?? null
+  state.pendingColonize = next
+  state.pendingColonizeStarId = next?.starId ?? null
+}
+
+function consumeHull(state: GameState, fleetId: string, hullId: 'colony' | 'outpost') {
   const fleet = fleetById(state, fleetId)
-  if (fleet.empireId !== state.playerEmpireId || !fleet.starId) return
-  const planet = planetById(state, planetId)
-  if (planet.starId !== fleet.starId) return
-  if (!BIOME_DEFS[planet.biome].colonizable || planet.colonyId) return
-  const empire = empireById(state, fleet.empireId)
-  if (!biomeColonizable(planet.biome, empire.techs)) {
-    logLine(state, `${planet.name} needs higher Planetology to colonize.`)
-    return
-  }
-  if (planet.kind !== 'world' || !BIOME_DEFS[planet.biome].colonizable) {
-    logLine(state, `${planet.name} cannot support a colony.`)
-    return
-  }
-  if (vaultLocked(state, planet.starId)) {
-    logLine(state, 'The Ancient Guardian still seals Aether Vault.')
-    return
-  }
-  if (riftLocked(state, planet.starId)) {
-    logLine(state, 'The Invader Rift Portal must be collapsed before colonization.')
-    return
-  }
-  const shipIndex = fleet.ships.findIndex((s) => s.hullId === 'colony')
-  if (shipIndex < 0) return
+  const shipIndex = fleet.ships.findIndex((s) => s.hullId === hullId)
+  if (shipIndex < 0) return false
   fleet.ships.splice(shipIndex, 1)
+  if (fleet.ships.length === 0) {
+    state.fleets = state.fleets.filter((f) => f.id !== fleet.id)
+  }
+  return true
+}
+
+function foundColonyOnPlanet(state: GameState, empireId: string, planetId: string, name?: string) {
+  const planet = planetById(state, planetId)
+  const empire = empireById(state, empireId)
   const colonyId = `col-${state.nextId++}`
   planet.colonyId = colonyId
+  if (name?.trim()) planet.name = name.trim().slice(0, 28)
+  state.outposts = (state.outposts ?? []).filter((o) => o.planetId !== planet.id)
   state.colonies.push({
     id: colonyId,
     planetId: planet.id,
@@ -106,6 +178,8 @@ export function colonize(state: GameState, fleetId: string, planetId: string) {
     food: 4,
     plagueTurns: 0,
     governorId: null,
+    foodImport: 0,
+    foodExport: 0,
   })
   revealAround(state, empire.id, planet.starId, 24)
   logLine(state, `${empire.name} founded a colony on ${planet.name}.`)
@@ -117,8 +191,90 @@ export function colonize(state: GameState, fleetId: string, planetId: string) {
       open: 'surface',
     })
   }
-  if (fleet.ships.length === 0) {
-    state.fleets = state.fleets.filter((f) => f.id !== fleet.id)
+  return colonyId
+}
+
+function canColonizePlanet(state: GameState, empireId: string, planetId: string, starId: string) {
+  const planet = planetById(state, planetId)
+  if (planet.starId !== starId) return false
+  if (!BIOME_DEFS[planet.biome].colonizable || planet.colonyId) return false
+  const empire = empireById(state, empireId)
+  if (!biomeColonizable(planet.biome, empire.techs)) {
+    logLine(state, `${planet.name} needs higher Planetology to colonize.`)
+    return false
+  }
+  if (planet.kind !== 'world') {
+    logLine(state, `${planet.name} cannot support a colony.`)
+    return false
+  }
+  if (vaultLocked(state, planet.starId)) {
+    logLine(state, 'The Ancient Guardian still seals Aether Vault.')
+    return false
+  }
+  if (riftLocked(state, planet.starId)) {
+    logLine(state, 'The Invader Rift Portal must be collapsed before colonization.')
+    return false
+  }
+  const held = outpostAtPlanet(state, planet.id)
+  if (held && held.empireId !== empireId) return false
+  return true
+}
+
+export function colonize(state: GameState, fleetId: string, planetId: string, name?: string) {
+  const fleet = fleetById(state, fleetId)
+  if (fleet.empireId !== state.playerEmpireId || !fleet.starId) return
+  if (!canColonizePlanet(state, fleet.empireId, planetId, fleet.starId)) return
+  if (!consumeHull(state, fleetId, 'colony')) return
+  foundColonyOnPlanet(state, fleet.empireId, planetId, name)
+  if (state.pendingColonize?.starId === planetById(state, planetId).starId) dismissColonize(state)
+}
+
+export function landColonyBase(state: GameState, starId: string, planetId: string, name?: string) {
+  if (!canColonizePlanet(state, state.playerEmpireId, planetId, starId)) return
+  const ready = state.pendingColonize?.source === 'base' && state.pendingColonize.starId === starId
+  if (!ready) return
+  foundColonyOnPlanet(state, state.playerEmpireId, planetId, name)
+  dismissColonize(state)
+}
+
+export function establishOutpost(state: GameState, fleetId: string, planetId: string) {
+  const fleet = fleetById(state, fleetId)
+  if (fleet.empireId !== state.playerEmpireId || !fleet.starId) return
+  const planet = planetById(state, planetId)
+  if (planet.starId !== fleet.starId) return
+  if (planet.colonyId) {
+    logLine(state, `${planet.name} already has a colony.`)
+    return
+  }
+  if (outpostAtPlanet(state, planet.id)) {
+    logLine(state, `${planet.name} already has an orbital outpost.`)
+    return
+  }
+  if (vaultLocked(state, planet.starId)) {
+    logLine(state, 'The Ancient Guardian still seals Aether Vault.')
+    return
+  }
+  if (riftLocked(state, planet.starId)) {
+    logLine(state, 'The Invader Rift Portal must be collapsed before an outpost can be planted.')
+    return
+  }
+  if (!consumeHull(state, fleetId, 'outpost')) return
+  const empire = empireById(state, fleet.empireId)
+  state.outposts ??= []
+  state.outposts.push({
+    id: `out-${state.nextId++}`,
+    planetId: planet.id,
+    starId: planet.starId,
+    empireId: empire.id,
+  })
+  revealAround(state, empire.id, planet.starId, 24)
+  logLine(state, `${empire.name} established an orbital outpost at ${planet.name}.`)
+  if (empire.id === state.playerEmpireId) {
+    pushSummary(state, 'colony', `Outpost established at ${planet.name}`, {
+      starId: planet.starId,
+      planetId: planet.id,
+      open: 'system',
+    })
   }
 }
 
@@ -147,4 +303,4 @@ export function hostilePresent(state: GameState, starId: string) {
   return owners.size > 1
 }
 
-export { colonyAtStar }
+export { colonyAtStar, fleetFuel }

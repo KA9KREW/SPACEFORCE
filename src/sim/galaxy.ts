@@ -16,11 +16,14 @@ import {
   hasTrait,
   type BiomeId,
   type FactionId,
+  type GravityId,
   type PlanetKind,
+  type PlanetSize,
   type SpecialId,
   type SpectralClass,
 } from '../data'
 import { defaultSliders } from './colony'
+import { defaultFreighters, raceGravity } from './query'
 import { emptyCrisis, emptyEspionage, makeLeaderPool } from './leaders'
 import { placeAncientVault } from './monsters'
 import { pushMilestone } from './news'
@@ -89,6 +92,15 @@ function rollSpecial(rng: Rng, home: boolean): SpecialId {
   return SPECIALS.includes(special) ? special : 'none'
 }
 
+function rollGravity(rng: Rng, kind: PlanetKind, size: PlanetSize): GravityId {
+  if (kind === 'gas') return 'heavy'
+  if (kind === 'belt') return 'low'
+  const roll = rng.next()
+  if (size === 'tiny' || size === 'small') return roll < 0.62 ? 'low' : 'normal'
+  if (size === 'large' || size === 'huge') return roll < 0.5 ? 'heavy' : 'normal'
+  return roll < 0.18 ? 'low' : roll > 0.82 ? 'heavy' : 'normal'
+}
+
 function makeBody(
   rng: Rng,
   star: Star,
@@ -113,6 +125,7 @@ function makeBody(
     colonyId: null,
     kind,
     orbit: index,
+    gravity: rollGravity(rng, kind, size),
   }
 }
 
@@ -133,6 +146,7 @@ function makePlanets(rng: Rng, star: Star, homeworld: boolean): Planet[] {
     home.maxPop = SIZE_MAX_POP.large
     home.name = `${star.name} Prime`
     home.kind = 'world'
+    home.gravity = 'normal'
   }
   return planets
 }
@@ -163,6 +177,7 @@ function makeEmpire(
       alive: true,
       traitIds: [],
       bonuses: defaultBonuses(),
+      freighters: defaultFreighters(),
     }
   }
   if (factionId === 'custom' && isPlayer && options.customRace) {
@@ -182,6 +197,7 @@ function makeEmpire(
       alive: true,
       traitIds: [...race.traitIds],
       bonuses: bonusesFromTraits(race.traitIds),
+      freighters: defaultFreighters(),
     }
   }
   const faction = FACTION_BY_ID[factionId === 'custom' ? 'terran' : factionId]
@@ -200,10 +216,11 @@ function makeEmpire(
     alive: true,
     traitIds: [],
     bonuses: { ...faction.bonuses },
+    freighters: defaultFreighters(),
   }
 }
 
-function spawnFleet(state: GameState, empire: Empire, star: Star, hulls: Array<'scout' | 'colony' | 'destroyer'>): Fleet {
+function spawnFleet(state: GameState, empire: Empire, star: Star, hulls: Array<'scout' | 'colony' | 'outpost' | 'destroyer'>): Fleet {
   const fleet: Fleet = {
     id: `flt-${state.nextId++}`,
     name: `${empire.name} Fleet`,
@@ -242,15 +259,19 @@ function foundColony(state: GameState, empire: Empire, star: Star, planet: Plane
     food: 6,
     plagueTurns: 0,
     governorId: null,
+    foodImport: 0,
+    foodExport: 0,
   })
 }
 
 function applyHomeworldTraits(empire: Empire, planet: Planet) {
   if (hasTrait(empire.traitIds, 'richHome')) planet.special = 'rich'
   if (hasTrait(empire.traitIds, 'poorHome')) planet.special = 'poor'
+  planet.gravity = raceGravity(empire)
   if (hasTrait(empire.traitIds, 'lowG')) {
     planet.size = 'medium'
     planet.maxPop = SIZE_MAX_POP.medium
+    planet.gravity = 'low'
   }
 }
 
@@ -304,6 +325,11 @@ export function generateGame(options: NewGameOptions): GameState {
     espionage: emptyEspionage(),
     leaders: makeLeaderPool(),
     crisis: emptyCrisis(crisisEnabled),
+    outposts: [],
+    pendingColonizeStarId: null,
+    pendingColonize: null,
+    pendingColonizeQueue: [],
+    colonistTransits: [],
   }
 
   for (const star of stars) star.planets = makePlanets(rng, star, false)
@@ -316,7 +342,7 @@ export function generateGame(options: NewGameOptions): GameState {
   const home = playerStar.planets.find((p) => p.kind === 'world') ?? playerStar.planets[0]!
   applyHomeworldTraits(player, home)
   foundColony(state, player, playerStar, home)
-  spawnFleet(state, player, playerStar, ['scout', 'colony', 'destroyer'])
+  spawnFleet(state, player, playerStar, ['scout', 'colony', 'outpost', 'destroyer'])
   reveal(state, player, playerStar, 28)
   state.selectedStarId = playerStar.id
   state.selectedPlanetId = home.id
@@ -331,8 +357,9 @@ export function generateGame(options: NewGameOptions): GameState {
     const empire = makeEmpire(`emp-ai-${i}`, factionId, false, options)
     state.empires.push(empire)
     const aiHome = star.planets.find((p) => p.kind === 'world') ?? star.planets[0]!
+    applyHomeworldTraits(empire, aiHome)
     foundColony(state, empire, star, aiHome)
-    spawnFleet(state, empire, star, ['scout', 'colony', 'destroyer'])
+    spawnFleet(state, empire, star, ['scout', 'colony', 'outpost', 'destroyer'])
     reveal(state, empire, star, 28)
   }
 

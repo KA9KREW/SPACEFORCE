@@ -1,4 +1,4 @@
-export type HullId = 'scout' | 'colony' | 'destroyer' | 'cruiser' | 'battleship' | 'titan' | 'doomstar'
+export type HullId = 'scout' | 'colony' | 'outpost' | 'destroyer' | 'cruiser' | 'battleship' | 'titan' | 'doomstar'
 
 export type ChassisStyle = 0 | 1 | 2 | 3
 
@@ -26,6 +26,7 @@ export const CHASSIS_STYLES: { id: ChassisStyle; name: string; short: string }[]
 export const HULLS: HullDef[] = [
   { id: 'scout', name: 'Scout', cost: 20, hp: 18, armor: 0, space: 25, speed: 4, tacticalMove: 8, tacticalMoveMax: 9, requiredTech: null, desc: 'Fast picket with long legs and thin armor.' },
   { id: 'colony', name: 'Colony Ship', cost: 80, hp: 24, armor: 0, space: 20, speed: 2, tacticalMove: 5, tacticalMoveMax: 6, requiredTech: null, desc: 'Settler ark. Founds a colony on a habitable world.' },
+  { id: 'outpost', name: 'Outpost Ship', cost: 45, hp: 20, armor: 0, space: 20, speed: 3, tacticalMove: 6, tacticalMoveMax: 7, requiredTech: null, desc: 'Cheap constructor. Plants an orbital outpost on any unowned body, including gas giants and belts.' },
   { id: 'destroyer', name: 'Destroyer', cost: 55, hp: 40, armor: 1, space: 60, speed: 3, tacticalMove: 6, tacticalMoveMax: 7, requiredTech: null, desc: 'Workhorse escort. Can carry a modest invasion cadre.' },
   { id: 'cruiser', name: 'Cruiser', cost: 110, hp: 80, armor: 2, space: 120, speed: 2.5, tacticalMove: 5, tacticalMoveMax: 6, requiredTech: 'reinforcedHull', desc: 'Line combatant with room for shields and batteries.' },
   { id: 'battleship', name: 'Battleship', cost: 200, hp: 140, armor: 3, space: 250, speed: 2, tacticalMove: 4, tacticalMoveMax: 5, requiredTech: 'capitalHull', desc: 'Fleet anchor. Slow, brutal, and expensive.' },
@@ -39,4 +40,8 @@ export const HULL_BY_ID: Record<HullId, HullDef> = Object.fromEntries(
 
 export function isChassisStyle(value: unknown): value is ChassisStyle {
   return value === 0 || value === 1 || value === 2 || value === 3
+}
+
+export function isCivilianHull(hullId: HullId): boolean {
+  return hullId === 'scout' || hullId === 'colony' || hullId === 'outpost'
 }

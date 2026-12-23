@@ -4,6 +4,7 @@ import type { ChassisStyle, HullId } from '../data'
 const HULL_SCALE: Record<HullId, number> = {
   scout: 0.72,
   colony: 0.92,
+  outpost: 0.84,
   destroyer: 1,
   cruiser: 1.22,
   battleship: 1.48,
@@ -75,6 +76,7 @@ function hullLength(hullId: HullId): number {
   if (hullId === 'battleship') return 1.22
   if (hullId === 'cruiser') return 1.1
   if (hullId === 'colony') return 0.95
+  if (hullId === 'outpost') return 0.88
   if (hullId === 'scout') return 0.82
   return 1
 }
@@ -93,6 +95,20 @@ function buildVanguard(g: THREE.Group, hullId: HullId, hull: THREE.Material, dar
     g.add(ring)
     addWings(g, dark, 0.7, 0.22, -0.02)
     return -0.55
+  }
+  if (hullId === 'outpost') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 0.28), hull)
+    g.add(body)
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.2), dark)
+    cab.position.set(0.28, 0.14, 0)
+    g.add(cab)
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.42, 10), mark)
+    pod.rotation.z = Math.PI / 2
+    pod.position.set(-0.18, 0.02, 0.22)
+    const podR = pod.clone()
+    podR.position.z = -0.22
+    g.add(pod, podR)
+    return -0.52
   }
   if (hullId === 'scout') {
     const body = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.05, 8), hull)
@@ -158,8 +174,8 @@ function buildDelta(g: THREE.Group, hullId: HullId, hull: THREE.Material, dark: 
   podR.position.z = -0.22 * len
   g.add(podL, podR)
   hardpoint(g, 0.42 * len, 0.06 * len)
-  if (hullId !== 'scout' && hullId !== 'colony') hardpoint(g, 0.42 * len, -0.06 * len)
-  if (hullId === 'colony') {
+  if (hullId !== 'scout' && hullId !== 'colony' && hullId !== 'outpost') hardpoint(g, 0.42 * len, -0.06 * len)
+  if (hullId === 'colony' || hullId === 'outpost') {
     const hab = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), mat('#d9c7a2', 0.18))
     hab.position.set(-0.05, 0.02, 0)
     g.add(hab)
@@ -191,7 +207,7 @@ function buildCatamaran(g: THREE.Group, hullId: HullId, hull: THREE.Material, da
   g.add(brace)
   hardpoint(g, 0.4 * len, 0.28 * len)
   hardpoint(g, 0.4 * len, -0.28 * len)
-  if (hullId === 'colony') {
+  if (hullId === 'colony' || hullId === 'outpost') {
     const hab = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 10), mat('#d9c7a2', 0.18))
     hab.rotation.z = Math.PI / 2
     hab.position.set(-0.2, 0.12, 0)
@@ -244,7 +260,7 @@ function buildMonolith(g: THREE.Group, hullId: HullId, hull: THREE.Material, dar
   g.add(prow)
   hardpoint(g, 0.5 * len, 0.2 * len)
   hardpoint(g, 0.5 * len, -0.2 * len)
-  if (hullId === 'colony') {
+  if (hullId === 'colony' || hullId === 'outpost') {
     const hab = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), mat('#d9c7a2', 0.18))
     hab.position.set(-0.2, 0.08, 0)
     g.add(hab)

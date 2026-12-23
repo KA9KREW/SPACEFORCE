@@ -32,7 +32,7 @@ type Props = { state: GameState; dispatch: (c: Command) => void; onClose: () => 
 const SPECIAL_IDS: ComponentId[] = ['assaultBay', 'cloak', 'battlePods', 'repairUnit', 'tractorBeam', 'highEnergyFocus']
 
 function defaultBanks(hullId: HullId): WeaponBank[] {
-  if (hullId === 'colony') return []
+  if (hullId === 'colony' || hullId === 'outpost') return []
   return [{ weaponId: 'laser', count: hullId === 'scout' ? 1 : 2, mods: [] }]
 }
 
@@ -57,10 +57,10 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
         name,
         hullId,
         weapons: [],
-        weaponBanks: hullId === 'colony' ? [] : banks,
+        weaponBanks: hullId === 'colony' || hullId === 'outpost' ? [] : banks,
         shield: shield || null,
         drive,
-        specials: hullId === 'colony' ? ['colonyModule'] : specials,
+        specials: hullId === 'colony' ? ['colonyModule'] : hullId === 'outpost' ? ['outpostModule'] : specials,
         chassisStyle,
         armor,
         computer,
@@ -88,7 +88,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
     setHullId(next)
     setDesignId(null)
     setBanks(defaultBanks(next))
-    if (next === 'colony') setSpecials([])
+    if (next === 'colony' || next === 'outpost') setSpecials([])
     setName((prev) => (prev.startsWith('Custom ') || prev === 'Line Destroyer' ? `Custom ${HULLS.find((h) => h.id === next)?.name ?? next}` : prev))
   }
 
@@ -188,7 +188,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
                 </select>
               </label>
             </div>
-            {hullId !== 'colony' ? (
+            {hullId !== 'colony' && hullId !== 'outpost' ? (
               <div className="weapon-banks">
                 <div className="bank-head">
                   <h3>Weapon Banks</h3>
@@ -225,7 +225,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
                 ))}
               </div>
             ) : null}
-            {hullId !== 'colony' ? (
+            {hullId !== 'colony' && hullId !== 'outpost' ? (
               <div className="special-grid">
                 <h3 style={{ gridColumn: '1 / -1' }}>Special Systems</h3>
                 {COMPONENTS.filter((c) => SPECIAL_IDS.includes(c.id)).map((c) => (

@@ -7,7 +7,10 @@ import {
   canRefitAt,
   colonyOutput,
   dist,
+  fleetCanReach,
   fleetFuel,
+  gravityLabel,
+  outpostAtPlanet,
   vaultLocked,
   type Command,
   type GameState,
@@ -80,8 +83,9 @@ export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
       {planet && known ? <PlanetPreview biome={planet.biome} rings={planet.rings} seed={star.x + star.y + planet.orbit} /> : null}
       {known && planet ? (
         <p className="planet-line">
-          {planet.name} · {kindLabel} · {BIOME_DEFS[planet.biome].name} · {planet.size}
+          {planet.name} · {kindLabel} · {BIOME_DEFS[planet.biome].name} · {planet.size} · {gravityLabel(planet.gravity)}
           {planet.special !== 'none' ? ` · ${SPECIAL_DEFS[planet.special].name}` : ''}
+          {outpostAtPlanet(state, planet.id) ? ' · Orbital Outpost' : ''}
           {star.ancientVault ? ' · Ancient Vault' : ''}
           {star.riftPortal ? ' · Rift Portal' : ''}
         </p>
@@ -109,6 +113,14 @@ export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
               <span>Fac {colony.factories.toFixed(1)}</span>
               <span>{planet ? BIOME_DEFS[planet.biome].name : ''}</span>
               {output ? <span>I{output.industry.toFixed(1)} R{output.research.toFixed(1)}</span> : null}
+              {output ? (
+                <span>
+                  Food {output.food.toFixed(1)}
+                  {colony.foodImport > 0 || colony.foodExport > 0
+                    ? ` (${colony.foodExport > 0 ? `-${colony.foodExport.toFixed(1)}` : ''}${colony.foodImport > 0 ? `+${colony.foodImport.toFixed(1)}` : ''} via Freighters)`
+                    : ''}
+                </span>
+              ) : null}
               <label className="ship-build">
                 Build Ship
                 <select
@@ -158,8 +170,17 @@ export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
         ) : null}
         {tab === 'colony' && !colony && planet ? (
           <p className="muted">
-            {planet.kind === 'world' ? 'Uncolonized world. A colony ship can found a settlement here.' : `${kindLabel} cannot be colonized.`}
+            {outpostAtPlanet(state, planet.id)
+              ? 'Orbital outpost in place. A Colony Ship can upgrade this world later.'
+              : planet.kind === 'world'
+                ? 'Uncolonized world. A colony ship can found a settlement here.'
+                : `${kindLabel} — Outpost Only.`}
           </p>
+        ) : null}
+        {tab === 'colony' && playerFleets.some((f) => f.ships.some((s) => s.hullId === 'colony' || s.hullId === 'outpost')) ? (
+          <button className="btn gold" onClick={() => dispatch({ type: 'openColonize', starId: star.id })}>
+            System Colonization
+          </button>
         ) : null}
 
         {tab === 'buildings' && colony && colony.empireId === state.playerEmpireId ? (
@@ -261,8 +282,7 @@ export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
                   .filter((s) => {
                     const fleet = state.fleets.find((f) => f.id === state.selectedFleetId)
                     if (!fleet?.starId || s.id === fleet.starId) return false
-                    const from = state.stars.find((x) => x.id === fleet.starId)
-                    return Boolean(from && dist(from, s) <= fleetFuel(state, fleet) + 0.01)
+                    return fleetCanReach(state, fleet, s.id)
                   })
                   .sort((a, b) => {
                     const fleet = state.fleets.find((f) => f.id === state.selectedFleetId)
