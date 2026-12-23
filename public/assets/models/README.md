@@ -1,11 +1,7 @@
 # Meshy GLB drop-ins
 
-Place optimized `.glb` files here and point `src/data/assets.json` at them as paths relative to the site root, for example `assets/models/ships/destroyer.glb`, `assets/models/ships/destroyer-delta.glb`, `assets/models/monsters/guardian.glb`, or `assets/models/invaders/dreadnought.glb`. Each hull can also map a chassis variant (`hullId-0` through `hullId-3`). The loader tries the variant first, then the hull default, then the procedural silhouette. The loader prefixes `import.meta.env.BASE_URL`.
+Validated ship and starbase hulls live in `public/models/` and are mapped in `src/data/assets.json` as paths relative to the site root, for example `models/destroyer.glb` and `models/doomStar.glb`. Painted planetscapes live in `public/assets/biomes/`. The loader prefixes `import.meta.env.BASE_URL`.
 
-Recommended pipeline:
+Look 1 uses the Meshy hull. Looks 2–4 keep the procedural chassis silhouettes. Missing files fall back to procedural composite meshes.
 
-```bash
-npx gltf-transform optimize input.glb public/assets/models/ships/destroyer.glb --compress meshopt --texture-compress ktx2
-```
-
-Missing files fall back to procedural composite meshes. Do not commit huge source exports.
+The current pack uses `KHR_mesh_quantization` + `EXT_texture_webp`, so a Draco or KTX2 decoder is not required.

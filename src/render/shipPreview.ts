@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { ChassisStyle, HullId } from '../data'
 import { loadShipMesh } from './assets'
 import { createPostStack, createRenderer, type PostStack } from './postfx'
+import { applyPbrLighting } from './lighting'
 import { createStarfield, tickStarfield } from './starfield'
 import { tickShip } from './ships'
 
@@ -13,7 +14,6 @@ export type ShipPreviewHandle = {
 
 export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle {
   const renderer = createRenderer(canvas)
-  renderer.toneMappingExposure = 1.12
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x03060f)
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 40)
@@ -21,12 +21,7 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
   camera.lookAt(0, 0.05, 0)
   const starfield = createStarfield()
   scene.add(starfield)
-  scene.add(new THREE.AmbientLight(0x6a7c9c, 0.38))
-  const key = new THREE.DirectionalLight(0xffe2b0, 1.7)
-  key.position.set(3.2, 2.4, 2.6)
-  const rim = new THREE.DirectionalLight(0x6ecbff, 1.05)
-  rim.position.set(-3, 1.2, -2.2)
-  scene.add(key, rim)
+  applyPbrLighting(scene, renderer, 1.22)
   let ship: THREE.Group | null = null
   let raf = 0
   let post: PostStack | null = null
@@ -92,6 +87,11 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
       if (ship) scene.remove(ship)
       ship = mesh
       scene.add(ship)
+      const box = new THREE.Box3().setFromObject(ship)
+      const size = box.getSize(new THREE.Vector3()).length()
+      const dist = Math.max(2.55, size * 1.28)
+      camera.position.set(dist * 0.62, dist * 0.32, dist * 0.78)
+      camera.lookAt(0, 0.05, 0)
     },
     resize: size,
     dispose() {

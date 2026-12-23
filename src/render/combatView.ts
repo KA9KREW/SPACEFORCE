@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { COMBAT_HEIGHT, COMBAT_WIDTH, combatReachable, type AssaultState, type CombatState, type GameState } from '../sim'
-import { loadInvaderMesh, loadMonsterMesh, loadPlanetMesh, loadShipMesh } from './assets'
+import { loadInvaderMesh, loadMonsterMesh, loadPlanetMesh, loadShipMesh, loadStarbaseMesh } from './assets'
+import { applyPbrLighting } from './lighting'
 import { tickInvader } from './invaders'
 import { tickMonster } from './monsters'
 import { bindTapOrDrag } from './pointerTap'
@@ -79,11 +80,10 @@ export function createCombatView(
   starGlow.position.copy(localStar.position)
   scene.add(localStar, starGlow)
 
-  const key = new THREE.DirectionalLight(0xffd2a0, 2.1)
+  applyPbrLighting(scene, renderer, 1.16)
+  const key = new THREE.DirectionalLight(0xffd2a0, 1.35)
   key.position.copy(localStar.position)
-  const rim = new THREE.DirectionalLight(0x6ecbff, 1.15)
-  rim.position.set(8, 5, 10)
-  scene.add(key, rim, new THREE.AmbientLight(0x2a3858, 0.32))
+  scene.add(key)
 
   const grid = new THREE.Group()
   scene.add(grid)
@@ -262,11 +262,14 @@ export function createCombatView(
       const mesh =
         ship.unitKind === 'invader' || ship.unitKind === 'rift'
           ? await loadInvaderMesh(ship.unitKind)
-          : ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'starbase' && ship.unitKind !== 'missileBase'
-            ? await loadMonsterMesh(ship.unitKind as 'guardian' | 'shard' | 'leviathan')
-            : await loadShipMesh(ship.hullId, empire?.color ?? '#fff', ship.chassisStyle ?? 0)
-      const scale = ship.unitKind === 'rift' ? 1.28 : ship.unitKind === 'starbase' ? 1.12 : ship.unitKind === 'missileBase' ? 0.92 : ship.unitKind && ship.unitKind !== 'ship' ? 1.18 : 1.02
-      mesh.scale.setScalar(scale)
+          : ship.unitKind === 'starbase'
+            ? await loadStarbaseMesh(empire?.color ?? '#fff')
+            : ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'missileBase'
+              ? await loadMonsterMesh(ship.unitKind as 'guardian' | 'shard' | 'leviathan')
+              : await loadShipMesh(ship.hullId, empire?.color ?? '#fff', ship.chassisStyle ?? 0)
+      const sceneScale = ship.unitKind === 'rift' ? 1.28 : ship.unitKind === 'starbase' ? 1.05 : ship.unitKind === 'missileBase' ? 0.88 : ship.unitKind && ship.unitKind !== 'ship' ? 1.18 : 1.22
+      mesh.scale.multiplyScalar(sceneScale)
+      const scale = mesh.scale.x
       mesh.userData.baseScale = scale
       mesh.position.set(ship.x, 0.42, ship.y)
       mesh.userData.tx = ship.x

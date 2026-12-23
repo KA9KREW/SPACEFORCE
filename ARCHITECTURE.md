@@ -32,17 +32,12 @@ Pass 5 adds `src/sim/blitz.ts` (mirrored 1v1 galaxy, draft, simultaneous turns, 
 
 `src/render/galaxyView.ts` owns the strategic WebGL scene. `combatView.ts` owns the 22×14 tactical grid, asteroid obstacles, and combat camera pan/zoom. Both use `WebGLRenderer` + AgX tone mapping and a half-float `EffectComposer` with `UnrealBloomPass` and `OutputPass`.
 
-Ships and planets are procedural by default. `src/data/assets.json` maps hulls, chassis variants (`destroyer-1`), and biomes to optional Meshy `.glb` files under `public/assets/models/`. The loader resolves those paths against `import.meta.env.BASE_URL` so GitHub Pages hosting under `/SPACEFORCE/` still finds them. `GLTFLoader` swaps them in when the file exists. Missing variant files fall back to the hull default, then to one of four procedural silhouettes.
+Ships and planets are procedural by default. `src/data/assets.json` maps the eight MOO2 hulls plus `starbase` to Meshy `.glb` files under `public/models/`, and biome planetscapes to painted `.webp` files under `public/assets/biomes/`. The loader resolves those paths against `import.meta.env.BASE_URL` so GitHub Pages hosting under `/SPACEFORCE/` still finds them. Look 1 loads the Meshy hull; Looks 2–4 keep the procedural chassis silhouettes. Missing files fall back to procedural meshes.
 
 ## Meshy / gltf-transform workflow
 
 1. Export a `.glb` from Meshy.
-2. Optimize:
-
-```bash
-npx gltf-transform optimize in.glb public/assets/models/ships/destroyer.glb --compress meshopt --texture-compress ktx2
-```
-
+2. Place hull files in `public/models/` (`scout.glb`, `doomStar.glb`, `starbase.glb`, …) using `KHR_mesh_quantization` + `EXT_texture_webp`.
 3. Confirm the path in `src/data/assets.json`.
 4. Reload. Missing files keep the composite fallback mesh.
 
