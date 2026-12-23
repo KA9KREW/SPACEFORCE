@@ -7,15 +7,46 @@ type SfxName =
   | 'shield'
   | 'explode'
   | 'bombard'
+  | 'gnn'
+  | 'monster'
+  | 'guardian'
 
 let ctx: AudioContext | null = null
 let muted = false
 
+function AudioContextCtor(): typeof AudioContext | null {
+  if (typeof window === 'undefined') return null
+  return window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext ?? null
+}
+
 function audio(): AudioContext | null {
   if (typeof window === 'undefined') return null
-  if (!ctx) ctx = new AudioContext()
-  if (ctx.state === 'suspended') void ctx.resume()
-  return ctx
+  try {
+    if (!ctx) {
+      const Ctor = AudioContextCtor()
+      if (!Ctor) return null
+      ctx = new Ctor()
+    }
+    if (ctx.state === 'suspended') void ctx.resume()
+    return ctx
+  } catch {
+    return null
+  }
+}
+
+export function unlockAudio() {
+  const ac = audio()
+  if (!ac) return
+  if (ac.state === 'suspended') void ac.resume()
+  try {
+    const buffer = ac.createBuffer(1, 1, ac.sampleRate)
+    const src = ac.createBufferSource()
+    src.buffer = buffer
+    src.connect(ac.destination)
+    src.start(0)
+  } catch {
+    // iOS Safari can throw if the context is not yet allowed; resume() is enough.
+  }
 }
 
 function envGain(ac: AudioContext, duration: number, peak = 0.12) {
@@ -94,6 +125,21 @@ export function playSfx(name: SfxName) {
     case 'bombard':
       tone(140, 0.32, 'sawtooth', 0.08, 50)
       noiseBurst(0.28, 0.14, 200)
+      break
+    case 'gnn':
+      tone(880, 0.08, 'square', 0.05)
+      tone(1174, 0.12, 'triangle', 0.06)
+      tone(1568, 0.18, 'sine', 0.05)
+      break
+    case 'monster':
+      tone(90, 0.35, 'sawtooth', 0.08, 40)
+      noiseBurst(0.22, 0.1, 180)
+      tone(220, 0.2, 'triangle', 0.05, 70)
+      break
+    case 'guardian':
+      tone(140, 0.28, 'square', 0.07, 60)
+      tone(420, 0.22, 'sawtooth', 0.06, 180)
+      noiseBurst(0.18, 0.09, 300)
       break
     default:
       break

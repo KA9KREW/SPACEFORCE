@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { BIOME_DEFS, BUILDINGS, BUILDING_BY_ID, SPECIAL_DEFS } from '../data'
 import {
   SLIDER_KEYS,
+  biomeColonizable,
   canBuild,
   colonyOutput,
   dist,
   fleetFuel,
+  vaultLocked,
   type Command,
   type GameState,
   type SliderKey,
@@ -15,6 +17,14 @@ import { PlanetPreview } from './PlanetPreview'
 type Props = {
   state: GameState
   dispatch: (command: Command) => void
+}
+
+function planetByBiome(state: GameState, planetId: string) {
+  for (const star of state.stars) {
+    const planet = star.planets.find((p) => p.id === planetId)
+    if (planet) return planet.biome
+  }
+  return 'terran' as const
 }
 
 const SLIDER_LABEL: Record<SliderKey, string> = {
@@ -29,12 +39,16 @@ type Tab = 'colony' | 'fleets' | 'buildings'
 
 export function ColonyPanel({ state, dispatch }: Props) {
   const [tab, setTab] = useState<Tab>('colony')
+  const [sheetOpen, setSheetOpen] = useState(true)
   const star = state.stars.find((s) => s.id === state.selectedStarId)
   if (!star) {
     return (
-      <aside className="panel">
+      <aside className={`panel ${sheetOpen ? 'open' : 'collapsed'}`}>
+        <button className="btn panel-toggle" onClick={() => setSheetOpen((v) => !v)}>
+          {sheetOpen ? 'Hide Colony Panel' : 'Show Colony Panel'}
+        </button>
         <h3>No system selected</h3>
-        <p className="muted">Click a star to inspect worlds, colonies, and fleets.</p>
+        <p className="muted">Tap a star to inspect worlds, colonies, and fleets.</p>
       </aside>
     )
   }
@@ -47,7 +61,10 @@ export function ColonyPanel({ state, dispatch }: Props) {
   const player = state.empires.find((e) => e.id === state.playerEmpireId)
 
   return (
-    <aside className="panel">
+    <aside className={`panel ${sheetOpen ? 'open' : 'collapsed'}`}>
+      <button className="btn panel-toggle" onClick={() => setSheetOpen((v) => !v)}>
+        {sheetOpen ? 'Hide Panel' : `Show ${known ? star.name : 'System'}`}
+      </button>
       <h3>{known ? star.name : 'Unknown Star'}</h3>
       <div className="muted">Class {star.spectral} · {star.planets.length} worlds</div>
       {planet && known ? <PlanetPreview biome={planet.biome} rings={planet.rings} seed={star.x + star.y} /> : null}
@@ -55,10 +72,14 @@ export function ColonyPanel({ state, dispatch }: Props) {
         <p className="planet-line">
           {planet.name} · {BIOME_DEFS[planet.biome].name} · {planet.size}
           {planet.special !== 'none' ? ` · ${SPECIAL_DEFS[planet.special].name}` : ''}
+          {star.ancientVault ? ' · Ancient Vault' : ''}
         </p>
       ) : (
         <p className="muted">Unscouted. Send a fleet to reveal this system.</p>
       )}
+      {star.ancientVault && vaultLocked(state, star.id) ? (
+        <p className="gold-line">Ancient Guardian seals this vault until defeated in combat.</p>
+      ) : null}
 
       <div className="tabs">
         <button className={`btn ${tab === 'colony' ? 'primary' : ''}`} onClick={() => setTab('colony')}>Colony</button>
@@ -73,6 +94,12 @@ export function ColonyPanel({ state, dispatch }: Props) {
             <div className="muted">
               Output I{colonyOutput(state, colony).industry.toFixed(1)} · R{colonyOutput(state, colony).research.toFixed(1)}
             </div>
+            {colony.plagueTurns > 0 ? <p className="gold-line">Plague active · {colony.plagueTurns} turns</p> : null}
+            {player?.techs.includes('terraforming') && BIOME_DEFS[planetByBiome(state, colony.planetId)].terraformTo ? (
+              <button className="btn gold" onClick={() => dispatch({ type: 'terraform', colonyId: colony.id })}>
+                Terraform ({BIOME_DEFS[planetByBiome(state, colony.planetId)].name}) · 25 treasury
+              </button>
+            ) : null}
             {SLIDER_KEYS.map((key) => (
               <label key={key} className="slider">
                 <span>{SLIDER_LABEL[key]}</span>
@@ -144,14 +171,18 @@ export function ColonyPanel({ state, dispatch }: Props) {
                     className="btn"
                     onClick={() => dispatch({ type: 'selectFleet', fleetId: fleet.id })}
                   >
-                    {empire?.name}: {fleet.ships.map((s) => s.hullId).join(', ')}
+                    {empire?.name}: {fleet.ships.map((s) => (s.unitKind !== 'ship' ? s.unitKind : s.hullId)).join(', ')}
                     {fleet.empireId === state.playerEmpireId ? ` · fuel ${fleetFuel(state, fleet).toFixed(0)}` : ''}
                   </button>
                 )
               })}
             </div>
             {playerFleets[0] && planet && !planet.colonyId ? (
-              <button className="btn gold" onClick={() => dispatch({ type: 'colonize', fleetId: playerFleets[0]!.id, planetId: planet.id })}>
+              <button
+                className="btn gold"
+                disabled={!player || !biomeColonizable(planet.biome, player.techs) || vaultLocked(state, star.id)}
+                onClick={() => dispatch({ type: 'colonize', fleetId: playerFleets[0]!.id, planetId: planet.id })}
+              >
                 Colonize {planet.name}
               </button>
             ) : null}

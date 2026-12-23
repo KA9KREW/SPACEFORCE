@@ -10,7 +10,10 @@ export function Guide({ onClose }: Props) {
         <p>Select a fleet in the system panel, then click a destination star inside the gold fuel ring.</p>
         <p>Colony ships found worlds. Destroyers and larger hulls can bombard and invade.</p>
         <p>When hostile fleets share a star, tactical combat begins: select a ship, click a cell to move, click an enemy to fire, then End Combat Turn.</p>
-        <p>End Turn advances research, production, fleets, and rival empires.</p>
+        <p>Research is split across Computers, Construction, Force Fields, Planetology, Propulsion, and Weapons.</p>
+        <p>Galactic News Network broadcasts random events, first contact, wars, monster sightings, and vault news. Review them in News Log.</p>
+        <p>Aether Vault is sealed by the Ancient Guardian. Mid-game, Crystalline Shards and Void Leviathans hunt colonies.</p>
+        <p>End Turn advances research, production, fleets, events, monsters, and rival empires.</p>
         <button className="btn primary" onClick={onClose}>Close</button>
       </div>
     </div>

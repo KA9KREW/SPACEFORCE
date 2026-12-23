@@ -1,10 +1,12 @@
-import type { BiomeId, BuildingId, ComponentId, FactionId, HullId, PlanetSize, SpecialId, SpectralClass } from '../data'
+import type { BiomeId, BuildingId, ComponentId, FactionId, HullId, MonsterKind, PlanetSize, SpecialId, SpectralClass } from '../data'
 
 export type GalaxySize = 'small' | 'medium' | 'large'
 export type Difficulty = 'easy' | 'normal' | 'hard'
 export type SliderKey = 'ship' | 'def' | 'ind' | 'eco' | 'tech'
 export type GamePhase = 'galaxy' | 'combat' | 'assault' | 'victory' | 'defeat' | 'council'
 export type TreatyKind = 'trade' | 'nap' | 'war' | 'peace'
+export type UnitKind = 'ship' | MonsterKind
+export type EmpireKind = FactionId | 'remnant' | 'guardian' | 'monster'
 
 export type Sliders = Record<SliderKey, number>
 
@@ -36,6 +38,7 @@ export type Star = {
   z: number
   spectral: SpectralClass
   planets: Planet[]
+  ancientVault: boolean
 }
 
 export type QueueItem =
@@ -55,6 +58,7 @@ export type Colony = {
   queue: QueueItem[]
   storedProd: number
   food: number
+  plagueTurns: number
 }
 
 export type ShipDesign = {
@@ -73,6 +77,7 @@ export type Ship = {
   hullId: HullId
   hp: number
   maxHp: number
+  unitKind: UnitKind
 }
 
 export type Fleet = {
@@ -89,7 +94,7 @@ export type Fleet = {
 
 export type Empire = {
   id: string
-  factionId: FactionId | 'remnant'
+  factionId: EmpireKind
   name: string
   color: string
   isPlayer: boolean
@@ -107,6 +112,7 @@ export type CombatShip = {
   shipId: string
   empireId: string
   hullId: HullId
+  unitKind: UnitKind
   name: string
   x: number
   y: number
@@ -118,6 +124,9 @@ export type CombatShip = {
   range: number
   move: number
   weapon: ComponentId
+  accuracy: number
+  ecm: number
+  armor: number
   moved: boolean
   fired: boolean
 }
@@ -147,6 +156,7 @@ export type AssaultState = {
   pop: number
   missileBases: number
   starBases: number
+  planetaryShield: number
   bombarded: boolean
   log: string[]
   resolved: boolean
@@ -163,6 +173,25 @@ export type Treaty = {
   a: string
   b: string
   kind: TreatyKind
+}
+
+export type NewsChoice = {
+  id: string
+  label: string
+  impact: string
+}
+
+export type NewsItem = {
+  id: string
+  turn: number
+  kind: 'event' | 'milestone'
+  sourceId: string
+  title: string
+  ticker: string
+  body: string
+  impact: string
+  choices: NewsChoice[]
+  resolved: boolean
 }
 
 export type GameState = {
@@ -187,6 +216,14 @@ export type GameState = {
   treaties: Treaty[]
   metEmpireIds: string[]
   councilCooldown: number
+  newsLog: NewsItem[]
+  newsQueue: NewsItem[]
+  pendingNews: NewsItem | null
+  firedEvents: string[]
+  milestones: string[]
+  ancientVaultStarId: string | null
+  guardianDefeated: boolean
+  monstersSpawned: number
 }
 
 export type Command =
@@ -200,6 +237,7 @@ export type Command =
   | { type: 'saveDesign'; design: ShipDesign }
   | { type: 'moveFleet'; fleetId: string; starId: string }
   | { type: 'colonize'; fleetId: string; planetId: string }
+  | { type: 'terraform'; colonyId: string }
   | { type: 'endTurn' }
   | { type: 'combatSelect'; shipId: string | null }
   | { type: 'combatMove'; shipId: string; x: number; y: number }
@@ -215,3 +253,5 @@ export type Command =
   | { type: 'combatInvade' }
   | { type: 'diplomacy'; empireId: string; action: 'trade' | 'nap' | 'war' | 'peace' }
   | { type: 'councilVote' }
+  | { type: 'dismissNews' }
+  | { type: 'newsChoice'; choiceId: string }

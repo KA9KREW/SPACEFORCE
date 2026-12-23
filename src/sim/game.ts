@@ -1,5 +1,5 @@
 import { generateGame } from './galaxy'
-import { cancelQueue, queueBuilding, setSlider } from './colony'
+import { cancelQueue, queueBuilding, setSlider, terraformColony } from './colony'
 import { colonize, moveFleet } from './fleet'
 import { setResearch } from './research'
 import { queueShip, saveDesign } from './ships'
@@ -16,9 +16,11 @@ import {
 } from './combat'
 import { assaultBombard, assaultInvade, assaultLeave, beginAssault, maybeOfferAssault } from './assault'
 import { applyDiplomacy, callCouncil } from './diplomacy'
+import { applyNewsChoice } from './events'
+import { dismissNews } from './news'
 import { cloneState } from './ids'
 import { endTurn } from './turn'
-import type { Command, GameState, NewGameOptions } from './types'
+import type { Command, GameState, NewGameOptions, Ship } from './types'
 
 export function createGame(options: NewGameOptions): GameState {
   return generateGame(options)
@@ -56,6 +58,9 @@ export function applyCommand(state: GameState, command: Command): GameState {
       break
     case 'colonize':
       colonize(next, command.fleetId, command.planetId)
+      break
+    case 'terraform':
+      terraformColony(next, command.colonyId)
       break
     case 'endTurn':
       endTurn(next)
@@ -102,6 +107,12 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'councilVote':
       callCouncil(next)
       break
+    case 'dismissNews':
+      dismissNews(next)
+      break
+    case 'newsChoice':
+      applyNewsChoice(next, command.choiceId)
+      break
     default:
       break
   }
@@ -119,6 +130,10 @@ export function serializeGame(state: GameState): string {
   return JSON.stringify(state)
 }
 
+function hydrateShip(ship: Ship): Ship {
+  return { ...ship, unitKind: ship.unitKind ?? 'ship' }
+}
+
 export function deserializeGame(raw: string): GameState {
   const parsed = JSON.parse(raw) as GameState
   if (parsed.version !== 1 || !parsed.stars || !parsed.empires) {
@@ -128,6 +143,27 @@ export function deserializeGame(raw: string): GameState {
   parsed.treaties ??= []
   parsed.metEmpireIds ??= []
   parsed.councilCooldown ??= 0
+  parsed.newsLog ??= []
+  parsed.newsQueue ??= []
+  parsed.pendingNews ??= null
+  parsed.firedEvents ??= []
+  parsed.milestones ??= []
+  parsed.ancientVaultStarId ??= parsed.stars.find((s) => s.ancientVault)?.id ?? null
+  parsed.guardianDefeated ??= false
+  parsed.monstersSpawned ??= 0
+  for (const star of parsed.stars) star.ancientVault ??= false
+  for (const colony of parsed.colonies) colony.plagueTurns ??= 0
+  for (const fleet of parsed.fleets) fleet.ships = fleet.ships.map(hydrateShip)
+  if (parsed.combat) {
+    parsed.combat.ships = parsed.combat.ships.map((ship) => ({
+      ...ship,
+      unitKind: ship.unitKind ?? 'ship',
+      accuracy: ship.accuracy ?? 0.82,
+      ecm: ship.ecm ?? 0,
+      armor: ship.armor ?? 0,
+    }))
+  }
+  if (parsed.assault) parsed.assault.planetaryShield ??= 0
   return parsed
 }
 

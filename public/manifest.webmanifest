@@ -1,0 +1,19 @@
+{
+  "name": "SpaceForce",
+  "short_name": "SpaceForce",
+  "description": "A 4X space strategy game of colonies, fleets, and galactic news.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#03060f",
+  "theme_color": "#03060f",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

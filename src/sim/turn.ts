@@ -6,10 +6,13 @@ import { aiAssaultIfPresent, runAiEmpire, runRemnants } from './ai'
 import { tickResearch } from './research'
 import { empireById, logLine } from './query'
 import { tickDiplomacy } from './diplomacy'
+import { tickEvents, tickPlagues } from './events'
+import { tickMonsters } from './monsters'
 import type { GameState } from './types'
 
 export function endTurn(state: GameState) {
   if (state.phase !== 'galaxy') return
+  if (state.pendingNews && state.pendingNews.choices.length > 0 && !state.pendingNews.resolved) return
   const player = empireById(state, state.playerEmpireId)
   for (const colony of state.colonies.filter((c) => c.empireId === player.id)) tickColony(state, colony)
   tickResearch(state, player.id)
@@ -19,6 +22,7 @@ export function endTurn(state: GameState) {
   }
   runRemnants(state)
   tickFleets(state)
+  tickMonsters(state)
   mergeIdleFleets(state)
   detectCombats(state)
   if ((state.phase as string) === 'combat') {
@@ -32,6 +36,8 @@ export function endTurn(state: GameState) {
   }
   aiAssaultIfPresent(state)
   tickDiplomacy(state)
+  tickPlagues(state)
+  tickEvents(state)
   state.turn += 1
   state.phase = checkEnd(state)
   if (state.phase === 'galaxy') logLine(state, `Turn ${state.turn} begins.`)

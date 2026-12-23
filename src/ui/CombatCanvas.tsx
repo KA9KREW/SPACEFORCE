@@ -33,8 +33,10 @@ export function CombatCanvas({ game, combat, assault, bombardPulse, invadePulse,
     viewRef.current = view
     const onResize = () => view.resize()
     window.addEventListener('resize', onResize)
+    window.visualViewport?.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
+      window.visualViewport?.removeEventListener('resize', onResize)
       view.dispose()
     }
   }, [])

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { isMuted, playSfx, setMuted } from './audio/sfx'
+import { isMuted, playSfx, setMuted, unlockAudio } from './audio/sfx'
 import {
   SAVE_KEY,
   applyCommand,
@@ -20,6 +20,9 @@ import { Guide } from './ui/Guide'
 import { HUD } from './ui/HUD'
 import { MainMenu } from './ui/MainMenu'
 import { NewGame } from './ui/NewGame'
+import { NewsLog } from './ui/NewsLog'
+import { NewsModal } from './ui/NewsModal'
+import { RotateBanner } from './ui/RotateBanner'
 import { SaveLoad } from './ui/SaveLoad'
 import { ShipDesigner } from './ui/ShipDesigner'
 import { TechModal } from './ui/TechModal'
@@ -54,6 +57,7 @@ export default function App() {
   const [techOpen, setTechOpen] = useState(false)
   const [designOpen, setDesignOpen] = useState(false)
   const [diploOpen, setDiploOpen] = useState(false)
+  const [newsOpen, setNewsOpen] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [hasSave, setHasSave] = useState(() => Boolean(localStorage.getItem(SAVE_KEY)))
   const [muted, setMutedState] = useState(false)
@@ -64,9 +68,15 @@ export default function App() {
   const dispatch = (command: Command) => {
     if (command.type === 'endTurn') playSfx('turn')
     else if (command.type !== 'selectStar' && command.type !== 'selectFleet' && command.type !== 'combatSelect') playSfx('click')
-    if (command.type === 'combatFire') playSfx('laser')
+    if (command.type === 'combatFire') {
+      const foe = game?.combat?.ships.find((s) => s.empireId !== game.playerEmpireId && s.hp > 0)
+      if (foe?.unitKind === 'guardian') playSfx('guardian')
+      else if (foe?.unitKind && foe.unitKind !== 'ship') playSfx('monster')
+      else playSfx('laser')
+    }
     if (command.type === 'assaultBombard' || command.type === 'combatBombard') playSfx('bombard')
     if (command.type === 'assaultInvade' || command.type === 'combatInvade') playSfx('missile')
+    if (command.type === 'newsChoice' || command.type === 'dismissNews') playSfx('click')
     setGame((prev) => (prev ? applyCommand(prev, command) : prev))
   }
 
@@ -100,6 +110,20 @@ export default function App() {
   }, [game])
 
   useEffect(() => {
+    if (game?.pendingNews) playSfx('gnn')
+  }, [game?.pendingNews?.id])
+
+  useEffect(() => {
+    const unlock = () => unlockAudio()
+    window.addEventListener('pointerdown', unlock, { passive: true })
+    window.addEventListener('touchend', unlock, { passive: true })
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('touchend', unlock)
+    }
+  }, [])
+
+  useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         setGuide(false)
@@ -107,6 +131,7 @@ export default function App() {
         setTechOpen(false)
         setDesignOpen(false)
         setDiploOpen(false)
+        setNewsOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -160,6 +185,7 @@ export default function App() {
       )}
 
       <div className="overlay">
+        <RotateBanner />
         {screen === 'menu' ? (
           <MainMenu
             hasSave={hasSave}
@@ -180,6 +206,7 @@ export default function App() {
             onTech={() => setTechOpen(true)}
             onDesign={() => setDesignOpen(true)}
             onDiplo={() => setDiploOpen(true)}
+            onNews={() => setNewsOpen(true)}
             onMute={() => {
               const next = !isMuted()
               setMuted(next)
@@ -231,6 +258,8 @@ export default function App() {
         {techOpen && game ? <TechModal state={game} dispatch={dispatch} onClose={() => setTechOpen(false)} /> : null}
         {designOpen && game ? <ShipDesigner state={game} dispatch={dispatch} onClose={() => setDesignOpen(false)} /> : null}
         {diploOpen && game ? <DiplomacyModal state={game} dispatch={dispatch} onClose={() => setDiploOpen(false)} /> : null}
+        {newsOpen && game ? <NewsLog state={game} onClose={() => setNewsOpen(false)} /> : null}
+        {screen === 'game' && game?.pendingNews ? <NewsModal state={game} dispatch={dispatch} /> : null}
       </div>
     </div>
   )

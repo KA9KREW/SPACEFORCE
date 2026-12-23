@@ -1,5 +1,6 @@
-import { TECH_BY_ID, TECHS } from '../data'
+import { TECH_BY_ID, TECHS, techsInField, type TechField } from '../data'
 import { empireById, logLine } from './query'
+import { techEffects } from './techEffects'
 import type { GameState } from './types'
 
 export function availableTechs(state: GameState, empireId: string) {
@@ -7,6 +8,20 @@ export function availableTechs(state: GameState, empireId: string) {
   return TECHS.filter(
     (tech) => !empire.techs.includes(tech.id) && tech.requires.every((req) => empire.techs.includes(req)),
   )
+}
+
+export function nextTechInField(state: GameState, empireId: string, field: TechField) {
+  const empire = empireById(state, empireId)
+  return techsInField(field).find(
+    (tech) => !empire.techs.includes(tech.id) && tech.requires.every((req) => empire.techs.includes(req)),
+  )
+}
+
+export function fieldProgress(state: GameState, empireId: string, field: TechField) {
+  const empire = empireById(state, empireId)
+  const tree = techsInField(field)
+  const known = tree.filter((tech) => empire.techs.includes(tech.id)).length
+  return { known, total: tree.length, ratio: tree.length ? known / tree.length : 0 }
 }
 
 export function setResearch(state: GameState, techId: string) {
@@ -27,10 +42,22 @@ export function tickResearch(state: GameState, empireId: string) {
   }
   const tech = empire.researching ? TECH_BY_ID[empire.researching] : undefined
   if (!tech) return
-  if (empire.research >= tech.cost) {
-    empire.research -= tech.cost
+  const need = tech.cost
+  if (empire.research >= need) {
+    empire.research -= need
     empire.techs.push(tech.id)
     logLine(state, `${empire.name} discovered ${tech.name}.`)
     empire.researching = availableTechs(state, empireId)[0]?.id ?? null
   }
+}
+
+export function researchProgress(state: GameState, empireId: string) {
+  const empire = empireById(state, empireId)
+  const tech = empire.researching ? TECH_BY_ID[empire.researching] : undefined
+  if (!tech) return { tech: null, ratio: 0, bank: empire.research, cost: 0 }
+  return { tech, ratio: Math.max(0, Math.min(1, empire.research / tech.cost)), bank: empire.research, cost: tech.cost }
+}
+
+export function researchMultiplier(state: GameState, empireId: string) {
+  return techEffects(empireById(state, empireId)).research
 }

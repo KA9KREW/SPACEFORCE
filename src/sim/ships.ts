@@ -45,7 +45,7 @@ export function designLegal(state: GameState, empireId: string, design: ShipDesi
     const comp = COMPONENT_BY_ID[id]
     if (comp.requiredTech && !empire.techs.includes(comp.requiredTech)) return `${comp.name} locked`
   }
-  const stats = designStats(design)
+  const stats = designStats(design, empire)
   if (stats.spaceUsed > stats.space) return 'Not enough hull space'
   if (design.hullId === 'colony' && !design.specials.includes('colonyModule')) return 'Colony ships need a Colony Module'
   return null
@@ -67,7 +67,7 @@ export function queueShip(state: GameState, colonyId: string, designId: string) 
   const design = empire.designs.find((d) => d.id === designId)
   if (!design) return
   if (design.hullId !== 'scout' && design.hullId !== 'colony' && !colony.buildings.includes('shipyard')) return
-  const stats = designStats(design)
+  const stats = designStats(design, empire)
   colony.queue.push({ kind: 'ship', designId, remaining: stats.cost })
 }
 

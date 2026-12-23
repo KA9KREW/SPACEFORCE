@@ -22,8 +22,9 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
     }),
     [drive, empire.id, hullId, shield, weapon],
   )
-  const stats = designStats(design)
+  const stats = designStats(design, empire)
   const reason = designLegal(state, empire.id, design)
+  const unlocked = (required: string | null) => !required || empire.techs.includes(required)
 
   return (
     <div className="modal-back" onClick={onClose}>
@@ -40,7 +41,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
           <label className="field">Weapon
             <select value={weapon} onChange={(e) => setWeapon(e.target.value as ComponentId)}>
               {COMPONENTS.filter((c) => c.kind === 'weapon').map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id} disabled={!unlocked(c.requiredTech)}>{c.name}</option>
               ))}
             </select>
           </label>
@@ -48,19 +49,19 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
             <select value={shield} onChange={(e) => setShield(e.target.value as ComponentId | '')}>
               <option value="">None</option>
               {COMPONENTS.filter((c) => c.kind === 'shield').map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id} disabled={!unlocked(c.requiredTech)}>{c.name}</option>
               ))}
             </select>
           </label>
           <label className="field">Drive
             <select value={drive} onChange={(e) => setDrive(e.target.value as ComponentId)}>
               {COMPONENTS.filter((c) => c.kind === 'drive').map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id} disabled={!unlocked(c.requiredTech)}>{c.name}</option>
               ))}
             </select>
           </label>
         </div>
-        <p>HP {stats.hp.toFixed(0)} · DMG {stats.damage} · Range {stats.range} · Fuel {stats.fuel} · Space {stats.spaceUsed}/{stats.space} · Cost {stats.cost}</p>
+        <p>HP {stats.hp.toFixed(0)} · DMG {stats.damage} · Range {stats.range} · Fuel {stats.fuel.toFixed(0)} · Space {stats.spaceUsed}/{stats.space} · Cost {stats.cost}</p>
         {reason ? <p className="muted">{reason}</p> : null}
         <div className="row">
           <button className="btn primary" disabled={Boolean(reason)} onClick={() => dispatch({ type: 'saveDesign', design })}>Save Design</button>

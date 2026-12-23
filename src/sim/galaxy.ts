@@ -9,11 +9,14 @@ import {
   SPECIALS,
   SPECTRAL_CLASSES,
   SPECTRAL_WEIGHT,
+  STARTING_TECHS,
   STAR_NAMES,
   type FactionId,
   type SpectralClass,
 } from '../data'
 import { defaultSliders } from './colony'
+import { placeAncientVault } from './monsters'
+import { pushMilestone } from './news'
 import { dist } from './query'
 import { Rng } from './rng'
 import { starterDesigns } from './ships'
@@ -49,6 +52,7 @@ function placeStars(rng: Rng, count: number): Star[] {
       z: rng.float(-4, 4),
       spectral: pickSpectral(rng),
       planets: [],
+      ancientVault: false,
     })
   }
   return stars
@@ -125,8 +129,8 @@ function makeEmpire(
     isPlayer,
     treasury: 120,
     research: 0,
-    researching: 'hydroponics',
-    techs: ['engineering', 'hydroponics', 'researchNet', 'missiles'],
+    researching: 'researchNet',
+    techs: [...STARTING_TECHS],
     designs: starterDesigns(id),
     knownStars: [],
     alive: true,
@@ -146,7 +150,7 @@ function spawnFleet(state: GameState, empire: Empire, star: Star, hulls: Array<'
     ships: hulls.map((hullId) => {
       const design = empire.designs.find((d) => d.hullId === hullId) ?? empire.designs[0]!
       const hp = hullId === 'destroyer' ? 22 : hullId === 'colony' ? 12 : 8
-      return { id: `shp-${state.nextId++}`, designId: design.id, hullId, hp, maxHp: hp }
+      return { id: `shp-${state.nextId++}`, designId: design.id, hullId, hp, maxHp: hp, unitKind: 'ship' as const }
     }),
   }
   state.fleets.push(fleet)
@@ -169,6 +173,7 @@ function foundColony(state: GameState, empire: Empire, star: Star, planet: Plane
     queue: [],
     storedProd: 0,
     food: 6,
+    plagueTurns: 0,
   })
 }
 
@@ -206,6 +211,14 @@ export function generateGame(options: NewGameOptions): GameState {
     treaties: [],
     metEmpireIds: [],
     councilCooldown: 0,
+    newsLog: [],
+    newsQueue: [],
+    pendingNews: null,
+    firedEvents: [],
+    milestones: [],
+    ancientVaultStarId: null,
+    guardianDefeated: false,
+    monstersSpawned: 0,
   }
 
   for (const star of stars) star.planets = makePlanets(rng, star, false)
@@ -251,11 +264,11 @@ export function generateGame(options: NewGameOptions): GameState {
   const patrol = near[1]
   if (patrol) spawnFleet(state, remnant, patrol, ['scout', 'destroyer'])
 
+  placeAncientVault(state, playerStar)
+
   rng.state = rng.state
   state.rngState = rng.state
-  for (const empire of state.empires) {
-    if (!empire.isPlayer && empire.factionId !== 'remnant') state.metEmpireIds.push(empire.id)
-  }
   state.log.push({ turn: 1, text: `Campaign begins in the ${options.galaxySize} galaxy.` })
+  pushMilestone(state, 'campaignOpen')
   return state
 }

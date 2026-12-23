@@ -1,4 +1,6 @@
+import { pushMilestone } from './news'
 import { empireById, logLine } from './query'
+import { isHostileNpc } from './techEffects'
 import type { GameState, TreatyKind } from './types'
 
 export function relKey(a: string, b: string) {
@@ -20,10 +22,15 @@ export function hasTreaty(state: GameState, a: string, b: string, kind: TreatyKi
 
 export function meetEmpire(state: GameState, empireId: string) {
   if (empireId === state.playerEmpireId) return
+  const empire = state.empires.find((e) => e.id === empireId)
+  if (!empire || isHostileNpc(empire.factionId)) return
   if (!state.metEmpireIds.includes(empireId)) {
     state.metEmpireIds.push(empireId)
-    const empire = state.empires.find((e) => e.id === empireId)
-    if (empire) logLine(state, `First contact with ${empire.name}.`)
+    logLine(state, `First contact with ${empire.name}.`)
+    pushMilestone(state, 'firstContact', {
+      onceKey: `contact-${empireId}`,
+      body: `Long-range arrays resolved ${empire.name}. Translation teams are standing by.`,
+    })
   }
 }
 
@@ -31,7 +38,8 @@ export function applyDiplomacy(state: GameState, empireId: string, action: 'trad
   const player = state.playerEmpireId
   if (empireId === player) return
   const other = empireById(state, empireId)
-  if (!state.metEmpireIds.includes(empireId) && other.factionId !== 'remnant') return
+  if (isHostileNpc(other.factionId)) return
+  if (!state.metEmpireIds.includes(empireId)) return
   const rel = getRelation(state, player, empireId)
   if (action === 'trade') {
     if (rel < -10) return
@@ -49,6 +57,10 @@ export function applyDiplomacy(state: GameState, empireId: string, action: 'trad
     state.treaties.push({ a: player, b: empireId, kind: 'war' })
     setRelation(state, player, empireId, Math.min(rel, -40))
     logLine(state, `War declared on ${other.name}.`)
+    pushMilestone(state, 'warDeclared', {
+      onceKey: `war-${empireId}`,
+      body: `Treaties with ${other.name} are ash. Fleet boards have gone to combat stations.`,
+    })
   } else if (action === 'peace') {
     state.treaties = state.treaties.filter((t) => t.kind !== 'war' || !((t.a === player && t.b === empireId) || (t.a === empireId && t.b === player)))
     setRelation(state, player, empireId, Math.max(rel, -5))
@@ -71,7 +83,7 @@ export function tickDiplomacy(state: GameState) {
 export function callCouncil(state: GameState) {
   if (state.councilCooldown > 0) return
   const player = state.playerEmpireId
-  const voters = state.empires.filter((e) => e.alive && e.factionId !== 'remnant')
+  const voters = state.empires.filter((e) => e.alive && !isHostileNpc(e.factionId))
   let yes = 0
   for (const empire of voters) {
     if (empire.id === player) {
@@ -84,6 +96,10 @@ export function callCouncil(state: GameState) {
   }
   state.councilCooldown = 8
   logLine(state, `Galactic Council vote: ${yes}/${voters.length} in favor.`)
+  pushMilestone(state, 'councilCalled', {
+    onceKey: `council-${state.turn}`,
+    impact: `Council vote: ${yes}/${voters.length} in favor.`,
+  })
   if (yes > voters.length / 2) {
     state.phase = 'council'
   }

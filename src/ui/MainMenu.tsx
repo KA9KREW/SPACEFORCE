@@ -1,9 +1,16 @@
+import { enterImmersive, isTouchDevice } from './fullscreen'
+
 type Props = {
   hasSave: boolean
   onNew: () => void
   onContinue: () => void
   onSaveLoad: () => void
   onGuide: () => void
+}
+
+function withImmersive(action: () => void) {
+  if (isTouchDevice()) void enterImmersive()
+  action()
 }
 
 export function MainMenu({ hasSave, onNew, onContinue, onSaveLoad, onGuide }: Props) {
@@ -13,8 +20,8 @@ export function MainMenu({ hasSave, onNew, onContinue, onSaveLoad, onGuide }: Pr
         <h1 className="brand">SPACEFORCE</h1>
         <div className="tag">Claim the silent stars</div>
         <div className="stack">
-          <button className="btn primary" onClick={onNew}>New Game</button>
-          <button className="btn" disabled={!hasSave} onClick={onContinue}>Continue</button>
+          <button className="btn primary" onClick={() => withImmersive(onNew)}>New Game</button>
+          <button className="btn" disabled={!hasSave} onClick={() => withImmersive(onContinue)}>Continue</button>
           <button className="btn" onClick={onSaveLoad}>Save / Load</button>
           <button className="btn" onClick={onGuide}>Quick Guide</button>
         </div>
