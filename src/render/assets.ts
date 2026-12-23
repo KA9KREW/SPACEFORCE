@@ -53,7 +53,7 @@ function cloneWithMaterials(root: THREE.Object3D): THREE.Group {
 
 function tuneMaterial(mat: THREE.Material) {
   const std = mat as THREE.MeshStandardMaterial
-  if ('envMapIntensity' in std) std.envMapIntensity = 1.22
+  if ('envMapIntensity' in std) std.envMapIntensity = 1.32
   if ('metalness' in std && std.metalness < 0.18) std.metalness = Math.max(std.metalness, 0.28)
   std.needsUpdate = true
 }
@@ -130,7 +130,7 @@ function shipAssetPath(hullId: HullId): string | undefined {
 
 function shipYaw(hullId: string): number {
   const yaws = ASSETS.shipYaw as Record<string, number>
-  return yaws[hullId] ?? -Math.PI / 2
+  return yaws[hullId] ?? Math.PI / 2
 }
 
 export async function loadShipMesh(hullId: HullId, factionColor: string, chassisStyle: ChassisStyle = 0): Promise<THREE.Group> {
@@ -141,7 +141,9 @@ export async function loadShipMesh(hullId: HullId, factionColor: string, chassis
     if (loaded) {
       const scale = HULL_SCALE[hullId] ?? 1
       const group = normalizeLoadedHull(loaded, shipYaw(hullId), scale)
-      addFactionAccents(group, factionColor, scale, -0.58)
+      group.updateMatrixWorld(true)
+      const rearX = new THREE.Box3().setFromObject(group).min.x / (group.scale.x || 1) - 0.05
+      addFactionAccents(group, factionColor, scale, rearX)
       group.userData.hullId = hullId
       group.userData.chassisStyle = 0
       return group

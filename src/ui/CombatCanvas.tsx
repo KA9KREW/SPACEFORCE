@@ -84,7 +84,7 @@ export const CombatCanvas = forwardRef<CombatCanvasHandle, Props>(function Comba
       <canvas ref={canvasRef} className="viewport" />
       <div className="combat-bars">
         {bars.filter((b) => b.visible).map((bar) => (
-          <div key={bar.id} className="combat-bar" style={{ transform: `translate(${bar.x}px, ${bar.y}px)` }}>
+          <div key={bar.id} className="combat-bar" style={{ transform: `translate(${bar.x}px, ${bar.y - 18}px)` }}>
             <div className="hp"><i style={{ width: `${Math.max(0, (bar.hp / bar.maxHp) * 100)}%` }} /></div>
             <div className="sh"><i style={{ width: `${bar.maxShields ? (bar.shields / bar.maxShields) * 100 : 0}%` }} /></div>
           </div>

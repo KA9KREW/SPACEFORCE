@@ -106,14 +106,17 @@ button { cursor: pointer; }
   opacity: 0.85;
 }
 .menu-card { width: min(520px, 92vw); padding: 36px 32px; text-align: center; }
-.command-console { width: min(460px, 92vw); }
-.brand-lockup { display: grid; justify-items: center; gap: 8px; margin-bottom: 6px; }
+.command-console { width: min(540px, 92vw); padding-left: 28px; padding-right: 28px; }
+.brand-lockup { display: grid; justify-items: center; gap: 8px; margin-bottom: 6px; width: 100%; }
 .brand-emblem { width: 72px; height: 72px; filter: drop-shadow(0 0 16px rgba(126,231,255,0.45)); }
 .brand {
   font-family: Orbitron, sans-serif;
-  letter-spacing: 0.28em;
-  font-size: 42px;
+  letter-spacing: 0.12em;
+  font-size: clamp(28px, 3.4vw, 36px);
   margin: 0 0 8px;
+  padding-left: 0.12em;
+  max-width: 100%;
+  white-space: nowrap;
   color: #d7f6ff;
   background: linear-gradient(180deg, #f7fdff 0%, #9adfff 38%, #3d7ea8 72%, #d7f6ff 100%);
   -webkit-background-clip: text;
@@ -338,8 +341,8 @@ select, input[type="number"] {
   min-width: 16px; height: 16px; border-radius: 8px; background: #1d6f9a;
   display: grid; place-items: center; font-size: 11px; padding: 0 4px;
 }
-.combat-bar { position: absolute; width: 48px; transform-origin: center bottom; margin-left: -24px; }
-.combat-bar .hp, .combat-bar .sh { height: 4px; background: rgba(0,0,0,0.55); margin-top: 2px; }
+.combat-bar { position: absolute; width: 26px; transform-origin: center bottom; margin-left: -13px; margin-top: -22px; }
+.combat-bar .hp, .combat-bar .sh { height: 2px; background: rgba(0,0,0,0.55); margin-top: 1px; }
 .combat-bar .hp i { display: block; height: 100%; background: #5dff8a; }
 .combat-bar .sh i { display: block; height: 100%; background: #7ef0ff; }
 .diplo-card {
@@ -447,7 +450,7 @@ select, input[type="number"] {
   .cmd-bar .btn { min-height: 36px; font-size: 11px; padding: 3px 7px; }
   .next-turn { min-height: 38px; }
   .menu-card { width: min(420px, 94vw); padding: 16px 14px; }
-  .brand { font-size: 26px; letter-spacing: 0.16em; }
+  .brand { font-size: 24px; letter-spacing: 0.1em; padding-left: 0.1em; }
   .brand-emblem { width: 52px; height: 52px; }
   .tag { margin-bottom: 12px; }
   .setup { width: min(980px, 96vw); padding: 10px; max-height: 96dvh; }
@@ -631,7 +634,7 @@ select, input[type="number"] {
     padding: 8px 10px;
   }
   .command-console .brand-lockup { justify-items: start; grid-column: 1; }
-  .command-console .brand { font-size: 20px; letter-spacing: 0.12em; margin: 0; }
+  .command-console .brand { font-size: 18px; letter-spacing: 0.08em; padding-left: 0.08em; margin: 0; }
   .command-console .brand-emblem { width: 36px; height: 36px; }
   .command-console .tag { margin: 0; font-size: 10px; grid-column: 2; }
   .command-console .menu-commands { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -766,8 +769,8 @@ select, input[type="number"] {
   }
   .initiative-strip { min-height: 18px; }
   .combat-log { display: none; }
-  .combat-bar { width: 32px; margin-left: -16px; }
-  .combat-bar .hp, .combat-bar .sh { height: 3px; }
+  .combat-bar { width: 22px; margin-left: -11px; margin-top: -18px; }
+  .combat-bar .hp, .combat-bar .sh { height: 2px; }
   .weapon-bar { flex-wrap: nowrap; max-width: none; width: 100%; justify-content: flex-start; overflow-x: auto; }
   .weapon-bar .btn { min-height: 24px; height: 24px; padding: 2px 5px; font-size: 10px; }
   .combat-main { align-items: center; flex-direction: row; gap: 6px; }

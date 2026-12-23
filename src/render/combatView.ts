@@ -80,10 +80,12 @@ export function createCombatView(
   starGlow.position.copy(localStar.position)
   scene.add(localStar, starGlow)
 
-  applyPbrLighting(scene, renderer, 1.16)
-  const key = new THREE.DirectionalLight(0xffd2a0, 1.35)
+  applyPbrLighting(scene, renderer, 1.24)
+  const key = new THREE.DirectionalLight(0xffd2a0, 1.58)
   key.position.copy(localStar.position)
-  scene.add(key)
+  const rimBoost = new THREE.DirectionalLight(0x8ad8ff, 0.82)
+  rimBoost.position.set(-10, 6, 12)
+  scene.add(key, rimBoost)
 
   const grid = new THREE.Group()
   scene.add(grid)
@@ -267,7 +269,7 @@ export function createCombatView(
             : ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'missileBase'
               ? await loadMonsterMesh(ship.unitKind as 'guardian' | 'shard' | 'leviathan')
               : await loadShipMesh(ship.hullId, empire?.color ?? '#fff', ship.chassisStyle ?? 0)
-      const sceneScale = ship.unitKind === 'rift' ? 1.28 : ship.unitKind === 'starbase' ? 1.05 : ship.unitKind === 'missileBase' ? 0.88 : ship.unitKind && ship.unitKind !== 'ship' ? 1.18 : 1.22
+      const sceneScale = ship.unitKind === 'rift' ? 1.28 : ship.unitKind === 'starbase' ? 1.68 : ship.unitKind === 'missileBase' ? 1.41 : ship.unitKind && ship.unitKind !== 'ship' ? 1.18 : 1.95
       mesh.scale.multiplyScalar(sceneScale)
       const scale = mesh.scale.x
       mesh.userData.baseScale = scale
@@ -483,7 +485,7 @@ export function createCombatView(
     const bars: CombatBar[] = []
     for (const ship of ships) {
       if (ship.hp <= 0) continue
-      proj.set(ship.x, 1.22, ship.y)
+      proj.set(ship.x, 3.55, ship.y)
       proj.project(camera)
       bars.push({
         id: ship.id,
