@@ -1,19 +1,50 @@
-import { COMPONENT_BY_ID } from '../data'
+import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, MONSTER_BY_ID, MONSTER_EMPIRE_ID } from '../data'
+import { grantVaultReward } from './monsters'
 import { Rng } from './rng'
 import { designStats, empireById, logLine, starById } from './query'
+import { techEffects } from './techEffects'
 import type { CombatShip, CombatState, Fleet, GameState } from './types'
 
 function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, x: number, y: number): CombatShip {
   const ship = fleet.ships[shipIndex]!
+  const kind = ship.unitKind ?? 'ship'
+  if (kind !== 'ship') {
+    const def = MONSTER_BY_ID[kind]
+    return {
+      id: `cbt-${ship.id}`,
+      shipId: ship.id,
+      empireId: fleet.empireId,
+      hullId: ship.hullId,
+      unitKind: kind,
+      name: def.name,
+      x,
+      y,
+      hp: ship.hp,
+      maxHp: ship.maxHp,
+      shields: def.shields,
+      maxShields: def.shields,
+      damage: def.damage,
+      range: def.range,
+      move: def.move,
+      weapon: 'plasma',
+      accuracy: 0.78,
+      ecm: 0.04,
+      armor: kind === 'guardian' ? 3 : 1,
+      moved: false,
+      fired: false,
+    }
+  }
   const empire = empireById(state, fleet.empireId)
   const design = empire.designs.find((d) => d.id === ship.designId)
-  const stats = design ? designStats(design) : { hp: ship.maxHp, shields: 4, damage: 4, range: 3, speed: 2 }
+  const stats = design ? designStats(design, empire) : { hp: ship.maxHp, shields: 4, damage: 4, range: 3, speed: 2, armor: 0 }
+  const fx = techEffects(empire)
   const weapon = design?.weapons[0] ?? 'laser'
   return {
     id: `cbt-${ship.id}`,
     shipId: ship.id,
     empireId: fleet.empireId,
     hullId: ship.hullId,
+    unitKind: 'ship',
     name: design?.name ?? ship.hullId,
     x,
     y,
@@ -25,6 +56,9 @@ function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, 
     range: stats.range,
     move: Math.max(2, Math.round(stats.speed)),
     weapon,
+    accuracy: fx.accuracy,
+    ecm: fx.ecm,
+    armor: stats.armor,
     moved: false,
     fired: false,
   }
@@ -101,7 +135,8 @@ export function combatFire(state: GameState, shipId: string, targetId: string) {
   const dist = Math.abs(ship.x - target.x) + Math.abs(ship.y - target.y)
   if (dist > ship.range) return
   const rng = new Rng(state.rngState)
-  const hit = rng.chance(0.82)
+  const hitChance = Math.max(0.28, Math.min(0.95, ship.accuracy - target.ecm))
+  const hit = rng.chance(hitChance)
   state.rngState = rng.state
   ship.fired = true
   if (!hit) {
@@ -114,9 +149,10 @@ export function combatFire(state: GameState, shipId: string, targetId: string) {
     target.shields -= absorb
     dmg -= absorb
   }
+  dmg = Math.max(1, dmg - target.armor)
   target.hp -= dmg
-  const weapon = COMPONENT_BY_ID[ship.weapon]?.name ?? 'guns'
-  combat.log.unshift(`${ship.name} hit ${target.name} with ${weapon} for ${ship.damage}.`)
+  const weapon = ship.unitKind === 'ship' ? (COMPONENT_BY_ID[ship.weapon]?.name ?? 'guns') : 'bio-plasma'
+  combat.log.unshift(`${ship.name} hit ${target.name} with ${weapon} for ${dmg.toFixed(0)}.`)
   if (target.hp <= 0) {
     target.hp = 0
     combat.log.unshift(`${target.name} destroyed.`)
@@ -154,6 +190,9 @@ function applyCombatResults(state: GameState) {
   state.fleets = state.fleets.filter((f) => f.ships.length > 0)
   const winner = empireById(state, combat.winnerEmpireId)
   logLine(state, `${winner.name} won the battle at ${starById(state, combat.starId).name}.`)
+  const guardianFought =
+    combat.attackerEmpireId === GUARDIAN_EMPIRE_ID || combat.defenderEmpireId === GUARDIAN_EMPIRE_ID
+  if (guardianFought && combat.winnerEmpireId === state.playerEmpireId) grantVaultReward(state)
   if (combat.playerInvolved) {
     state.phase = 'galaxy'
   }
@@ -253,6 +292,15 @@ export function autoResolveCombat(state: GameState) {
   }
 }
 
+function fleetBombardPower(state: GameState, fleet: Fleet) {
+  const empire = empireById(state, fleet.empireId)
+  return fleet.ships.reduce((sum, s) => {
+    const design = empire.designs.find((d) => d.id === s.designId)
+    if (design) return sum + designStats(design, empire).bombard
+    return sum + (s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4)
+  }, 0)
+}
+
 export function combatBombard(state: GameState) {
   const combat = state.combat
   if (!combat || combat.winnerEmpireId) return
@@ -263,9 +311,14 @@ export function combatBombard(state: GameState) {
   }
   const fleet = state.fleets.find((f) => f.empireId === state.playerEmpireId && f.starId === combat.starId)
   if (!fleet) return
-  const power = fleet.ships.reduce((sum, s) => sum + (s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4), 0)
+  let power = fleetBombardPower(state, fleet)
+  if (colony.buildings.includes('planetaryShield')) {
+    const soak = empireById(state, colony.empireId).techs.includes('citadelField') ? 10 : 6
+    power = Math.max(1, power - soak)
+    combat.log.unshift('Planetary defense shield absorbed part of the strike.')
+  }
   colony.pop = Math.max(0, colony.pop - Math.max(1, Math.round(power / 6)))
-  combat.log.unshift(`Orbital bombardment strikes the colony for ${power}.`)
+  combat.log.unshift(`Orbital bombardment strikes the colony for ${power.toFixed(0)}.`)
 }
 
 export function combatInvade(state: GameState) {
@@ -302,3 +355,5 @@ export function detectCombats(state: GameState) {
     if (state.phase === 'combat') return
   }
 }
+
+export { MONSTER_EMPIRE_ID }

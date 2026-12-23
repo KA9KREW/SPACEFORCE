@@ -1,6 +1,9 @@
 import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { AssaultState, CombatState, GameState } from '../sim'
-import { loadPlanetMesh, loadShipMesh } from './assets'
+import { loadMonsterMesh, loadPlanetMesh, loadShipMesh } from './assets'
+import { tickMonster } from './monsters'
+import { bindTapOrDrag } from './pointerTap'
 import { createNebula, tickNebula } from './nebula'
 import { createPostStack, createRenderer, type PostStack } from './postfx'
 import { tickPlanet } from './planets'
@@ -41,6 +44,15 @@ export function createCombatView(
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 900)
   camera.position.set(3.8, 8.8, 12.2)
   camera.lookAt(3.5, 0.2, 2.4)
+  const controls = new OrbitControls(camera, canvas)
+  controls.enableDamping = true
+  controls.dampingFactor = 0.08
+  controls.target.set(3.5, 0.2, 2.4)
+  controls.minDistance = 6
+  controls.maxDistance = 22
+  controls.maxPolarAngle = Math.PI * 0.48
+  controls.touches.ONE = THREE.TOUCH.ROTATE
+  controls.touches.TWO = THREE.TOUCH.DOLLY_PAN
 
   const nebula = createNebula()
   const starfield = createStarfield()
@@ -173,9 +185,14 @@ export function createCombatView(
     for (const ship of ships) {
       if (ship.hp <= 0) continue
       const empire = game.empires.find((e) => e.id === ship.empireId)
-      const mesh = await loadShipMesh(ship.hullId, empire?.color ?? '#fff')
-      mesh.scale.setScalar(0.95)
+      const mesh =
+        ship.unitKind && ship.unitKind !== 'ship'
+          ? await loadMonsterMesh(ship.unitKind)
+          : await loadShipMesh(ship.hullId, empire?.color ?? '#fff')
+      mesh.scale.setScalar(ship.unitKind && ship.unitKind !== 'ship' ? 1.15 : 0.95)
       mesh.position.set(ship.x, 0.42, ship.y)
+      mesh.userData.baseY = 0.42
+      mesh.userData.monster = Boolean(ship.unitKind && ship.unitKind !== 'ship')
       mesh.rotation.y = ship.empireId === attackerId ? Math.PI / 2 : -Math.PI / 2
       mesh.userData.shipId = ship.id
       mesh.traverse((obj) => {
@@ -248,7 +265,7 @@ export function createCombatView(
     return raycaster.intersectObjects(pickables, true)[0]
   }
 
-  const onMove = (ev: PointerEvent) => {
+  const hoverFrom = (ev: PointerEvent) => {
     const hit = pickAt(ev)
     hoverCell = null
     let obj: THREE.Object3D | null = hit?.object ?? null
@@ -261,7 +278,7 @@ export function createCombatView(
     }
   }
 
-  const onDown = (ev: PointerEvent) => {
+  const tapAt = (ev: PointerEvent) => {
     const hit = pickAt(ev)
     if (!hit) return
     let obj: THREE.Object3D | null = hit.object
@@ -278,8 +295,7 @@ export function createCombatView(
       obj = obj.parent
     }
   }
-  canvas.addEventListener('pointerdown', onDown)
-  canvas.addEventListener('pointermove', onMove)
+  const taps = bindTapOrDrag(canvas, tapAt, hoverFrom)
 
   function emitBars() {
     const ships = combat?.ships ?? []
@@ -307,10 +323,14 @@ export function createCombatView(
   function frame() {
     raf = requestAnimationFrame(frame)
     const t = performance.now() / 1000
+    controls.update()
     tickNebula(nebula, t)
     tickStarfield(starfield, t)
     if (planet) tickPlanet(planet, 0.016)
-    units.children.forEach((c) => tickShip(c as THREE.Group, t))
+    units.children.forEach((c) => {
+      if (c.userData.monster) tickMonster(c as THREE.Group, t)
+      else tickShip(c as THREE.Group, t)
+    })
     defenses.rotation.y += 0.004
     paintGrid()
     for (let i = vfx.length - 1; i >= 0; i -= 1) {
@@ -386,6 +406,10 @@ export function createCombatView(
         range: 3,
         move: 2,
         weapon: 'laser' as const,
+        unitKind: 'ship' as const,
+        accuracy: 0.8,
+        ecm: 0,
+        armor: 0,
         moved: false,
         fired: false,
       }))
@@ -422,8 +446,8 @@ export function createCombatView(
     resize: size,
     dispose() {
       cancelAnimationFrame(raf)
-      canvas.removeEventListener('pointerdown', onDown)
-      canvas.removeEventListener('pointermove', onMove)
+      taps.dispose()
+      controls.dispose()
       post?.dispose()
       renderer.dispose()
     },

@@ -5,6 +5,7 @@ export type HullDef = {
   name: string
   cost: number
   hp: number
+  armor: number
   space: number
   speed: number
   requiredTech: string | null
@@ -12,11 +13,11 @@ export type HullDef = {
 }
 
 export const HULLS: HullDef[] = [
-  { id: 'scout', name: 'Scout', cost: 20, hp: 8, space: 2, speed: 4, requiredTech: null, desc: 'Fast picket with long legs and thin armor.' },
-  { id: 'colony', name: 'Colony Ship', cost: 80, hp: 12, space: 1, speed: 2, requiredTech: null, desc: 'Settler ark. Founds a colony on a habitable world.' },
-  { id: 'destroyer', name: 'Destroyer', cost: 55, hp: 22, space: 4, speed: 3, requiredTech: null, desc: 'Workhorse escort. Can carry a modest invasion cadre.' },
-  { id: 'cruiser', name: 'Cruiser', cost: 110, hp: 40, space: 7, speed: 2.5, requiredTech: 'reinforcedHull', desc: 'Line combatant with room for shields and batteries.' },
-  { id: 'battleship', name: 'Battleship', cost: 200, hp: 70, space: 11, speed: 2, requiredTech: 'capitalHull', desc: 'Fleet anchor. Slow, brutal, and expensive.' },
+  { id: 'scout', name: 'Scout', cost: 20, hp: 8, armor: 0, space: 2, speed: 4, requiredTech: null, desc: 'Fast picket with long legs and thin armor.' },
+  { id: 'colony', name: 'Colony Ship', cost: 80, hp: 12, armor: 0, space: 1, speed: 2, requiredTech: null, desc: 'Settler ark. Founds a colony on a habitable world.' },
+  { id: 'destroyer', name: 'Destroyer', cost: 55, hp: 22, armor: 1, space: 4, speed: 3, requiredTech: null, desc: 'Workhorse escort. Can carry a modest invasion cadre.' },
+  { id: 'cruiser', name: 'Cruiser', cost: 110, hp: 40, armor: 2, space: 7, speed: 2.5, requiredTech: 'reinforcedHull', desc: 'Line combatant with room for shields and batteries.' },
+  { id: 'battleship', name: 'Battleship', cost: 200, hp: 70, armor: 3, space: 11, speed: 2, requiredTech: 'capitalHull', desc: 'Fleet anchor. Slow, brutal, and expensive.' },
 ]
 
 export const HULL_BY_ID: Record<HullId, HullDef> = Object.fromEntries(

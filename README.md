@@ -1,6 +1,6 @@
 # SpaceForce
 
-A playable v0.1 vertical slice of an original 4X space strategy game: explore a generated galaxy, manage colonies with five production sliders, research tech, design ships, and fight tactical battles.
+A playable original 4X space strategy game: explore a generated galaxy, manage colonies with five production sliders, research a 6-field tech tree, design ships, follow Galactic News Network broadcasts, and fight tactical battles against rival fleets, space monsters, and the Ancient Guardian.
 
 ## Run
 
@@ -18,9 +18,11 @@ npm run build
 
 - New Game: pick a faction, galaxy size, opponents, and difficulty.
 - Click stars, drag colony sliders, queue buildings and ships, then End Turn.
+- Open Tech for the six research fields: Computers, Construction, Force Fields, Planetology, Propulsion, and Weapons.
 - Select a fleet and click a destination inside its fuel ring.
-- Hostile fleets at the same star open tactical combat.
-- Save / Load uses browser localStorage.
+- Hostile fleets, space monsters, or the Ancient Guardian at the same star open tactical combat.
+- GNN broadcasts interrupt with events and milestones. Review them later in News Log.
+- Save / Load uses browser localStorage and preserves research, news, vault, and monster state.
 
 See `ARCHITECTURE.md` for lane boundaries and the Meshy `.glb` pipeline.
 

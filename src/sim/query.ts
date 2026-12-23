@@ -1,4 +1,5 @@
 import { BIOME_DEFS, COMPONENT_BY_ID, FACTION_BY_ID, HULL_BY_ID, SPECIAL_DEFS } from '../data'
+import { techEffects } from './techEffects'
 import type { Colony, Empire, Fleet, GameState, Planet, ShipDesign, Star } from './types'
 
 export function empireById(state: GameState, id: string): Empire {
@@ -47,29 +48,34 @@ export function dist(a: { x: number; y: number }, b: { x: number; y: number }): 
   return Math.hypot(dx, dy)
 }
 
-export function designStats(design: ShipDesign) {
+export function designStats(design: ShipDesign, empire?: Empire) {
   const hull = HULL_BY_ID[design.hullId]
   const drive = COMPONENT_BY_ID[design.drive]
   const shield = design.shield ? COMPONENT_BY_ID[design.shield] : null
   const weapons = design.weapons.map((id) => COMPONENT_BY_ID[id])
+  const fx = empire ? techEffects(empire) : null
   const damage = weapons.reduce((sum, w) => sum + (w.damage ?? 0), 0)
   const range = weapons.reduce((max, w) => Math.max(max, w.range ?? 0), 2)
-  const speed = hull.speed * (drive.speed ?? 1)
-  const fuel = drive.fuel ?? 16
-  const cost =
+  const bombard = weapons.reduce((sum, w) => sum + (w.bombard ?? 0), 0)
+  const speed = hull.speed * (drive.speed ?? 1) * (fx?.speed ?? 1)
+  const fuel = (drive.fuel ?? 16) * (fx?.fuel ?? 1)
+  const rawCost =
     hull.cost +
     (drive.cost ?? 0) +
     (shield?.cost ?? 0) +
     weapons.reduce((sum, w) => sum + w.cost, 0) +
     design.specials.reduce((sum, id) => sum + COMPONENT_BY_ID[id].cost, 0)
+  const armor = hull.armor + (fx?.armor ?? 0)
   return {
-    hp: hull.hp + (shield?.shield ?? 0) * 0.25,
-    shields: shield?.shield ?? 0,
+    hp: hull.hp + armor + (shield?.shield ?? 0) * 0.25,
+    shields: Math.round((shield?.shield ?? 0) * (fx?.shield ?? 1)),
     damage: Math.max(2, damage),
     range: Math.max(2, range),
     speed,
     fuel,
-    cost,
+    cost: Math.round(rawCost * (fx?.shipCost ?? 1)),
+    armor,
+    bombard: Math.max(2, bombard) * (fx?.bombard ?? 1),
     spaceUsed:
       1 +
       (shield?.space ?? 0) +
@@ -83,8 +89,12 @@ export function fleetSpeed(state: GameState, fleet: Fleet): number {
   const empire = empireById(state, fleet.empireId)
   let slowest = 99
   for (const ship of fleet.ships) {
+    if (ship.unitKind !== 'ship') {
+      slowest = Math.min(slowest, 2.2)
+      continue
+    }
     const design = empire.designs.find((d) => d.id === ship.designId)
-    const speed = design ? designStats(design).speed : HULL_BY_ID[ship.hullId].speed
+    const speed = design ? designStats(design, empire).speed : HULL_BY_ID[ship.hullId].speed
     slowest = Math.min(slowest, speed)
   }
   return slowest === 99 ? 2 : slowest
@@ -94,8 +104,12 @@ export function fleetFuel(state: GameState, fleet: Fleet): number {
   const empire = empireById(state, fleet.empireId)
   let range = 99
   for (const ship of fleet.ships) {
+    if (ship.unitKind !== 'ship') {
+      range = Math.min(range, 80)
+      continue
+    }
     const design = empire.designs.find((d) => d.id === ship.designId)
-    const fuel = design ? designStats(design).fuel : 16
+    const fuel = design ? designStats(design, empire).fuel : 16
     range = Math.min(range, fuel)
   }
   return range === 99 ? 16 : range
@@ -107,7 +121,7 @@ export function colonyOwner(state: GameState, starId: string): Empire | undefine
 }
 
 export function factionBonuses(empire: Empire) {
-  if (empire.factionId === 'remnant') {
+  if (empire.factionId === 'remnant' || empire.factionId === 'guardian' || empire.factionId === 'monster') {
     return { growth: 1, industry: 1, research: 1, combat: 1, diplomacy: 1, food: 1 }
   }
   return FACTION_BY_ID[empire.factionId].bonuses

@@ -31,8 +31,10 @@ export function GalaxyCanvas({ state, menuMode, onHover, onClick }: Props) {
     viewRef.current = view
     const onResize = () => view.resize()
     window.addEventListener('resize', onResize)
+    window.visualViewport?.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
+      window.visualViewport?.removeEventListener('resize', onResize)
       view.dispose()
       viewRef.current = null
     }
@@ -44,7 +46,7 @@ export function GalaxyCanvas({ state, menuMode, onHover, onClick }: Props) {
 
   return (
     <>
-      <canvas ref={canvasRef} className="viewport" />
+      <canvas ref={canvasRef} className={`viewport ${menuMode ? 'viewport-locked' : ''}`} />
       <div className="star-labels">
         {labels.filter((l) => l.visible).map((label) => (
           <div

@@ -7,7 +7,9 @@ type Props = {
 }
 
 export function DiplomacyModal({ state, dispatch, onClose }: Props) {
-  const others = state.empires.filter((e) => e.id !== state.playerEmpireId && e.factionId !== 'remnant')
+  const others = state.empires.filter(
+    (e) => e.id !== state.playerEmpireId && e.factionId !== 'remnant' && e.factionId !== 'guardian' && e.factionId !== 'monster',
+  )
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>

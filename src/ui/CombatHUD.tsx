@@ -22,7 +22,7 @@ export function CombatHUD({ state, dispatch, onDismiss, mode, onMode, onBombard,
         <div className="muted">Active: {state.empires.find((e) => e.id === combat.activeEmpireId)?.name}</div>
         {selected ? (
           <div>
-            {selected.name} · HP {selected.hp.toFixed(0)}/{selected.maxHp} · SH {selected.shields.toFixed(0)} · DMG {selected.damage} · RNG {selected.range}
+            {selected.name} · HP {selected.hp.toFixed(0)}/{selected.maxHp} · SH {selected.shields.toFixed(0)} · DMG {selected.damage} · RNG {selected.range} · ACC {(selected.accuracy * 100).toFixed(0)}%
           </div>
         ) : (
           <div>Select a ship</div>

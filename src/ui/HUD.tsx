@@ -10,10 +10,11 @@ type Props = {
   onTech: () => void
   onDesign: () => void
   onDiplo: () => void
+  onNews: () => void
   onMute: () => void
 }
 
-export function HUD({ state, dispatch, muted, onMenu, onSaveLoad, onTech, onDesign, onDiplo, onMute }: Props) {
+export function HUD({ state, dispatch, muted, onMenu, onSaveLoad, onTech, onDesign, onDiplo, onNews, onMute }: Props) {
   const player = state.empires.find((e) => e.id === state.playerEmpireId)!
   return (
     <>
@@ -27,6 +28,7 @@ export function HUD({ state, dispatch, muted, onMenu, onSaveLoad, onTech, onDesi
           <button className="btn" onClick={onTech}>Tech</button>
           <button className="btn" onClick={onDesign}>Designer</button>
           <button className="btn" onClick={onDiplo}>Diplomacy</button>
+          <button className="btn" onClick={onNews}>News Log</button>
           <button className="btn" onClick={onMute}>{muted ? 'Unmute' : 'Mute'}</button>
           <button className="btn" onClick={onSaveLoad}>Save / Load</button>
           <button className="btn" onClick={onMenu}>Menu</button>

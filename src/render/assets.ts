@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { ASSETS, type BiomeId, type HullId } from '../data'
+import { ASSETS, type BiomeId, type HullId, type MonsterKind } from '../data'
+import { createMonsterMesh } from './monsters'
 import { createPlanetMesh } from './planets'
 import { createProceduralShip } from './ships'
 
@@ -45,6 +46,15 @@ export async function loadShipMesh(hullId: HullId, factionColor: string): Promis
     }
   }
   return createProceduralShip(hullId, factionColor)
+}
+
+export async function loadMonsterMesh(kind: MonsterKind): Promise<THREE.Group> {
+  const path = ASSETS.monsters[kind]
+  if (path) {
+    const loaded = await tryLoad(path)
+    if (loaded) return loaded.clone(true)
+  }
+  return createMonsterMesh(kind)
 }
 
 export async function loadPlanetMesh(biome: BiomeId, radius: number, rings: boolean, seed: number): Promise<THREE.Group> {
