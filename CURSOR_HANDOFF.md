@@ -50,6 +50,18 @@ Worker changes: `npm run typecheck:worker`. Optional: `npm run verify:pass5`.
 
 These tracks are **not** done. Everything in `GAME_DESIGN_NOTES.md` is already on `main` — do not rebuild it.
 
+**Start with 0A and 0B — real-device phone playtest blockers found on Dec 23, 2026.**
+
+0A. **P0 Phone Playtest Bugs, Tactical Combat Exit Soft-Lock & Mobile WebGL Crashes**
+   - **Phone UI clipping & unscrollable submenus:** Buttons get clipped off-screen on real phones so they cannot be seen or tapped; submenus lack scrolling or overflow the viewport instead of sizing cleanly to fit without needing scroll (fix layout sizing first so no scroll is needed where possible, and add clean `overflow-y: auto` + safe-area padding anywhere content can exceed viewport height).
+   - **Stuck in Tactical Battle Screen:** After a tactical battle concludes, the game gets stuck in the tactical battle screen and fails to return to the main galaxy map screen. Audit every combat end-state (victory, defeat, retreat, planet bombardment/invasion handoff, orbital defense resolution, auto-resolve) to guarantee clean state transition back to the galaxy map and disposal of the tactical scene.
+   - **Mobile crashing, black screens, and freezes:** Likely mobile WebGL memory/context exhaustion (not just weak cell signal, since gameplay runs locally after load). Audit Three.js lifecycle on mobile: cap `renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))`, explicitly dispose Three.js geometries/materials/textures/renderers when unmounting tactical combat or cinemas, lazy-load `.glb` models per battle rather than holding all models in GPU memory at once, add `webglcontextlost`/`webglcontextrestored` recovery, and tone down heavy post-processing/bloom on mobile viewports.
+   - **Planetary Build Menu bugs:** (a) Players cannot cancel an active build or swap to a different build in the planetary build menu. (b) The **Ships slider** is erroneously controlling **building construction time** instead of only ship construction—audit colony production allocation (`src/sim/` + colony UI) so building construction and ship construction are cleanly separated and intuitive.
+
+0B. **MOO1 + MOO2 Core Gameplay Feel & Familiarity Overhaul**
+   - The MVP has strong visuals and subsystems, but does not yet *play* smoothly end-to-end like *Master of Orion 1* (1993) + *Master of Orion 2* (1996).
+   - Needs a thorough human-style playtest pass across the entire turn loop (galaxy map navigation → colony economy/build queue/sliders → fleet dispatch & ETA → tactical battle → bombardment/invasion → clean return to galaxy map → tech/diplomacy/End Turn) so every screen flows naturally and feels immediately familiar to MOO1/MOO2 players.
+
 1. **Live 1v1 PvP + caster/spectator tournament hardening**  
    Scaffolding exists: Blitz rules, Draft/Ban, Glicko-2, Worker Durable Objects, WebSocket rooms with `spectator` role, Replay Caster fog views. Gaps: Worker may be undeployed (`VITE_PVP_API_URL` unset on Pages), no NAT/TURN layer (transport is WebSocket, not WebRTC), spectator/tournament flow is not stress-tested, reconnect/timer/desync cases need real matches.
 
@@ -67,9 +79,47 @@ These tracks are **not** done. Everything in `GAME_DESIGN_NOTES.md` is already o
 
 Pick **one** track per PR.
 
-## Five ready-to-paste AI prompts
+## Ready-to-paste AI prompts
 
 Paste one prompt into Cursor. Stay inside that track.
+
+### Prompt 0A — P0 Playtest Bugfix & Mobile Stability
+
+```
+You are editing KA9KREW/SPACEFORCE. Follow .cursorrules, ARCHITECTURE.md, and GAME_DESIGN_NOTES.md.
+
+Goal: fix the Dec 23, 2026 real-device phone playtest blockers. Do NOT add new factions, hulls, cinema systems, or PvP features.
+
+Context: Compact layout is `@media (max-width: 960px), (max-height: 520px)` in src/styles.css. Target 844×390 landscape. Tactical combat is 22×14. src/App.tsx keeps the tactical canvas mounted while `game.combat` exists and `game.combat.winnerEmpireId` is set, even after `phase` returns to galaxy. dismissCombat / closeCombat must clear combat and dispose the Three.js scene. Renderer pixel ratio is currently capped at 2 in src/render/postfx.ts. GLB models are cached in src/render/assets.ts. Colony sliders live in src/sim/colony.ts; colonyBuildRate currently uses ship+def for the whole queue. ColonyPanel and ColonySurfaceModal dispatch queueBuilding / cancelQueue / setSlider. ColonySurfaceModal shows the current queue item with rush, but no cancel.
+
+Do:
+- Phone UI: fix layout sizing first so HUD buttons and submenu actions fit on real phones without clipping. Where content can still exceed viewport height, add clean `overflow-y: auto` and safe-area padding. Keep galaxy stars readable.
+- Tactical exit: audit every combat end-state (victory, defeat, retreat, planet bombardment/invasion handoff, orbital defense resolution, auto-resolve). Guarantee a clean transition back to the galaxy map (or the intended assault cinema) and disposal of the tactical scene. The Return to Galaxy / Planetary Assault control must stay tappable on 844×390.
+- Mobile WebGL: cap `renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))`, dispose geometries/materials/textures/renderers when unmounting tactical combat or cinemas, lazy-load `.glb` models per battle instead of holding every mesh in GPU memory, add `webglcontextlost` / `webglcontextrestored` recovery, and tone down bloom/post-processing on mobile viewports. Missing GLB still falls back to procedural meshes. Prefix public assets with import.meta.env.BASE_URL.
+- Planetary build menu: players must be able to cancel an active build and swap to a different build. Separate building construction from ship construction so the Ships slider controls only ship production. Keep five sliders totaling 100%, 22×14 combat, and JSON-serializable GameState. New player actions stay Command union members handled by applyCommand.
+
+Verify: npm run typecheck && npm run lint && npm run build. Play a tactical fight through victory, defeat, retreat, auto-resolve, and planetary assault handoff on desktop and 844×390 landscape, then confirm return to the galaxy map. Confirm colony queue cancel/swap and that the Ships slider does not change building construction time.
+Open a PR that lists the phone clipping fixes, combat end-states tested, mobile WebGL lifecycle changes, and colony build-menu fixes.
+```
+
+### Prompt 0B — MOO1+MOO2 Core Gameplay Loop & Feel Overhaul
+
+```
+You are editing KA9KREW/SPACEFORCE. Follow .cursorrules, ARCHITECTURE.md, and GAME_DESIGN_NOTES.md.
+
+Goal: make the existing campaign play smoothly end-to-end like Master of Orion 1 (1993) + Master of Orion 2 (1996). Do NOT rebuild shipped systems, add new factions/hulls, or change 22×14 combat.
+
+Context: The MVP already has galaxy/colonization, colony sliders and queues, fleets, 22×14 tactical combat, bombardment/invasion, tech, diplomacy, Turn Summary, and End Turn. Track 0A covers P0 phone crashes, combat soft-locks, and build-menu bugs; this track is the human-style playability pass after those blockers. Catalogs live in src/data/*. Turn loop is src/sim/turn.ts. Colony production is src/sim/colony.ts. Combat is src/sim/combat.ts. UI dispatches Command objects from src/App.tsx and src/ui/*.
+
+Do:
+- Play the full turn loop as a MOO1/MOO2 player would: galaxy map navigation → colony economy/build queue/sliders → fleet dispatch & ETA → tactical battle → bombardment/invasion → clean return to galaxy map → tech/diplomacy/End Turn.
+- Fix friction that makes a screen feel unfamiliar or stuck: unclear next action, missing ETA, sliders that do not match MOO2 allocation, queue/build flow, combat-to-galaxy handoff, and End Turn pacing.
+- Keep MOO1-clean star readability and MOO2 turn flow (sliders, queues, Turn Summary, colony surface, End Turn). Keep 844×390 landscape HUD intact.
+- Change rules in src/sim/*, catalogs in src/data/*, presentation in src/ui/*. No sim math in React beyond presentation. Keep GameState JSON-serializable.
+
+Verify: npm run typecheck && npm run lint && npm run build. Spot-check a new game through at least one full turn loop on desktop and 844×390 landscape: colonize or manage a colony, queue a build, dispatch a fleet, fight or auto-resolve, return to the galaxy map, then End Turn.
+Open a PR that lists each turn-loop screen played and the familiarity fixes made.
+```
 
 ### Prompt 1 — Live PvP / spectator tournament hardening
 
