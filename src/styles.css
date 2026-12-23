@@ -197,6 +197,21 @@ select, input[type="number"] {
   overflow: auto; padding: 20px; -webkit-overflow-scrolling: touch;
 }
 .tech-modal { width: min(1120px, 96vw); max-height: 90dvh; }
+.design-modal { width: min(1120px, 96vw); height: min(760px, calc(100dvh - 16px)); max-height: calc(100dvh - 16px); overflow: hidden; display: flex; flex-direction: column; }
+.design-layout { display: grid; grid-template-columns: minmax(220px, 0.9fr) 1.3fr; gap: 10px; min-height: 0; flex: 1; overflow: hidden; }
+.design-preview-pane { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; overflow: hidden; }
+.ship-preview { width: 100%; height: min(220px, 32dvh); display: block; background: #03060f; border: 1px solid var(--line); touch-action: none; }
+.look-row, .look-pips, .count-row, .mod-row, .bank-head { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.look-label { flex: 1; text-align: center; font-size: 12px; }
+.design-form { overflow: auto; min-height: 0; max-height: 100%; display: grid; gap: 8px; align-content: start; }
+.design-fleet-list { display: flex; gap: 6px; overflow-x: auto; }
+.design-chip { width: auto; white-space: nowrap; }
+.weapon-banks { display: grid; gap: 6px; }
+.weapon-bank { border: 1px solid var(--line); padding: 6px; display: grid; grid-template-columns: 1fr auto auto; gap: 4px; align-items: center; background: rgba(255,255,255,0.03); }
+.weapon-bank select { min-height: 32px; }
+.weapon-bank .mod-row { grid-column: 1 / -1; }
+.mod-row .btn, .look-pips .btn, .count-row .btn { min-height: 28px; padding: 2px 6px; font-size: 11px; text-transform: none; }
+.design-chip { width: 100%; text-align: left; text-transform: none; letter-spacing: 0.02em; }
 .tech-grid, .design-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tech-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
 .tech-field { border: 1px solid var(--line); padding: 8px; background: rgba(255,255,255,0.03); display: grid; gap: 4px; }
@@ -502,14 +517,32 @@ select, input[type="number"] {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);
   }
-  .design-modal .design-grid { grid-template-columns: repeat(4, 1fr); }
+  .design-modal .design-grid { grid-template-columns: 1fr 1fr; }
   .design-modal .special-grid { grid-template-columns: repeat(3, 1fr); }
+  .design-modal .special-grid .btn { font-size: 10px; }
   .design-modal .special-grid .btn { min-height: 28px; }
-  .design-modal .design-fleet-head,
-  .design-modal .design-fleet-list { display: none; }
-  .design-modal .design-actions { margin-top: auto; }
-  .design-modal select { min-height: 28px; padding: 2px 6px; }
+  .design-modal .design-fleet-head { margin: 2px 0; }
+  .design-modal .design-fleet-list { display: flex; gap: 4px; overflow-x: auto; margin: 2px 0; padding: 0 2px 2px; }
+  .design-modal .design-chip { width: auto; white-space: nowrap; min-height: 22px; padding: 2px 5px; font-size: 9px; }
+  .design-modal .design-actions { margin-top: auto; flex-wrap: wrap; }
+  .design-modal select, .design-modal input { min-height: 26px; padding: 2px 6px; }
+  .design-layout { grid-template-columns: 32% 1fr; gap: 6px; min-height: 0; }
+  .design-preview-pane, .design-form { min-width: 0; }
+  .ship-preview { height: 64px; }
+  .design-form { gap: 4px; }
+  .design-modal .field { font-size: 10px; gap: 1px; }
+  .design-modal .weapon-bank { grid-template-columns: 1fr auto; }
+  .design-modal .design-actions { position: sticky; bottom: 0; background: rgba(8, 14, 28, 0.94); padding-top: 2px; }
+  .look-pips .btn { min-height: 22px; font-size: 10px; padding: 1px 5px; }
+  .weapon-bank { padding: 3px; }
+  .weapon-bank select { min-height: 24px; }
+  .mod-row .btn { min-height: 22px; font-size: 10px; }
+  .design-modal .special-grid { grid-template-columns: repeat(3, 1fr); }
+  .design-modal .special-grid .btn .muted { display: none; }
+  .design-stats { font-size: 10px; margin: 2px 0; }
+  .design-modal .design-actions .btn { min-height: 26px; font-size: 10px; padding: 2px 6px; }
   .tech-modal { overflow: auto; }
   .tech-modal .tech-tier .muted, .tech-modal .field-blurb { display: none; }
   .gnn-anchor { display: none; }
@@ -644,6 +677,8 @@ select, input[type="number"] {
   }
   .initiative-strip { min-height: 18px; }
   .combat-log { display: none; }
+  .combat-bar { width: 32px; margin-left: -16px; }
+  .combat-bar .hp, .combat-bar .sh { height: 3px; }
   .weapon-bar { flex-wrap: nowrap; max-width: none; width: 100%; justify-content: flex-start; overflow-x: auto; }
   .weapon-bar .btn { min-height: 24px; height: 24px; padding: 2px 5px; font-size: 10px; }
   .combat-main { align-items: center; flex-direction: row; gap: 6px; }

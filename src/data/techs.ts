@@ -38,8 +38,10 @@ export const TECHS: TechDef[] = [
   { id: 'reinforcedHull', name: 'Reinforced Hull', field: 'construction', tier: 2, cost: 85, requires: ['engineering'], desc: 'Unlocks Cruisers, Star Bases, and +armor.' },
   { id: 'autoRepair', name: 'Automated Repair', field: 'construction', tier: 3, cost: 125, requires: ['reinforcedHull'], desc: 'Unlocks Automated Repair Units for combat hull regen.' },
   { id: 'roboticWorks', name: 'Robotic Works', field: 'construction', tier: 3, cost: 125, requires: ['reinforcedHull'], desc: 'Unlocks Robotic Factories and +industry.' },
-  { id: 'capitalHull', name: 'Capital Hull', field: 'construction', tier: 4, cost: 175, requires: ['roboticWorks'], desc: 'Unlocks Battleships and cheaper hulls.' },
-  { id: 'adamantAlloys', name: 'Adamant Alloys', field: 'construction', tier: 5, cost: 230, requires: ['capitalHull'], desc: 'Heavy armor and a further ship-cost cut.' },
+  { id: 'capitalHull', name: 'Capital Hull', field: 'construction', tier: 4, cost: 175, requires: ['roboticWorks'], desc: 'Unlocks Battleships, Neutronium armor, and cheaper hulls.' },
+  { id: 'adamantAlloys', name: 'Adamant Alloys', field: 'construction', tier: 5, cost: 230, requires: ['capitalHull'], desc: 'Unlocks Adamantium armor and a further ship-cost cut.' },
+  { id: 'titanHull', name: 'Titan Hull', field: 'construction', tier: 5, cost: 240, requires: ['capitalHull'], desc: 'Unlocks Titan hulls with massive internal space.' },
+  { id: 'doomStar', name: 'Doom Star', field: 'construction', tier: 6, cost: 320, requires: ['titanHull', 'adamantAlloys'], desc: 'Unlocks the colossal Doom Star battle-station hull.' },
 
   { id: 'deflectorField', name: 'Deflector Field', field: 'force', tier: 1, cost: 45, requires: [], desc: 'Improves shield recharge and unlocks focused deflector doctrine.' },
   { id: 'tractorBeam', name: 'Tractor Beam', field: 'force', tier: 2, cost: 90, requires: ['deflectorField'], desc: 'Unlocks Tractor Beams that slow enemy hulls.' },

@@ -1,4 +1,17 @@
-import { BIOME_DEFS, COMPONENT_BY_ID, FACTION_BY_ID, GRAVITY_LABEL, HULL_BY_ID, LEADER_BY_ID, SPECIAL_DEFS, hasTrait, type GravityId } from '../data'
+import {
+  ARMOR_BY_ID,
+  BIOME_DEFS,
+  COMPONENT_BY_ID,
+  COMPUTER_BY_ID,
+  FACTION_BY_ID,
+  GRAVITY_LABEL,
+  HULL_BY_ID,
+  LEADER_BY_ID,
+  SPECIAL_DEFS,
+  hasTrait,
+  type GravityId,
+} from '../data'
+import { battlePodSpace, bankCombatStats, bankSpaceCost, designBanks, normalizeDesign } from './design'
 import { techEffects } from './techEffects'
 import type { Colony, Empire, Fleet, GameState, Outpost, Planet, ShipDesign, Star } from './types'
 
@@ -49,27 +62,35 @@ export function dist(a: { x: number; y: number }, b: { x: number; y: number }): 
 }
 
 export function designStats(design: ShipDesign, empire?: Empire) {
-  const hull = HULL_BY_ID[design.hullId]
-  const drive = COMPONENT_BY_ID[design.drive]
-  const shield = design.shield ? COMPONENT_BY_ID[design.shield] : null
-  const weapons = design.weapons.map((id) => COMPONENT_BY_ID[id])
+  const next = normalizeDesign(design)
+  const hull = HULL_BY_ID[next.hullId]
+  const drive = COMPONENT_BY_ID[next.drive]
+  const shield = next.shield ? COMPONENT_BY_ID[next.shield] : null
+  const armorDef = ARMOR_BY_ID[next.armor ?? 'titanium']
+  const computer = COMPUTER_BY_ID[next.computer ?? 'none']
+  const banks = designBanks(next)
   const fx = empire ? techEffects(empire) : null
   const combatBonus = empire?.bonuses.combat ?? 1
-  const damage = weapons.reduce((sum, w) => sum + (w.damage ?? 0), 0) * combatBonus
-  const range = weapons.reduce((max, w) => Math.max(max, w.range ?? 0), 2)
-  const bombard = weapons.reduce((sum, w) => sum + (w.bombard ?? 0), 0)
+  const beamFocus = next.specials.includes('highEnergyFocus')
+  const bankStats = banks.map((bank) => bankCombatStats(bank, beamFocus, combatBonus))
+  const damage = bankStats.reduce((sum, bank, i) => sum + bank.damage * banks[i]!.count, 0)
+  const range = bankStats.reduce((max, bank) => Math.max(max, bank.range), 2)
+  const bombard = bankStats.reduce((sum, bank, i) => sum + bank.bombard * banks[i]!.count, 0)
   const speed = hull.speed * (drive.speed ?? 1) * (fx?.speed ?? 1)
   const fuel = (drive.fuel ?? 16) * (fx?.fuel ?? 1)
+  const armorSpace = Math.max(armorDef.space, Math.round(armorDef.space * (hull.space / 60)))
   const rawCost =
     hull.cost +
     (drive.cost ?? 0) +
     (shield?.cost ?? 0) +
-    weapons.reduce((sum, w) => sum + w.cost, 0) +
-    design.specials.reduce((sum, id) => sum + COMPONENT_BY_ID[id].cost, 0)
-  const armor = hull.armor + (fx?.armor ?? 0)
-  const pods = design.specials.includes('battlePods') ? 2 : 0
+    armorDef.cost +
+    computer.cost +
+    banks.reduce((sum, bank) => sum + bankSpaceCost(bank).cost, 0) +
+    next.specials.reduce((sum, id) => sum + COMPONENT_BY_ID[id].cost, 0)
+  const armor = hull.armor + armorDef.armor + (fx?.armor ?? 0)
+  const pods = next.specials.includes('battlePods') ? battlePodSpace(next.hullId) : 0
   return {
-    hp: hull.hp + armor + (shield?.shield ?? 0) * 0.25,
+    hp: hull.hp + armorDef.hp + armor + (shield?.shield ?? 0) * 0.25,
     shields: Math.round((shield?.shield ?? 0) * (fx?.shield ?? 1)),
     damage: Math.max(2, damage),
     range: Math.max(2, range),
@@ -77,16 +98,21 @@ export function designStats(design: ShipDesign, empire?: Empire) {
     fuel,
     cost: Math.round(rawCost * (fx?.shipCost ?? 1)),
     armor,
+    hit: computer.hit,
     bombard: Math.max(2, bombard) * (fx?.bombard ?? 1),
-    spaceUsed:
-      1 +
+    spaceUsed: Math.round((
+      (drive.space ?? 0) +
       (shield?.space ?? 0) +
-      weapons.reduce((sum, w) => sum + w.space, 0) +
-      design.specials.reduce((sum, id) => sum + COMPONENT_BY_ID[id].space, 0),
+      armorSpace +
+      computer.space +
+      banks.reduce((sum, bank) => sum + bankSpaceCost(bank).space, 0) +
+      next.specials.reduce((sum, id) => sum + COMPONENT_BY_ID[id].space, 0)
+    ) * 10) / 10,
     space: hull.space + pods,
-    cloak: design.specials.includes('cloak'),
-    repair: design.specials.includes('repairUnit') ? 4 : 0,
-    tractor: design.specials.includes('tractorBeam'),
+    cloak: next.specials.includes('cloak'),
+    repair: next.specials.includes('repairUnit') ? 4 : 0,
+    tractor: next.specials.includes('tractorBeam'),
+    chassisStyle: next.chassisStyle ?? 0,
   }
 }
 

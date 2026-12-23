@@ -1,10 +1,11 @@
-import { BIOME_DEFS, BUILDING_BY_ID, HULL_BY_ID, SIZE_MAX_POP } from '../data'
+import { BIOME_DEFS, BUILDING_BY_ID, SIZE_MAX_POP } from '../data'
 import type { BuildingId } from '../data'
 import { biomeColonizable } from './events'
 import { enqueueColonize } from './fleet'
 import {
   colonyById,
   colonyFoodNeed,
+  designStats,
   dist,
   empireById,
   factionBonuses,
@@ -392,8 +393,7 @@ function spawnShip(state: GameState, colony: Colony, designId: string) {
     }
     state.fleets.push(fleet)
   }
-  const hull = HULL_BY_ID[design.hullId]
-  const hp = hull.hp + techEffects(empire).armor
+  const hp = Math.round(designStats(design, empire).hp)
   fleet.ships.push({
     id: `shp-${state.nextId++}`,
     designId,

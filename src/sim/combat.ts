@@ -1,11 +1,12 @@
-import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, HULL_BY_ID, INVADER_EMPIRE_ID, INVADER_UNITS, MONSTER_BY_ID, MONSTER_EMPIRE_ID } from '../data'
+import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, HULL_BY_ID, INVADER_EMPIRE_ID, INVADER_UNITS, MONSTER_BY_ID, MONSTER_EMPIRE_ID, isBeamWeapon, isMissileWeapon } from '../data'
 import type { ComponentId, HullId } from '../data'
+import { bankCombatStats, designBanks, normalizeDesign } from './design'
 import { grantCrisisVictory } from './invaders'
 import { grantVaultReward } from './monsters'
 import { Rng } from './rng'
 import { admiralBonus, designStats, empireById, logLine, starById } from './query'
 import { techEffects } from './techEffects'
-import type { CombatFx, CombatMount, CombatObstacle, CombatShip, CombatState, Fleet, GameState } from './types'
+import type { CombatFx, CombatMount, CombatObstacle, CombatShip, CombatState, Fleet, GameState, ShipDesign } from './types'
 
 export const COMBAT_WIDTH = 22
 export const COMBAT_HEIGHT = 14
@@ -131,19 +132,67 @@ function placeAsteroids(starId: string, taken: Set<string>): CombatObstacle[] {
   return obstacles
 }
 
+function emptyMount(id: ComponentId, fallbackDamage: number, fallbackRange: number): CombatMount {
+  const def = COMPONENT_BY_ID[id]
+  return {
+    id,
+    name: def?.name ?? 'Guns',
+    damage: def?.damage ?? fallbackDamage,
+    range: def?.range ?? fallbackRange,
+    missile: isMissileWeapon(id),
+    fired: false,
+    count: 1,
+    shots: 1,
+    mods: [],
+    armorPiercing: false,
+    pointDefense: false,
+    arc360: false,
+    autoFire: false,
+    beam: isBeamWeapon(id),
+  }
+}
+
 function mountsFromWeapons(ids: ComponentId[], fallbackDamage: number, fallbackRange: number): CombatMount[] {
   const weapons = ids.length > 0 ? ids : (['laser'] as ComponentId[])
-  return weapons.map((id) => {
-    const def = COMPONENT_BY_ID[id]
+  return weapons.map((id) => emptyMount(id, fallbackDamage, fallbackRange))
+}
+
+function mountsFromDesign(design: ShipDesign | undefined, fallbackDamage: number, fallbackRange: number, combatBonus: number): CombatMount[] {
+  if (!design) return mountsFromWeapons(['laser'], fallbackDamage, fallbackRange)
+  const next = normalizeDesign(design)
+  const banks = designBanks(next)
+  if (banks.length === 0) return next.hullId === 'colony' || next.hullId === 'outpost' ? [] : mountsFromWeapons(['laser'], fallbackDamage, fallbackRange)
+  const focus = next.specials.includes('highEnergyFocus')
+  return banks.map((bank) => {
+    const stats = bankCombatStats(bank, focus, combatBonus)
+    const def = COMPONENT_BY_ID[bank.weaponId]
+    const label = bank.count > 1 ? `${def.name} ×${bank.count}` : def.name
     return {
-      id,
-      name: def?.name ?? 'Guns',
-      damage: def?.damage ?? fallbackDamage,
-      range: def?.range ?? fallbackRange,
-      missile: id === 'missileRack' || id === 'antimatterTorp',
+      id: bank.weaponId,
+      name: label,
+      damage: stats.damage,
+      range: stats.range,
+      missile: isMissileWeapon(bank.weaponId),
       fired: false,
+      count: bank.count,
+      shots: stats.shots,
+      mods: bank.mods,
+      armorPiercing: bank.mods.includes('armorPiercing'),
+      pointDefense: bank.mods.includes('pointDefense'),
+      arc360: bank.mods.includes('arc360'),
+      autoFire: bank.mods.includes('autoFire'),
+      beam: isBeamWeapon(bank.weaponId),
     }
   })
+}
+
+function flankingPenalty(ship: CombatShip, target: CombatShip, mount: CombatMount): number {
+  if (mount.arc360) return 0
+  const dx = ship.x - target.x
+  if (target.empireId === ship.empireId) return 0
+  const targetFacesRight = target.x <= 10
+  const behind = targetFacesRight ? dx > 0 : dx < 0
+  return behind ? 0.12 : 0
 }
 
 function npcCombatShip(
@@ -174,6 +223,7 @@ function npcCombatShip(
     moveLeft: move,
     weapon: 'plasma',
     mounts: mountsFromWeapons(['plasma'], def.damage, def.range),
+    chassisStyle: 0,
     accuracy: 0.78,
     ecm: 0.04,
     armor,
@@ -205,20 +255,21 @@ function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, 
   const design = empire.designs.find((d) => d.id === ship.designId)
   const stats = design
     ? designStats(design, empire)
-    : { hp: ship.maxHp, shields: 4, damage: 4, range: 8, speed: 2, armor: 0, cloak: false, repair: 0, tractor: false }
+    : { hp: ship.maxHp, shields: 4, damage: 4, range: 8, speed: 2, armor: 0, cloak: false, repair: 0, tractor: false, hit: 0, chassisStyle: 0 as const }
   const fx = techEffects(empire)
   const admiral = admiralBonus(state, fleet)
   const weapon = design?.weapons[0] ?? 'laser'
   const cloak = Boolean(stats.cloak)
   const drive = design ? COMPONENT_BY_ID[design.drive] : undefined
   const move = tacticalMoveFor(ship.hullId, drive?.speed ?? 1, admiral.speed)
-  const mounts = mountsFromWeapons(design?.weapons ?? [weapon], stats.damage, stats.range)
+  const mounts = mountsFromDesign(design, stats.damage, stats.range, empire.bonuses.combat ?? 1)
   const range = mounts.reduce((max, m) => Math.max(max, m.range), stats.range)
   return {
     id: `cbt-${ship.id}`,
     shipId: ship.id,
     empireId: fleet.empireId,
     hullId: ship.hullId,
+    chassisStyle: stats.chassisStyle ?? 0,
     unitKind: 'ship',
     name: design?.name ?? ship.hullId,
     x,
@@ -233,7 +284,7 @@ function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, 
     moveLeft: move,
     weapon,
     mounts,
-    accuracy: fx.accuracy,
+    accuracy: fx.accuracy + (stats.hit ?? 0),
     ecm: fx.ecm + admiral.defense * 0.25,
     armor: stats.armor + Math.round(admiral.defense * 4),
     initiative: move * 10 + (cloak ? 8 : 0) + Math.round(stats.speed),
@@ -267,6 +318,7 @@ function orbitalShip(
     shipId: `${kind}-${colonyId}-${index}`,
     empireId,
     hullId: starbase ? 'battleship' : 'destroyer',
+    chassisStyle: starbase ? 3 : 0,
     unitKind: kind,
     name: starbase ? 'Star Base' : 'Missile Base',
     x: ORBITAL_COL,
@@ -327,11 +379,13 @@ function pushFx(combat: CombatState, fx: Omit<CombatFx, 'seq'>) {
   combat.lastFx = { ...fx, seq: combat.fxSeq }
 }
 
-export function combatHitChance(ship: CombatShip, target: CombatShip, dist = 1, range = ship.range): number {
+export function combatHitChance(ship: CombatShip, target: CombatShip, dist = 1, range = ship.range, mount?: CombatMount): number {
   const cloakPenalty = target.cloaked ? 0.28 : 0
   const firstStrike = ship.firstStrike && !ship.fired ? 0.12 : 0
   const falloff = range > 1 ? Math.max(0, (dist - 1) / range) * 0.32 : 0
-  return Math.max(0.18, Math.min(0.95, ship.accuracy + firstStrike - target.ecm - cloakPenalty - falloff))
+  const flank = mount ? flankingPenalty(ship, target, mount) : 0
+  const pd = mount?.pointDefense && (target.hullId === 'scout' || target.hullId === 'destroyer' || target.unitKind === 'missileBase' || target.move >= 6) ? 0.16 : 0
+  return Math.max(0.18, Math.min(0.95, ship.accuracy + firstStrike + pd - target.ecm - cloakPenalty - falloff - flank))
 }
 
 export function combatExpectedDamage(ship: CombatShip, target: CombatShip, mount?: CombatMount): number {
@@ -503,18 +557,47 @@ function fireMount(state: GameState, ship: CombatShip, target: CombatShip, mount
   if (!combat || mount.fired) return
   const dist = Math.abs(ship.x - target.x) + Math.abs(ship.y - target.y)
   if (dist > mount.range) return
-  const rng = new Rng(state.rngState)
-  const hitChance = combatHitChance(ship, target, dist, mount.range)
-  const hit = rng.chance(hitChance)
-  state.rngState = rng.state
+  const shots = Math.max(1, mount.shots || mount.count || 1)
   mount.fired = true
   ship.fired = ship.mounts.every((m) => m.fired)
   if (ship.cloaked) {
     ship.cloaked = false
     combat.log.unshift(`${ship.name} dropped cloak to fire.`)
   }
-  if (!hit) {
-    combat.log.unshift(`${ship.name} missed ${target.name}.`)
+  let hits = 0
+  let total = 0
+  let shieldedAny = false
+  for (let i = 0; i < shots; i += 1) {
+    if (target.hp <= 0) break
+    const rng = new Rng(state.rngState)
+    const hitChance = combatHitChance(ship, target, dist, mount.range, mount)
+    const hit = rng.chance(hitChance)
+    state.rngState = rng.state
+    if (!hit) continue
+    hits += 1
+    let dmg = mount.damage * (ship.firstStrike ? 1.2 : 1)
+    ship.firstStrike = false
+    if (ship.tractor) {
+      target.immobilized = true
+      target.moveLeft = 0
+    }
+    if (target.shields > 0) {
+      const absorb = Math.min(target.shields, dmg)
+      target.shields -= absorb
+      dmg -= absorb
+      if (absorb > 0) shieldedAny = true
+    }
+    if (dmg <= 0) continue
+    const soak = mount.armorPiercing ? target.armor * 0.5 : target.armor
+    dmg = Math.max(1, dmg - soak)
+    target.hp -= dmg
+    total += dmg
+  }
+  if (ship.tractor && hits > 0) {
+    combat.log.unshift(`${ship.name} locked ${target.name} in a tractor beam.`)
+  }
+  if (hits === 0) {
+    combat.log.unshift(`${ship.name} missed ${target.name} with ${mount.name}.`)
     pushFx(combat, {
       kind: 'miss',
       fromId: ship.id,
@@ -525,22 +608,8 @@ function fireMount(state: GameState, ship: CombatShip, target: CombatShip, mount
     })
     return
   }
-  let dmg = mount.damage * (ship.firstStrike ? 1.2 : 1)
-  ship.firstStrike = false
-  if (ship.tractor) {
-    target.immobilized = true
-    target.moveLeft = 0
-    combat.log.unshift(`${ship.name} locked ${target.name} in a tractor beam.`)
-  }
-  let shielded = false
-  if (target.shields > 0) {
-    const absorb = Math.min(target.shields, dmg)
-    target.shields -= absorb
-    dmg -= absorb
-    shielded = absorb > 0
-  }
-  if (dmg <= 0) {
-    combat.log.unshift(`${ship.name} splashed ${target.name}'s shields.`)
+  if (total <= 0) {
+    combat.log.unshift(`${ship.name} splashed ${target.name}'s shields with ${mount.name}.`)
     pushFx(combat, {
       kind: 'shield',
       fromId: ship.id,
@@ -551,22 +620,20 @@ function fireMount(state: GameState, ship: CombatShip, target: CombatShip, mount
     })
     return
   }
-  dmg = Math.max(1, dmg - target.armor)
-  target.hp -= dmg
   const weapon = ship.unitKind === 'ship' || ship.unitKind === 'starbase' || ship.unitKind === 'missileBase' ? mount.name : 'bio-plasma'
-  combat.log.unshift(`${ship.name} hit ${target.name} with ${weapon} for ${dmg.toFixed(0)}.`)
+  combat.log.unshift(`${ship.name} hit ${target.name} with ${weapon} ×${hits} for ${total.toFixed(0)}.`)
   const killed = target.hp <= 0
   if (killed) {
     target.hp = 0
     combat.log.unshift(`${target.name} destroyed.`)
   }
   pushFx(combat, {
-    kind: killed ? 'kill' : shielded ? 'shield' : 'hit',
+    kind: killed ? 'kill' : shieldedAny ? 'shield' : 'hit',
     fromId: ship.id,
     toId: target.id,
-    damage: dmg,
+    damage: total,
     missile: mount.missile,
-    label: killed ? `-${dmg.toFixed(0)}` : shielded ? 'SHIELD!' : `-${dmg.toFixed(0)}`,
+    label: killed ? `-${total.toFixed(0)}` : shieldedAny ? 'SHIELD!' : `-${total.toFixed(0)}`,
   })
   checkCombatEnd(state)
 }
@@ -778,7 +845,7 @@ function fleetBombardPower(state: GameState, fleet: Fleet) {
   return fleet.ships.reduce((sum, s) => {
     const design = empire.designs.find((d) => d.id === s.designId)
     if (design) return sum + designStats(design, empire).bombard
-    return sum + (s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4)
+    return sum + (s.hullId === 'doomstar' ? 22 : s.hullId === 'titan' ? 16 : s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4)
   }, 0)
 }
 

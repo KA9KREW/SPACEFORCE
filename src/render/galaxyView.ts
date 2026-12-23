@@ -124,7 +124,11 @@ export function createGalaxyView(
         ? await loadInvaderMesh(invader)
         : monster
           ? await loadMonsterMesh(monster as 'guardian' | 'shard' | 'leviathan')
-          : await loadShipMesh(lead?.hullId ?? 'scout', empire?.color ?? '#ffffff')
+          : await loadShipMesh(
+            lead?.hullId ?? 'scout',
+            empire?.color ?? '#ffffff',
+            empire?.designs.find((d) => d.id === lead?.designId)?.chassisStyle ?? 0,
+          )
       mesh.scale.setScalar(invader || monster ? 1.7 : 1.35)
       mesh.position.set(fleet.x + 2.4, 1.6, fleet.y)
       mesh.userData.fleetId = fleet.id

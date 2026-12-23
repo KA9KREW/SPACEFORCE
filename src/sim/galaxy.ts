@@ -27,7 +27,7 @@ import { defaultFreighters, raceGravity } from './query'
 import { emptyCrisis, emptyEspionage, makeLeaderPool } from './leaders'
 import { placeAncientVault } from './monsters'
 import { pushMilestone } from './news'
-import { dist } from './query'
+import { designStats, dist } from './query'
 import { Rng } from './rng'
 import { starterDesigns } from './ships'
 import type { Empire, Fleet, GalaxySize, GameState, NewGameOptions, Planet, Star } from './types'
@@ -220,13 +220,6 @@ function makeEmpire(
   }
 }
 
-function hullHp(hullId: string) {
-  if (hullId === 'destroyer') return 22
-  if (hullId === 'colony') return 12
-  if (hullId === 'outpost') return 10
-  return 8
-}
-
 function spawnFleet(state: GameState, empire: Empire, star: Star, hulls: Array<'scout' | 'colony' | 'outpost' | 'destroyer'>): Fleet {
   const fleet: Fleet = {
     id: `flt-${state.nextId++}`,
@@ -240,7 +233,7 @@ function spawnFleet(state: GameState, empire: Empire, star: Star, hulls: Array<'
     admiralId: null,
     ships: hulls.map((hullId) => {
       const design = empire.designs.find((d) => d.hullId === hullId) ?? empire.designs[0]!
-      const hp = hullHp(hullId)
+      const hp = Math.round(designStats(design, empire).hp)
       return { id: `shp-${state.nextId++}`, designId: design.id, hullId, hp, maxHp: hp, unitKind: 'ship' as const }
     }),
   }

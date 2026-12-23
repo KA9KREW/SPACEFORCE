@@ -72,7 +72,7 @@ export function assaultBombard(state: GameState) {
   if (!fleet) return
   fireDefenses(state)
   if (state.assault?.resolved) return
-  let power = fleet.ships.reduce((sum, s) => sum + (s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4), 0)
+  let power = fleet.ships.reduce((sum, s) => sum + (s.hullId === 'doomstar' ? 22 : s.hullId === 'titan' ? 16 : s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4), 0)
   if (assault.planetaryShield > 0) {
     const soak = Math.min(assault.planetaryShield, power * 0.45)
     power = Math.max(1, power - soak)

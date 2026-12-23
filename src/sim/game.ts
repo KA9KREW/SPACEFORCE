@@ -2,7 +2,7 @@ import { generateGame } from './galaxy'
 import { cancelQueue, queueBuilding, rushBuild, sendColonist, setSlider, terraformColony } from './colony'
 import { colonize, dismissColonize, establishOutpost, landColonyBase, moveFleet, openColonize, scanPlayerColonizePrompts } from './fleet'
 import { setResearch } from './research'
-import { queueShip, refitFleet, saveDesign } from './ships'
+import { deleteDesign, normalizeDesign, queueShip, refitFleet, saveDesign } from './ships'
 import {
   autoResolveCombat,
   closeCombat,
@@ -75,6 +75,9 @@ export function applyCommand(state: GameState, command: Command): GameState {
       break
     case 'saveDesign':
       saveDesign(next, command.design)
+      break
+    case 'deleteDesign':
+      deleteDesign(next, command.designId)
       break
     case 'moveFleet':
       moveFleet(next, command.fleetId, command.starId)
@@ -281,6 +284,7 @@ export function deserializeGame(raw: string): GameState {
     colony.foodExport ??= 0
   }
   for (const empire of parsed.empires) {
+    empire.designs = (empire.designs ?? []).map((design) => normalizeDesign(design))
     empire.traitIds ??= []
     empire.freighters ??= { total: 5, inUse: 0 }
     empire.freighters.total ??= 5
@@ -317,7 +321,18 @@ export function deserializeGame(raw: string): GameState {
       immobilized: ship.immobilized ?? false,
       firstStrike: ship.firstStrike ?? false,
       moveLeft: ship.moveLeft ?? ship.move,
-      mounts: ship.mounts ?? [],
+      mounts: (ship.mounts ?? []).map((mount) => ({
+        ...mount,
+        count: mount.count ?? 1,
+        shots: mount.shots ?? mount.count ?? 1,
+        mods: mount.mods ?? [],
+        armorPiercing: mount.armorPiercing ?? false,
+        pointDefense: mount.pointDefense ?? false,
+        arc360: mount.arc360 ?? false,
+        autoFire: mount.autoFire ?? false,
+        beam: mount.beam ?? false,
+      })),
+      chassisStyle: ship.chassisStyle ?? 0,
       initiative: ship.initiative ?? ship.move * 10,
       acted: ship.acted ?? false,
     }))
