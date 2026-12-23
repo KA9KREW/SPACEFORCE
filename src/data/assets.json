@@ -49,6 +49,56 @@
     "asteroid": "assets/biomes/barren.webp",
     "title": "assets/biomes/title-backdrop.webp"
   },
+  "colonyBiomes": {
+    "terran": "assets/colony/biomes/terran.webp",
+    "gaia": "assets/colony/biomes/terran.webp",
+    "ocean": "assets/colony/biomes/ocean.webp",
+    "tundra": "assets/colony/biomes/tundra.webp",
+    "barren": "assets/colony/biomes/barren.webp",
+    "arid": "assets/colony/biomes/arid.webp",
+    "desert": "assets/colony/biomes/desert.webp",
+    "toxic": "assets/colony/biomes/toxic.webp",
+    "swamp": "assets/colony/biomes/toxic.webp",
+    "inferno": "assets/colony/biomes/volcanic.webp",
+    "radiated": "assets/colony/biomes/barren.webp",
+    "gas": "assets/colony/biomes/barren.webp",
+    "asteroid": "assets/colony/biomes/barren.webp"
+  },
+  "colonySprites": {
+    "colonyBase": "assets/colony/sprites/colonyBase.webp",
+    "factory": "assets/colony/sprites/factory.webp",
+    "robotic": "assets/colony/sprites/robotic.webp",
+    "lab": "assets/colony/sprites/lab.webp",
+    "starbase": "assets/colony/sprites/starbase.webp",
+    "missile": "assets/colony/sprites/missile.webp",
+    "hydroponic": "assets/colony/sprites/hydroponic.webp",
+    "planetaryShield": "assets/colony/sprites/planetaryShield.webp",
+    "shipyard": "assets/colony/sprites/shipyard.webp",
+    "gravityGenerator": "assets/colony/sprites/gravityGenerator.webp",
+    "marineBarracks": "assets/colony/sprites/marineBarracks.webp",
+    "spaceport": "assets/colony/sprites/spaceport.webp",
+    "cloningCenter": "assets/colony/sprites/cloningCenter.webp",
+    "supercomputer": "assets/colony/sprites/supercomputer.webp",
+    "pollutionProcessor": "assets/colony/sprites/pollutionProcessor.webp",
+    "holoSimulator": "assets/colony/sprites/holoSimulator.webp"
+  },
+  "armies": {
+    "terran": "assets/armies/terran-marine.webp",
+    "aetheri": "assets/armies/aetheri-marine.webp",
+    "ferrum": "assets/armies/ferrum-marine.webp",
+    "kith": "assets/armies/kith-marine.webp",
+    "varkhul": "assets/armies/varkhul-marine.webp",
+    "lumen": "assets/armies/lumen-marine.webp",
+    "custom": "assets/armies/terran-marine.webp",
+    "assaultTank": "assets/armies/assault-tank.webp",
+    "battleBot": "assets/armies/battle-bot.webp"
+  },
+  "cutscenes": {
+    "gnnStudio": "assets/cutscenes/gnn-studio.webp",
+    "councilChamber": "assets/cutscenes/council-chamber.webp",
+    "endingVictory": "assets/cutscenes/ending-victory.webp",
+    "endingDefeat": "assets/cutscenes/ending-defeat.webp"
+  },
   "monsters": {
     "guardian": "assets/models/monsters/guardian.glb",
     "shard": "assets/models/monsters/shard.glb",

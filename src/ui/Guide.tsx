@@ -14,6 +14,7 @@ export function Guide({ onClose }: Props) {
         <p>Colony ships found worlds. Outpost ships plant orbital anchors on any unowned body, including gas giants and belts. Destroyers and larger hulls can bombard and invade.</p>
         <p>When a Colony or Outpost ship arrives, the System Colonization modal lists every orbit with biome, size, gravity, minerals, and food potential. Colony Bases settle a second world in the same star. Freighters ship surplus food and can move one colonist between friendly worlds.</p>
         <p>When hostile fleets share a star, tactical combat begins on a 22×14 arena: tap a tile to move, tap an enemy for telemetry, fire mounts, then DONE. Drag to pan, pinch or scroll to zoom, and use FIT or CENTER to reframe.</p>
+        <p>Bombard or invade an enemy colony from orbit to open the Planetary Assault Cinema. Watch the orbital salvo or ground battle, use 2× or SKIP, then Close to return to the galaxy. Demo: add ?cinema=bombard or ?cinema=invade to the URL.</p>
         <p>Research is split across Computers, Construction, Force Fields, Planetology, Propulsion, and Weapons. Breakthroughs, stolen files, and colony-archive salvage open a Command Bridge theater. SPACE or ESC skips remaining cutscenes.</p>
         <p>Galactic News Network broadcasts random events, first contact, wars, monster sightings, and vault news. Review them in News Log.</p>
         <p>Each star holds several orbital bodies. Use the Orbital Switcher to inspect worlds, gas giants, and asteroid belts, then colonize any habitable world.</p>

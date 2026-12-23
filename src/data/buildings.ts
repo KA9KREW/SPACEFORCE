@@ -10,6 +10,12 @@ export type BuildingId =
   | 'colonyBase'
   | 'freighterFleet'
   | 'gravityGenerator'
+  | 'marineBarracks'
+  | 'spaceport'
+  | 'cloningCenter'
+  | 'supercomputer'
+  | 'pollutionProcessor'
+  | 'holoSimulator'
 
 export type BuildingDef = {
   id: BuildingId
@@ -32,6 +38,12 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'colonyBase', name: 'Colony Base', cost: 45, desc: 'In-system settler package. Colonizes another world in this star without a warp Colony Ship.', unique: false, requiredTech: null },
   { id: 'freighterFleet', name: 'Freighter Fleet (+5)', cost: 50, desc: 'Adds five empire freighters for food shipping and colonist transport.', unique: false, requiredTech: null },
   { id: 'gravityGenerator', name: 'Gravity Generator', cost: 100, desc: 'Negates Low-G and Heavy-G penalties on this world.', unique: true, requiredTech: 'gravityControl' },
+  { id: 'marineBarracks', name: 'Marine Barracks', cost: 60, desc: 'Trains a marine garrison that raises ground defense.', unique: true, requiredTech: null },
+  { id: 'spaceport', name: 'Spaceport', cost: 80, desc: '+50% BC tax income on this colony.', unique: true, requiredTech: null },
+  { id: 'cloningCenter', name: 'Cloning Center', cost: 100, desc: 'Bonus population growth on this world.', unique: true, requiredTech: 'hydroponics' },
+  { id: 'supercomputer', name: 'Supercomputer', cost: 150, desc: 'Raises research output on this colony.', unique: true, requiredTech: 'researchNet' },
+  { id: 'pollutionProcessor', name: 'Pollution Processor', cost: 80, desc: 'Cuts the industrial pollution penalty.', unique: true, requiredTech: 'engineering' },
+  { id: 'holoSimulator', name: 'Holo Simulator', cost: 70, desc: 'Raises morale and colony productivity.', unique: true, requiredTech: null },
 ]
 
 export const BUILDING_BY_ID: Record<BuildingId, BuildingDef> = Object.fromEntries(
