@@ -1,11 +1,14 @@
-import { COMPONENT_BY_ID, HULL_BY_ID } from '../data'
+import { ARMOR_BY_ID, COMPONENT_BY_ID, COMPUTER_BY_ID, HULL_BY_ID } from '../data'
 import type { ComponentId, HullId } from '../data'
+import { normalizeDesign } from './design'
 import { colonyById, designStats, empireById, fleetById, logLine } from './query'
 import type { GameState, ShipDesign } from './types'
 
+export { banksFromWeapons, designBanks, flattenBanks, normalizeDesign } from './design'
+
 export function starterDesigns(prefix: string): ShipDesign[] {
   return [
-    {
+    normalizeDesign({
       id: `${prefix}-scout`,
       name: 'Picket Scout',
       hullId: 'scout',
@@ -13,8 +16,8 @@ export function starterDesigns(prefix: string): ShipDesign[] {
       shield: null,
       drive: 'drive1',
       specials: [],
-    },
-    {
+    }),
+    normalizeDesign({
       id: `${prefix}-colony`,
       name: 'Seed Ark',
       hullId: 'colony',
@@ -22,8 +25,8 @@ export function starterDesigns(prefix: string): ShipDesign[] {
       shield: null,
       drive: 'drive1',
       specials: ['colonyModule'],
-    },
-    {
+    }),
+    normalizeDesign({
       id: `${prefix}-destroyer`,
       name: 'Line Destroyer',
       hullId: 'destroyer',
@@ -31,33 +34,58 @@ export function starterDesigns(prefix: string): ShipDesign[] {
       shield: 'shield1',
       drive: 'drive1',
       specials: ['assaultBay'],
-    },
+    }),
   ]
 }
 
 export function designLegal(state: GameState, empireId: string, design: ShipDesign): string | null {
   const empire = empireById(state, empireId)
-  const hull = HULL_BY_ID[design.hullId]
+  const next = normalizeDesign(design)
+  const hull = HULL_BY_ID[next.hullId]
   if (hull.requiredTech && !empire.techs.includes(hull.requiredTech)) return 'Hull locked'
-  const parts: ComponentId[] = [...design.weapons, design.drive, ...design.specials]
-  if (design.shield) parts.push(design.shield)
+  const parts: ComponentId[] = [...next.weapons, next.drive, ...next.specials]
+  if (next.shield) parts.push(next.shield)
   for (const id of parts) {
     const comp = COMPONENT_BY_ID[id]
     if (comp.requiredTech && !empire.techs.includes(comp.requiredTech)) return `${comp.name} locked`
   }
-  const stats = designStats(design, empire)
-  if (stats.spaceUsed > stats.space) return 'Not enough hull space'
-  if (design.hullId === 'colony' && !design.specials.includes('colonyModule')) return 'Colony ships need a Colony Module'
+  const armor = ARMOR_BY_ID[next.armor ?? 'titanium']
+  if (armor.requiredTech && !empire.techs.includes(armor.requiredTech)) return `${armor.name} locked`
+  const computer = COMPUTER_BY_ID[next.computer ?? 'none']
+  if (computer.requiredTech && !empire.techs.includes(computer.requiredTech)) return `${computer.name} locked`
+  if ((next.weaponBanks?.length ?? 0) > 4) return 'Maximum of 4 weapon banks'
+  const stats = designStats(next, empire)
+  if (stats.spaceUsed - stats.space > 0.05) return 'Not enough hull space'
+  if (next.hullId === 'colony' && !next.specials.includes('colonyModule')) return 'Colony ships need a Colony Module'
   return null
 }
 
 export function saveDesign(state: GameState, design: ShipDesign) {
   const empire = empireById(state, state.playerEmpireId)
-  const reason = designLegal(state, empire.id, design)
+  const next = normalizeDesign(design)
+  const reason = designLegal(state, empire.id, next)
   if (reason) return
-  const existing = empire.designs.findIndex((d) => d.id === design.id)
-  if (existing >= 0) empire.designs[existing] = design
-  else empire.designs.push(design)
+  const existing = empire.designs.findIndex((d) => d.id === next.id)
+  if (existing >= 0) empire.designs[existing] = next
+  else empire.designs.push(next)
+}
+
+export function deleteDesign(state: GameState, designId: string) {
+  const empire = empireById(state, state.playerEmpireId)
+  const design = empire.designs.find((d) => d.id === designId)
+  if (!design) return
+  if (empire.designs.length <= 1) {
+    logLine(state, 'Keep at least one fleet design.')
+    return
+  }
+  const inUse = state.fleets.some((fleet) => fleet.empireId === empire.id && fleet.ships.some((ship) => ship.designId === designId))
+  const queued = state.colonies.some((colony) => colony.empireId === empire.id && colony.queue.some((item) => item.kind === 'ship' && item.designId === designId))
+  if (inUse || queued) {
+    logLine(state, `${design.name} is still in service.`)
+    return
+  }
+  empire.designs = empire.designs.filter((d) => d.id !== designId)
+  logLine(state, `Retired ${design.name}.`)
 }
 
 export function queueShip(state: GameState, colonyId: string, designId: string) {

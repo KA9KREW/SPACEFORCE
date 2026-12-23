@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { ASSETS, type BiomeId, type HullId, type InvaderUnitKind, type MonsterKind } from '../data'
+import { ASSETS, type BiomeId, type ChassisStyle, type HullId, type InvaderUnitKind, type MonsterKind } from '../data'
 import { createInvaderMesh, createRiftMesh } from './invaders'
 import { createMonsterMesh } from './monsters'
 import { createPlanetMesh } from './planets'
@@ -30,8 +30,13 @@ async function tryLoad(path: string): Promise<THREE.Group | null> {
   }
 }
 
-export async function loadShipMesh(hullId: HullId, factionColor: string): Promise<THREE.Group> {
-  const path = ASSETS.ships[hullId]
+function shipAssetPath(hullId: HullId, chassisStyle: ChassisStyle): string | undefined {
+  const ships = ASSETS.ships as Record<string, string>
+  return ships[`${hullId}-${chassisStyle}`] ?? ships[hullId]
+}
+
+export async function loadShipMesh(hullId: HullId, factionColor: string, chassisStyle: ChassisStyle = 0): Promise<THREE.Group> {
+  const path = shipAssetPath(hullId, chassisStyle)
   if (path) {
     const loaded = await tryLoad(path)
     if (loaded) {
@@ -46,7 +51,7 @@ export async function loadShipMesh(hullId: HullId, factionColor: string): Promis
       return clone
     }
   }
-  return createProceduralShip(hullId, factionColor)
+  return createProceduralShip(hullId, factionColor, chassisStyle)
 }
 
 export async function loadMonsterMesh(kind: MonsterKind): Promise<THREE.Group> {
