@@ -4,6 +4,7 @@ import { SPECTRAL_COLOR } from '../data'
 import { fleetFuel, starById } from '../sim'
 import type { GameState } from '../sim'
 import { loadInvaderMesh, loadMonsterMesh, loadShipMesh } from './assets'
+import { applyPbrLighting } from './lighting'
 import { tickInvader } from './invaders'
 import { tickMonster } from './monsters'
 import type { StarLabel } from './labels'
@@ -48,10 +49,7 @@ export function createGalaxyView(
   const nebula = createNebula()
   const starfield = createStarfield()
   scene.add(nebula, starfield)
-  scene.add(new THREE.AmbientLight(0x4a5a78, 0.28))
-  const key = new THREE.DirectionalLight(0xfff2d2, 1.15)
-  key.position.set(40, 80, 20)
-  scene.add(key)
+  applyPbrLighting(scene, renderer, 1.12)
 
   const galaxyRoot = new THREE.Group()
   scene.add(galaxyRoot)
@@ -129,7 +127,7 @@ export function createGalaxyView(
             empire?.color ?? '#ffffff',
             empire?.designs.find((d) => d.id === lead?.designId)?.chassisStyle ?? 0,
           )
-      mesh.scale.setScalar(invader || monster ? 1.7 : 1.35)
+      mesh.scale.multiplyScalar(invader || monster ? 1.7 : 3.4)
       mesh.position.set(fleet.x + 2.4, 1.6, fleet.y)
       mesh.userData.fleetId = fleet.id
       mesh.userData.monster = Boolean(monster)

@@ -1,13 +1,17 @@
 :root {
   color-scheme: dark;
   --bg: #03060f;
-  --panel: rgba(8, 14, 28, 0.78);
-  --line: rgba(126, 231, 255, 0.22);
+  --panel: rgba(8, 14, 28, 0.86);
+  --panel-solid: #0b1424;
+  --line: rgba(126, 231, 255, 0.28);
+  --bezel: rgba(186, 214, 236, 0.38);
   --text: #e8f4ff;
   --muted: #8aa0b8;
   --gold: #f4c56a;
   --cyan: #7ef0ff;
   --danger: #ff6b7a;
+  --gunmetal: linear-gradient(180deg, rgba(42, 58, 82, 0.92), rgba(10, 16, 30, 0.94) 42%, rgba(7, 12, 22, 0.96));
+  --specular: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0) 28%);
   --hud-top-h: calc(42px + env(safe-area-inset-top));
   --hud-bottom-h: calc(54px + env(safe-area-inset-bottom));
   --z-hud: 20;
@@ -45,6 +49,24 @@ button { cursor: pointer; }
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: linear-gradient(180deg, rgba(5,8,20,0.15), rgba(5,8,20,0.55));
 }
+.title-screen { overflow: hidden; background: #03060f; }
+.title-backdrop {
+  position: absolute; inset: -4%;
+  background-size: cover; background-position: center;
+  transform: translate3d(var(--drift-x, 0px), var(--drift-y, 0px), 0) scale(1.06);
+  animation: titleDrift 28s ease-in-out infinite alternate;
+  filter: saturate(1.08) contrast(1.05);
+}
+.title-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(3,6,15,0.08), rgba(3,6,15,0.72) 78%),
+    linear-gradient(180deg, rgba(3,6,15,0.28), rgba(3,6,15,0.55));
+}
+@keyframes titleDrift {
+  from { background-position: 46% 48%; }
+  to { background-position: 54% 52%; }
+}
 .rotate-banner {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));
@@ -59,35 +81,68 @@ button { cursor: pointer; }
   letter-spacing: 0.04em;
 }
 .rotate-banner .btn { min-height: 44px; flex: 0 0 auto; }
-.menu-card, .modal, .panel, .setup {
-  background: var(--panel);
-  border: 1px solid var(--line);
+.menu-card, .modal, .panel, .setup, .colony-surface, .combat-hud, .status-strip, .cmd-bar, .turn-summary, .caster-bar {
+  background: var(--gunmetal);
+  border: 1px solid var(--bezel);
   backdrop-filter: blur(16px);
-  box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+  box-shadow:
+    0 20px 60px rgba(0,0,0,0.42),
+    inset 0 1px 0 rgba(255,255,255,0.16),
+    inset 0 0 0 1px rgba(126,231,255,0.08);
+}
+.menu-card, .modal, .setup, .colony-surface { position: relative; }
+.menu-card::before, .modal::before, .panel::before, .setup::before, .colony-surface::before, .combat-hud::before, .status-strip::before, .cmd-bar::before {
+  content: '';
+  position: absolute; inset: 5px; pointer-events: none; z-index: 2;
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) top left / 16px 1.5px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top left / 1.5px 16px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top right / 16px 1.5px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) top right / 1.5px 16px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom left / 16px 1.5px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom left / 1.5px 16px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom right / 16px 1.5px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) bottom right / 1.5px 16px no-repeat;
+  opacity: 0.85;
 }
 .menu-card { width: min(520px, 92vw); padding: 36px 32px; text-align: center; }
+.command-console { width: min(540px, 92vw); padding-left: 28px; padding-right: 28px; }
+.brand-lockup { display: grid; justify-items: center; gap: 8px; margin-bottom: 6px; width: 100%; }
+.brand-emblem { width: 72px; height: 72px; filter: drop-shadow(0 0 16px rgba(126,231,255,0.45)); }
 .brand {
   font-family: Orbitron, sans-serif;
-  letter-spacing: 0.28em;
-  font-size: 42px;
+  letter-spacing: 0.12em;
+  font-size: clamp(28px, 3.4vw, 36px);
   margin: 0 0 8px;
-  color: var(--cyan);
-  text-shadow: 0 0 24px rgba(126,231,255,0.45);
+  padding-left: 0.12em;
+  max-width: 100%;
+  white-space: nowrap;
+  color: #d7f6ff;
+  background: linear-gradient(180deg, #f7fdff 0%, #9adfff 38%, #3d7ea8 72%, #d7f6ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 0 18px rgba(126,231,255,0.4));
 }
 .tag { color: var(--muted); margin-bottom: 28px; letter-spacing: 0.12em; text-transform: uppercase; }
 .stack { display: grid; gap: 10px; }
 .btn {
   border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(40,70,110,0.55), rgba(12,22,40,0.8));
+  background: linear-gradient(180deg, rgba(58,82,112,0.72), rgba(12,22,40,0.92));
   color: var(--text);
   padding: 10px 14px;
   min-height: 44px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+  transition: border-color 0.12s ease, transform 0.12s ease, filter 0.12s ease;
 }
-.btn:hover { border-color: var(--cyan); }
-.btn.primary { background: linear-gradient(180deg, #1d6f9a, #0d3a58); border-color: #7ef0ff88; }
-.btn.gold { background: linear-gradient(180deg, #8a6230, #4a3214); border-color: #f4c56a88; }
+.btn:hover { border-color: var(--cyan); filter: brightness(1.08); }
+.btn:active { transform: translateY(1px); filter: brightness(0.96); }
+.btn.primary { background: linear-gradient(180deg, #2a86b4, #0d3a58); border-color: #7ef0ff88; }
+.btn.gold { background: linear-gradient(180deg, #a07438, #4a3214); border-color: #f4c56a88; }
 .btn.danger { border-color: #ff6b7a88; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
@@ -113,13 +168,19 @@ select, input[type="number"] {
   display: flex; align-items: center; gap: 8px;
   height: 36px; max-height: 44px;
   padding: 0 8px;
-  background: rgba(8, 14, 28, 0.55);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(10px);
   font-size: 12px;
   white-space: nowrap;
   z-index: var(--z-hud);
 }
+.hud-stat, .research-chip { display: inline-flex; align-items: center; gap: 5px; }
+.hud-ico {
+  width: 9px; height: 9px; display: inline-block; flex: 0 0 auto;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.turn-ico { background: var(--cyan); }
+.bc-ico { background: var(--gold); }
+.frt-ico { background: #9ad4ff; }
+.res-ico { background: #8dffb0; }
 .status-strip i { color: var(--gold); font-style: normal; }
 .status-strip.status-hidden { display: none; }
 .research-chip { display: flex; align-items: center; gap: 6px; }
@@ -134,9 +195,6 @@ select, input[type="number"] {
   display: flex; align-items: center; gap: 6px;
   height: 46px;
   padding: 4px 6px;
-  background: rgba(8, 14, 28, 0.72);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(12px);
   z-index: var(--z-hud);
 }
 .cmd-bar.cmd-hidden { display: none; }
@@ -164,9 +222,6 @@ select, input[type="number"] {
   max-height: calc(100dvh - var(--hud-top-h) - var(--hud-bottom-h));
   overflow: hidden; padding: 10px;
   display: flex; flex-direction: column;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(16px);
   z-index: var(--z-drawer);
 }
 .panel-toggle { display: none; }
@@ -261,9 +316,6 @@ select, input[type="number"] {
   right: max(8px, env(safe-area-inset-right));
   bottom: max(6px, env(safe-area-inset-bottom));
   display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding: 6px 8px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(16px);
   max-height: 112px;
 }
 .combat-stats { min-width: 220px; }
@@ -289,8 +341,8 @@ select, input[type="number"] {
   min-width: 16px; height: 16px; border-radius: 8px; background: #1d6f9a;
   display: grid; place-items: center; font-size: 11px; padding: 0 4px;
 }
-.combat-bar { position: absolute; width: 48px; transform-origin: center bottom; margin-left: -24px; }
-.combat-bar .hp, .combat-bar .sh { height: 4px; background: rgba(0,0,0,0.55); margin-top: 2px; }
+.combat-bar { position: absolute; width: 26px; transform-origin: center bottom; margin-left: -13px; margin-top: -22px; }
+.combat-bar .hp, .combat-bar .sh { height: 2px; background: rgba(0,0,0,0.55); margin-top: 1px; }
 .combat-bar .hp i { display: block; height: 100%; background: #5dff8a; }
 .combat-bar .sh i { display: block; height: 100%; background: #7ef0ff; }
 .diplo-card {
@@ -398,7 +450,8 @@ select, input[type="number"] {
   .cmd-bar .btn { min-height: 36px; font-size: 11px; padding: 3px 7px; }
   .next-turn { min-height: 38px; }
   .menu-card { width: min(420px, 94vw); padding: 16px 14px; }
-  .brand { font-size: 26px; letter-spacing: 0.16em; }
+  .brand { font-size: 24px; letter-spacing: 0.1em; padding-left: 0.1em; }
+  .brand-emblem { width: 52px; height: 52px; }
   .tag { margin-bottom: 12px; }
   .setup { width: min(980px, 96vw); padding: 10px; max-height: 96dvh; }
   .setup h2, .modal h2, .panel h3 { font-size: 14px; letter-spacing: 0.08em; margin-bottom: 6px; }
@@ -567,6 +620,27 @@ select, input[type="number"] {
   .pvp-actions { gap: 4px; }
   .menu-card { padding: 10px 12px; }
   .menu-card .btn { min-height: 32px; }
+  .title-screen { overflow: hidden; padding: 8px; }
+  .command-console {
+    width: min(800px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(160px, 0.8fr) 1.2fr;
+    gap: 6px 12px;
+    align-items: center;
+    text-align: left;
+    padding: 8px 10px;
+  }
+  .command-console .brand-lockup { justify-items: start; grid-column: 1; }
+  .command-console .brand { font-size: 18px; letter-spacing: 0.08em; padding-left: 0.08em; margin: 0; }
+  .command-console .brand-emblem { width: 36px; height: 36px; }
+  .command-console .tag { margin: 0; font-size: 10px; grid-column: 2; }
+  .command-console .menu-commands { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .command-console .btn { min-height: 30px; padding: 4px 8px; }
+  .colonize-planetscape img { height: 72px; }
+  .surface-skyline { height: min(24dvh, 104px); }
 }
 
 .turn-summary {
@@ -590,14 +664,32 @@ select, input[type="number"] {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: var(--panel);
-  border: 1px solid var(--line);
   padding: 8px;
 }
 .surface-head { display: flex; align-items: center; gap: 8px; }
 .surface-head h2 { margin: 0; font-size: 16px; }
 .surface-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 8px; min-height: 0; flex: 1; }
-.surface-skyline { width: 100%; height: min(42dvh, 280px); display: block; background: #03060f; }
+.surface-planetscape, .colonize-planetscape {
+  position: relative; overflow: hidden; background: #03060f;
+  border: 1px solid var(--line);
+}
+.surface-skyline, .colonize-planetscape img {
+  width: 100%; height: min(42dvh, 280px); display: block; object-fit: cover; background: #03060f;
+}
+.surface-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.surface-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(3,6,15,0.18), rgba(3,6,15,0.08) 42%, rgba(3,6,15,0.62)),
+    radial-gradient(ellipse at center, transparent 48%, rgba(3,6,15,0.55) 100%);
+}
+.colonize-planetscape img { height: 132px; }
+.colonize-planetscape-caption {
+  position: absolute; left: 8px; right: 8px; bottom: 8px;
+  display: grid; gap: 2px; color: #f4fbff; text-shadow: 0 1px 8px #000;
+}
+.colonize-planetscape-caption span { color: #d7e6f5; font-size: 12px; }
+.surface-badges span, .gov-badge { background: rgba(3,6,15,0.62); }
 .surface-badges { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; margin-top: 6px; }
 .surface-badges span, .gov-badge { border: 1px solid var(--line); padding: 2px 6px; }
 .surface-controls { overflow: auto; min-height: 0; }
@@ -677,8 +769,8 @@ select, input[type="number"] {
   }
   .initiative-strip { min-height: 18px; }
   .combat-log { display: none; }
-  .combat-bar { width: 32px; margin-left: -16px; }
-  .combat-bar .hp, .combat-bar .sh { height: 3px; }
+  .combat-bar { width: 22px; margin-left: -11px; margin-top: -18px; }
+  .combat-bar .hp, .combat-bar .sh { height: 2px; }
   .weapon-bar { flex-wrap: nowrap; max-width: none; width: 100%; justify-content: flex-start; overflow-x: auto; }
   .weapon-bar .btn { min-height: 24px; height: 24px; padding: 2px 5px; font-size: 10px; }
   .combat-main { align-items: center; flex-direction: row; gap: 6px; }

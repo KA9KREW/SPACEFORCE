@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { ChassisStyle, HullId } from '../data'
 
-const HULL_SCALE: Record<HullId, number> = {
+export const HULL_SCALE: Record<HullId, number> = {
   scout: 0.72,
   colony: 0.92,
   outpost: 0.84,
@@ -11,6 +11,8 @@ const HULL_SCALE: Record<HullId, number> = {
   titan: 1.86,
   doomstar: 2.28,
 }
+
+export const STARBASE_SCALE = 1.34
 
 function mat(color: string, metal = 0.62) {
   return new THREE.MeshStandardMaterial({

@@ -103,6 +103,7 @@ export default function App() {
   )
   const [activePanel, setActivePanel] = useState<ActivePanel>(null)
   const [guide, setGuide] = useState(false)
+  const [setupCustom, setSetupCustom] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
   const [rankOpen, setRankOpen] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
@@ -469,14 +470,27 @@ export default function App() {
         {screen === 'menu' ? (
           <MainMenu
             hasSave={hasSave}
-            onNew={() => setScreen('setup')}
+            onNew={() => {
+              setSetupCustom(false)
+              setScreen('setup')
+            }}
             onContinue={load}
             onSaveLoad={() => setSaveOpen(true)}
             onGuide={() => setGuide(true)}
             onPvp={() => setScreen('pvp')}
+            onCustom={() => {
+              setSetupCustom(true)
+              setScreen('setup')
+            }}
           />
         ) : null}
-        {screen === 'setup' ? <NewGame onBack={() => setScreen('menu')} onStart={start} /> : null}
+        {screen === 'setup' ? (
+          <NewGame
+            initialFaction={setupCustom ? 'custom' : 'terran'}
+            onBack={() => setScreen('menu')}
+            onStart={start}
+          />
+        ) : null}
         {screen === 'pvp' ? (
           <PvpHub onBack={() => setScreen('menu')} onLaunch={launchPvp} onRanks={() => setRankOpen(true)} />
         ) : null}

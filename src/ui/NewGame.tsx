@@ -13,10 +13,11 @@ import type { Difficulty, GalaxySize, NewGameOptions } from '../sim'
 type Props = {
   onBack: () => void
   onStart: (options: NewGameOptions) => void
+  initialFaction?: FactionId
 }
 
-export function NewGame({ onBack, onStart }: Props) {
-  const [faction, setFaction] = useState<FactionId>('terran')
+export function NewGame({ onBack, onStart, initialFaction = 'terran' }: Props) {
+  const [faction, setFaction] = useState<FactionId>(initialFaction)
   const [galaxySize, setGalaxySize] = useState<GalaxySize>('small')
   const [opponentCount, setOpponentCount] = useState<1 | 2 | 3>(1)
   const [difficulty, setDifficulty] = useState<Difficulty>('normal')

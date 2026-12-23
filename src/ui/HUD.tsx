@@ -72,13 +72,13 @@ export function HUD({
   return (
     <>
       <div className={`status-strip ${activePanel && activePanel !== 'system' ? 'status-hidden' : ''}`}>
-        <span>T{state.turn}</span>
+        <span className="hud-stat"><i className="hud-ico turn-ico" />T{state.turn}</span>
         {blitz ? <span>{blitz.hotseatLabel ?? 'Blitz'} · {blitz.timerLeft}s</span> : null}
         {blitz ? <span>{Math.round(blitz.scoreSelf)}–{Math.round(blitz.scoreFoe)}</span> : null}
-        <span>{player.treasury.toFixed(0)} BC <i>+{income.toFixed(0)}</i></span>
-        <span>Frt {(player.freighters?.total ?? 5) - (player.freighters?.inUse ?? 0)}/{player.freighters?.total ?? 5}</span>
+        <span className="hud-stat"><i className="hud-ico bc-ico" />{player.treasury.toFixed(0)} BC <i>+{income.toFixed(0)}</i></span>
+        <span className="hud-stat"><i className="hud-ico frt-ico" />Frt {(player.freighters?.total ?? 5) - (player.freighters?.inUse ?? 0)}/{player.freighters?.total ?? 5}</span>
         <span className="research-chip" title={research.tech?.name ?? 'Research'}>
-          R {research.tech ? `${Math.round(research.ratio * 100)}%` : '—'}
+          <i className="hud-ico res-ico" />R {research.tech ? `${Math.round(research.ratio * 100)}%` : '—'}
           <b className="research-bar"><i style={{ width: `${Math.round(research.ratio * 100)}%` }} /></b>
         </span>
         <button className="btn strip-btn" onClick={onMuteSfx}>{sfxMuted ? 'SFX×' : 'SFX'}</button>

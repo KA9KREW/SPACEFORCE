@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { BIOME_DEFS, SPECIAL_DEFS } from '../data'
+import { biomeBackdropUrl } from './biomeBackdrop'
 import {
   biomeColonizable,
   gravityLabel,
@@ -112,6 +113,14 @@ export function ColonizeModal({ state, dispatch, onClose, onColonized }: Props) 
             ))}
           </div>
           <div className="colonize-detail">
+            <div className="colonize-planetscape">
+              <img src={biomeBackdropUrl(planet.biome)} alt={`${BIOME_DEFS[planet.biome].name} planetscape`} />
+              <div className="surface-vignette" />
+              <div className="colonize-planetscape-caption">
+                <b>{planet.name}</b>
+                <span>{BIOME_DEFS[planet.biome].name} · {planet.size} · {gravityLabel(planet.gravity)}</span>
+              </div>
+            </div>
             <PlanetPreview biome={planet.biome} rings={planet.rings} seed={star.x + star.y + planet.orbit} />
             <label className="field colonize-name">
               Colony Name
