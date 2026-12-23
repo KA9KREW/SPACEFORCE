@@ -67,7 +67,7 @@ export function queueShip(state: GameState, colonyId: string, designId: string) 
   const design = empire.designs.find((d) => d.id === designId)
   if (!design) return
   if (design.hullId !== 'scout' && design.hullId !== 'colony' && !colony.buildings.includes('shipyard')) return
-  const stats = designStats(design)
+  const stats = designStats(design, empire)
   colony.queue.push({ kind: 'ship', designId, remaining: stats.cost })
 }
 

@@ -6,6 +6,8 @@ import { aiAssaultIfPresent, runAiEmpire, runRemnants } from './ai'
 import { tickResearch } from './research'
 import { empireById, logLine } from './query'
 import { tickDiplomacy } from './diplomacy'
+import { tickPlagues, tickRandomEvents } from './events'
+import { tickMonsters } from './monsters'
 import type { GameState } from './types'
 
 export function endTurn(state: GameState) {
@@ -18,6 +20,7 @@ export function endTurn(state: GameState) {
     runAiEmpire(state, empire)
   }
   runRemnants(state)
+  tickMonsters(state)
   tickFleets(state)
   mergeIdleFleets(state)
   detectCombats(state)
@@ -32,6 +35,8 @@ export function endTurn(state: GameState) {
   }
   aiAssaultIfPresent(state)
   tickDiplomacy(state)
+  tickPlagues(state)
+  tickRandomEvents(state)
   state.turn += 1
   state.phase = checkEnd(state)
   if (state.phase === 'galaxy') logLine(state, `Turn ${state.turn} begins.`)

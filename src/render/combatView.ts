@@ -5,6 +5,7 @@ import { createNebula, tickNebula } from './nebula'
 import { createPostStack, createRenderer, type PostStack } from './postfx'
 import { tickPlanet } from './planets'
 import { createStarfield, tickStarfield } from './starfield'
+import { tickMonster } from './monsters'
 import { tickShip } from './ships'
 
 export type CombatBar = {
@@ -174,7 +175,7 @@ export function createCombatView(
       if (ship.hp <= 0) continue
       const empire = game.empires.find((e) => e.id === ship.empireId)
       const mesh = await loadShipMesh(ship.hullId, empire?.color ?? '#fff')
-      mesh.scale.setScalar(0.95)
+      mesh.scale.setScalar(ship.hullId === 'guardian' || ship.hullId === 'leviathan' ? 1.55 : ship.hullId === 'shard' ? 1.65 : 0.95)
       mesh.position.set(ship.x, 0.42, ship.y)
       mesh.rotation.y = ship.empireId === attackerId ? Math.PI / 2 : -Math.PI / 2
       mesh.userData.shipId = ship.id
@@ -310,7 +311,11 @@ export function createCombatView(
     tickNebula(nebula, t)
     tickStarfield(starfield, t)
     if (planet) tickPlanet(planet, 0.016)
-    units.children.forEach((c) => tickShip(c as THREE.Group, t))
+    units.children.forEach((c) => {
+      const group = c as THREE.Group
+      if (group.userData.kind === 'monster') tickMonster(group, t)
+      else tickShip(group, t)
+    })
     defenses.rotation.y += 0.004
     paintGrid()
     for (let i = vfx.length - 1; i >= 0; i -= 1) {

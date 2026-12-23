@@ -16,5 +16,10 @@
     "radiated": "assets/models/planets/radiated.glb",
     "inferno": "assets/models/planets/inferno.glb",
     "gas": "assets/models/planets/gas.glb"
+  },
+  "monsters": {
+    "guardian": "assets/models/monsters/guardian.glb",
+    "shard": "assets/models/monsters/shard.glb",
+    "leviathan": "assets/models/monsters/leviathan.glb"
   }
 }

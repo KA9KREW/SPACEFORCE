@@ -1,6 +1,7 @@
-import { BUILDING_BY_ID, SIZE_MAX_POP } from '../data'
+import { BUILDING_BY_ID, SIZE_MAX_POP, TECH_BY_ID } from '../data'
 import type { BuildingId } from '../data'
-import { colonyById, empireById, factionBonuses, logLine, planetById, planetYield } from './query'
+import { empireMods } from './bonuses'
+import { colonyById, designStats, empireById, factionBonuses, logLine, planetById, planetYield } from './query'
 import type { Colony, GameState, SliderKey, Sliders } from './types'
 
 export const SLIDER_KEYS: SliderKey[] = ['ship', 'def', 'ind', 'eco', 'tech']
@@ -48,11 +49,9 @@ export function canBuild(state: GameState, colony: Colony, buildingId: BuildingI
   const empire = empireById(state, colony.empireId)
   const def = BUILDING_BY_ID[buildingId]
   if (def.unique && colony.buildings.includes(buildingId)) return 'Already built'
-  if (buildingId === 'factory' && !empire.techs.includes('engineering')) return 'Requires Engineering'
-  if (buildingId === 'lab' && !empire.techs.includes('researchNet')) return 'Requires Research Network'
-  if (buildingId === 'missile' && !empire.techs.includes('missiles')) return 'Requires Missile Rack'
-  if (buildingId === 'hydroponic' && !empire.techs.includes('hydroponics')) return 'Requires Hydroponics'
-  if (buildingId === 'starbase' && !empire.techs.includes('starbaseTech')) return 'Requires Orbital Bastion'
+  if (def.requiredTech && !empire.techs.includes(def.requiredTech)) {
+    return `Requires ${TECH_BY_ID[def.requiredTech]?.name ?? def.requiredTech}`
+  }
   return null
 }
 
@@ -62,6 +61,24 @@ export function queueBuilding(state: GameState, colonyId: string, buildingId: Bu
   const reason = canBuild(state, colony, buildingId)
   if (reason) return
   colony.queue.push({ kind: 'building', id: buildingId, remaining: BUILDING_BY_ID[buildingId].cost })
+}
+
+export function terraformColony(state: GameState, colonyId: string) {
+  const colony = colonyById(state, colonyId)
+  if (colony.empireId !== state.playerEmpireId) return
+  const empire = empireById(state, colony.empireId)
+  if (!empire.techs.includes('terraforming')) return
+  const planet = planetById(state, colony.planetId)
+  if (planet.biome === 'gas' || planet.terraform >= 3) return
+  if (empire.treasury < 20) return
+  empire.treasury -= 20
+  planet.terraform = Math.min(3, planet.terraform + 0.6 + empireMods(empire).terraform * 0.2)
+  if (planet.terraform >= 1.2 && (planet.biome === 'inferno' || planet.biome === 'radiated' || planet.biome === 'toxic')) {
+    planet.biome = 'barren'
+  } else if (planet.terraform >= 2.2 && planet.biome !== 'terran') {
+    planet.biome = planet.biome === 'barren' ? 'tundra' : 'terran'
+  }
+  logLine(state, `${empire.name} terraformed ${planet.name}.`)
 }
 
 export function cancelQueue(state: GameState, colonyId: string, index: number) {
@@ -78,9 +95,12 @@ export function colonyOutput(state: GameState, colony: Colony) {
   const labs = colony.buildings.filter((b) => b === 'lab').length
   const farms = colony.buildings.filter((b) => b === 'hydroponic').length
   const factories = colony.factories + colony.buildings.filter((b) => b === 'factory').length
+  const robotic = colony.buildings.includes('robotic') ? 1.35 : 1
+  const mods = empireMods(empire)
   const pop = Math.max(1, colony.pop)
-  const industry = pop * (1 + factories * 0.35) * special.industry * bonus.industry
-  const research = pop * (0.4 + labs * 0.35) * special.research * bonus.research
+  const plaguePenalty = colony.plague > 0 ? 0.75 : 1
+  const industry = pop * (1 + factories * 0.35) * special.industry * bonus.industry * robotic * (1 + mods.industry) * plaguePenalty
+  const research = pop * (0.4 + labs * 0.35) * special.research * bonus.research * (1 + mods.research)
   const food = pop * biome.food * bonus.food + farms * 2
   const credits = 2 + pop * 0.4 + special.credits
   return { industry, research, food, credits, factories }
@@ -102,11 +122,20 @@ export function tickColony(state: GameState, colony: Colony) {
   empire.treasury += out.credits
   empire.research += techPts
 
-  const growth = (0.12 + colony.food / Math.max(8, colony.maxPop * 6)) * bonus.growth
-  if (colony.pop < colony.maxPop) colony.pop = Math.min(colony.maxPop, colony.pop + growth)
+  const mods = empireMods(empire)
+  const growth = (0.12 + colony.food / Math.max(8, colony.maxPop * 6)) * bonus.growth * (1 + mods.popGrowth)
+  if (colony.pop < colony.maxPop && colony.plague <= 0) colony.pop = Math.min(colony.maxPop, colony.pop + growth)
   colony.food = Math.max(0, colony.food - colony.pop * 0.4)
 
-  colony.maxPop = Math.round(SIZE_MAX_POP[planet.size] * (0.6 + planetYield(planet).biome.habitability * 0.4))
+  if (colony.buildings.includes('terraformer') && planet.terraform < 3) {
+    planet.terraform += 0.2 + mods.terraform * 0.1
+    if (planet.terraform >= 1 && planet.biome !== 'terran' && planet.biome !== 'gas') {
+      planet.biome = planet.terraform >= 2.4 ? 'terran' : planet.biome === 'inferno' || planet.biome === 'radiated' ? 'barren' : planet.biome
+    }
+  }
+  const habit = Math.min(1, planetYield(planet).biome.habitability + planet.terraform * 0.08)
+  colony.maxPop = Math.round((planet.maxPop || SIZE_MAX_POP[planet.size]) * (0.6 + habit * 0.4) + planet.terraform)
+  colony.maxPop = Math.max(colony.maxPop, Math.round(SIZE_MAX_POP[planet.size] * (0.6 + habit * 0.4)))
 
   let prod = shipPts + defPts + colony.storedProd
   colony.storedProd = 0
@@ -163,7 +192,8 @@ function spawnShip(state: GameState, colony: Colony, designId: string) {
     }
     state.fleets.push(fleet)
   }
-  const hp = Math.round(design.hullId === 'battleship' ? 70 : design.hullId === 'cruiser' ? 40 : design.hullId === 'destroyer' ? 22 : design.hullId === 'colony' ? 12 : 8)
+  const stats = designStats(design, empire)
+  const hp = Math.round(stats.hp)
   fleet.ships.push({
     id: `shp-${state.nextId++}`,
     designId,

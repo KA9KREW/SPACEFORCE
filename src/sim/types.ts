@@ -1,4 +1,4 @@
-import type { BiomeId, BuildingId, ComponentId, FactionId, HullId, PlanetSize, SpecialId, SpectralClass } from '../data'
+import type { BiomeId, BuildingId, ComponentId, EmpireKind, FactionId, HullId, PlanetSize, SpecialId, SpectralClass } from '../data'
 
 export type GalaxySize = 'small' | 'medium' | 'large'
 export type Difficulty = 'easy' | 'normal' | 'hard'
@@ -26,6 +26,7 @@ export type Planet = {
   maxPop: number
   rings: boolean
   colonyId: string | null
+  terraform: number
 }
 
 export type Star = {
@@ -36,6 +37,7 @@ export type Star = {
   z: number
   spectral: SpectralClass
   planets: Planet[]
+  vault: boolean
 }
 
 export type QueueItem =
@@ -55,6 +57,7 @@ export type Colony = {
   queue: QueueItem[]
   storedProd: number
   food: number
+  plague: number
 }
 
 export type ShipDesign = {
@@ -89,7 +92,7 @@ export type Fleet = {
 
 export type Empire = {
   id: string
-  factionId: FactionId | 'remnant'
+  factionId: EmpireKind
   name: string
   color: string
   isPlayer: boolean
@@ -165,6 +168,20 @@ export type Treaty = {
   kind: TreatyKind
 }
 
+export type NewsItem = {
+  id: string
+  turn: number
+  eventId: string
+  title: string
+  ticker: string
+  body: string
+  impact: string
+  choices: { id: string; label: string }[]
+  resolved: boolean
+  choiceId: string | null
+  payload: Record<string, string | number>
+}
+
 export type GameState = {
   version: 1
   seed: number
@@ -187,6 +204,13 @@ export type GameState = {
   treaties: Treaty[]
   metEmpireIds: string[]
   councilCooldown: number
+  newsLog: NewsItem[]
+  pendingNews: NewsItem | null
+  newsQueue: NewsItem[]
+  firedEvents: string[]
+  ancientVaultStarId: string | null
+  ancientVaultConquered: boolean
+  monstersSpawned: number
 }
 
 export type Command =
@@ -200,6 +224,7 @@ export type Command =
   | { type: 'saveDesign'; design: ShipDesign }
   | { type: 'moveFleet'; fleetId: string; starId: string }
   | { type: 'colonize'; fleetId: string; planetId: string }
+  | { type: 'terraform'; colonyId: string }
   | { type: 'endTurn' }
   | { type: 'combatSelect'; shipId: string | null }
   | { type: 'combatMove'; shipId: string; x: number; y: number }
@@ -215,3 +240,5 @@ export type Command =
   | { type: 'combatInvade' }
   | { type: 'diplomacy'; empireId: string; action: 'trade' | 'nap' | 'war' | 'peace' }
   | { type: 'councilVote' }
+  | { type: 'dismissNews' }
+  | { type: 'newsChoice'; choiceId: string }

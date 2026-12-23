@@ -1,4 +1,5 @@
-import { BIOME_DEFS } from '../data'
+import { biomeLockReason, canColonizeBiome } from './bonuses'
+import { vaultLocked } from './monsters'
 import { colonyAtStar, dist, empireById, fleetById, fleetFuel, fleetSpeed, logLine, planetById, starById } from './query'
 import type { GameState } from './types'
 
@@ -57,11 +58,19 @@ export function colonize(state: GameState, fleetId: string, planetId: string) {
   if (fleet.empireId !== state.playerEmpireId || !fleet.starId) return
   const planet = planetById(state, planetId)
   if (planet.starId !== fleet.starId) return
-  if (!BIOME_DEFS[planet.biome].colonizable || planet.colonyId) return
+  const empire = empireById(state, fleet.empireId)
+  if (planet.colonyId) return
+  if (vaultLocked(state, planet.starId)) {
+    logLine(state, 'The Ancient Vault is sealed until the Guardian falls.')
+    return
+  }
+  if (!canColonizeBiome(empire, planet.biome)) {
+    logLine(state, biomeLockReason(empire, planet.biome) ?? 'World not colonizable.')
+    return
+  }
   const shipIndex = fleet.ships.findIndex((s) => s.hullId === 'colony')
   if (shipIndex < 0) return
   fleet.ships.splice(shipIndex, 1)
-  const empire = empireById(state, fleet.empireId)
   const colonyId = `col-${state.nextId++}`
   planet.colonyId = colonyId
   state.colonies.push({
@@ -77,6 +86,7 @@ export function colonize(state: GameState, fleetId: string, planetId: string) {
     queue: [],
     storedProd: 0,
     food: 4,
+    plague: 0,
   })
   revealAround(state, empire.id, planet.starId, 24)
   logLine(state, `${empire.name} founded a colony on ${planet.name}.`)

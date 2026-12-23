@@ -1,4 +1,4 @@
-import { BIOME_DEFS } from '../data'
+import { canColonizeBiome } from './bonuses'
 import { canBuild, tickColony } from './colony'
 import { colonize as playerColonize, dist, fleetFuel, fleetSpeed, revealAround, starById } from './queryHelpers'
 import { availableTechs, tickResearch } from './research'
@@ -7,7 +7,7 @@ import type { Empire, GameState } from './types'
 import { beginAssault } from './assault'
 
 export function runAiEmpire(state: GameState, empire: Empire) {
-  if (!empire.alive || empire.isPlayer || empire.factionId === 'remnant') return
+  if (!empire.alive || empire.isPlayer || empire.factionId === 'remnant' || empire.factionId === 'ancient' || empire.factionId === 'monster') return
   const difficulty = state.options.difficulty
   const colonies = state.colonies.filter((c) => c.empireId === empire.id)
   for (const colony of colonies) {
@@ -42,7 +42,7 @@ function moveAiFleets(state: GameState, empire: Empire) {
     const colonyShip = fleet.ships.find((s) => s.hullId === 'colony')
     if (colonyShip && fleet.starId) {
       const here = starById(state, fleet.starId)
-      const local = here.planets.find((p) => !p.colonyId && BIOME_DEFS[p.biome].colonizable)
+      const local = here.planets.find((p) => !p.colonyId && canColonizeBiome(empire, p.biome))
       if (local) {
         aiColonize(state, fleet.id, local.id)
         continue
@@ -80,7 +80,7 @@ function nearestColonizable(state: GameState, empire: Empire, fromId: string, ra
   for (const star of state.stars) {
     if (!empire.knownStars.includes(star.id) && dist(from, star) > 24) continue
     if (state.colonies.some((c) => c.starId === star.id)) continue
-    if (!star.planets.some((p) => !p.colonyId && BIOME_DEFS[p.biome].colonizable)) continue
+    if (!star.planets.some((p) => !p.colonyId && canColonizeBiome(empire, p.biome))) continue
     const d = dist(from, star)
     if (d > 0.1 && d < bestD) {
       bestD = d
