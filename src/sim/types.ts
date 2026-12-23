@@ -3,7 +3,8 @@ import type { BiomeId, BuildingId, ComponentId, FactionId, HullId, PlanetSize, S
 export type GalaxySize = 'small' | 'medium' | 'large'
 export type Difficulty = 'easy' | 'normal' | 'hard'
 export type SliderKey = 'ship' | 'def' | 'ind' | 'eco' | 'tech'
-export type GamePhase = 'galaxy' | 'combat' | 'assault' | 'victory' | 'defeat'
+export type GamePhase = 'galaxy' | 'combat' | 'assault' | 'victory' | 'defeat' | 'council'
+export type TreatyKind = 'trade' | 'nap' | 'war' | 'peace'
 
 export type Sliders = Record<SliderKey, number>
 
@@ -158,6 +159,12 @@ export type TurnLogEntry = {
   text: string
 }
 
+export type Treaty = {
+  a: string
+  b: string
+  kind: TreatyKind
+}
+
 export type GameState = {
   version: 1
   seed: number
@@ -176,6 +183,10 @@ export type GameState = {
   assault: AssaultState | null
   log: TurnLogEntry[]
   nextId: number
+  relations: Record<string, number>
+  treaties: Treaty[]
+  metEmpireIds: string[]
+  councilCooldown: number
 }
 
 export type Command =
@@ -199,3 +210,8 @@ export type Command =
   | { type: 'assaultInvade' }
   | { type: 'assaultLeave' }
   | { type: 'beginAssault'; fleetId: string; planetId: string }
+  | { type: 'combatAutoResolve' }
+  | { type: 'combatBombard' }
+  | { type: 'combatInvade' }
+  | { type: 'diplomacy'; empireId: string; action: 'trade' | 'nap' | 'war' | 'peace' }
+  | { type: 'councilVote' }

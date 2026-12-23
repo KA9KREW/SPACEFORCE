@@ -202,6 +202,10 @@ export function generateGame(options: NewGameOptions): GameState {
     assault: null,
     log: [],
     nextId: 1,
+    relations: {},
+    treaties: [],
+    metEmpireIds: [],
+    councilCooldown: 0,
   }
 
   for (const star of stars) star.planets = makePlanets(rng, star, false)
@@ -249,6 +253,9 @@ export function generateGame(options: NewGameOptions): GameState {
 
   rng.state = rng.state
   state.rngState = rng.state
+  for (const empire of state.empires) {
+    if (!empire.isPlayer && empire.factionId !== 'remnant') state.metEmpireIds.push(empire.id)
+  }
   state.log.push({ turn: 1, text: `Campaign begins in the ${options.galaxySize} galaxy.` })
   return state
 }

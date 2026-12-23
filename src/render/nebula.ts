@@ -33,9 +33,9 @@ float noise(vec3 x) {
 float fbm(vec3 p) {
   float v = 0.0;
   float a = 0.5;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 6; i++) {
     v += a * noise(p);
-    p = p * 2.03 + 11.7;
+    p = p * 2.11 + 9.3;
     a *= 0.5;
   }
   return v;
@@ -43,13 +43,18 @@ float fbm(vec3 p) {
 
 void main() {
   vec3 p = normalize(vPos);
-  float n = fbm(p * 3.2 + vec3(uTime * 0.015, 0.0, uTime * 0.01));
-  float m = fbm(p * 6.0 - vec3(0.0, uTime * 0.02, 0.0));
-  vec3 deep = vec3(0.015, 0.02, 0.06);
-  vec3 teal = vec3(0.05, 0.18, 0.28);
-  vec3 magenta = vec3(0.22, 0.05, 0.18);
-  vec3 col = mix(deep, teal, smoothstep(0.35, 0.8, n));
-  col = mix(col, magenta, smoothstep(0.55, 0.95, m) * 0.55);
+  float n = fbm(p * 2.6 + vec3(uTime * 0.012, 0.0, uTime * 0.008));
+  float m = fbm(p * 5.4 - vec3(0.0, uTime * 0.018, 0.0));
+  float wisp = smoothstep(0.48, 0.78, n) * smoothstep(0.2, 0.7, m);
+  float vein = pow(smoothstep(0.55, 0.92, m), 2.2);
+  vec3 deep = vec3(0.008, 0.012, 0.03);
+  vec3 teal = vec3(0.04, 0.16, 0.28);
+  vec3 magenta = vec3(0.28, 0.05, 0.2);
+  vec3 gold = vec3(0.22, 0.12, 0.05);
+  vec3 col = deep;
+  col = mix(col, teal, wisp * 0.85);
+  col = mix(col, magenta, vein * 0.55);
+  col += gold * pow(wisp, 3.0) * 0.25;
   gl_FragColor = vec4(col, 1.0);
 }
 `

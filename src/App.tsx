@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { isMuted, playSfx, setMuted } from './audio/sfx'
 import {
   SAVE_KEY,
   applyCommand,
@@ -13,6 +14,7 @@ import {
 import { AssaultHUD } from './ui/AssaultHUD'
 import { CombatCanvas } from './ui/CombatCanvas'
 import { CombatHUD } from './ui/CombatHUD'
+import { DiplomacyModal } from './ui/DiplomacyModal'
 import { GalaxyCanvas } from './ui/GalaxyCanvas'
 import { Guide } from './ui/Guide'
 import { HUD } from './ui/HUD'
@@ -51,15 +53,25 @@ export default function App() {
   const [saveOpen, setSaveOpen] = useState(false)
   const [techOpen, setTechOpen] = useState(false)
   const [designOpen, setDesignOpen] = useState(false)
+  const [diploOpen, setDiploOpen] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [hasSave, setHasSave] = useState(() => Boolean(localStorage.getItem(SAVE_KEY)))
-  const [hover, setHover] = useState<string | null>(null)
+  const [muted, setMutedState] = useState(false)
+  const [combatMode, setCombatMode] = useState<'move' | 'fire'>('move')
+  const [bombardPulse, setBombardPulse] = useState(0)
+  const [invadePulse, setInvadePulse] = useState(0)
 
   const dispatch = (command: Command) => {
+    if (command.type === 'endTurn') playSfx('turn')
+    else if (command.type !== 'selectStar' && command.type !== 'selectFleet' && command.type !== 'combatSelect') playSfx('click')
+    if (command.type === 'combatFire') playSfx('laser')
+    if (command.type === 'assaultBombard' || command.type === 'combatBombard') playSfx('bombard')
+    if (command.type === 'assaultInvade' || command.type === 'combatInvade') playSfx('missile')
     setGame((prev) => (prev ? applyCommand(prev, command) : prev))
   }
 
   const start = (options: NewGameOptions) => {
+    playSfx('click')
     setGame(createGame(options))
     setScreen('game')
   }
@@ -94,6 +106,7 @@ export default function App() {
         setSaveOpen(false)
         setTechOpen(false)
         setDesignOpen(false)
+        setDiploOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -101,33 +114,32 @@ export default function App() {
   }, [])
 
   const galaxyState = screen === 'game' ? game : menuPreview
-  const inCombat = Boolean(game?.phase === 'combat' && game.combat && !game.combat.winnerEmpireId) || Boolean(game?.combat?.winnerEmpireId && game.phase === 'galaxy' && game.combat.playerInvolved)
-  const showCombat = Boolean(game?.combat && (game.phase === 'combat' || game.combat.winnerEmpireId))
-
-  const hoverName = useMemo(() => {
-    if (!hover || !galaxyState) return null
-    return galaxyState.stars.find((s) => s.id === hover)?.name ?? null
-  }, [galaxyState, hover])
+  const showAssault = Boolean(game?.phase === 'assault' && game.assault)
+  const showCombat = Boolean(!showAssault && game?.combat && (game.phase === 'combat' || game.combat.winnerEmpireId))
+  const showTactical = showCombat || showAssault
 
   return (
     <div className="app">
-      {showCombat && game?.combat ? (
+      {showTactical && game ? (
         <CombatCanvas
           game={game}
-          combat={game.combat}
+          combat={showCombat ? game.combat : null}
+          assault={showAssault ? game.assault : null}
+          bombardPulse={bombardPulse}
+          invadePulse={invadePulse}
           onShip={(shipId) => {
             const combat = game.combat
             if (!combat) return
             const target = combat.ships.find((s) => s.id === shipId)
             const selected = combat.selectedShipId
-            if (selected && target && target.empireId !== game.playerEmpireId) {
+            if (combatMode === 'fire' && selected && target && target.empireId !== game.playerEmpireId) {
               dispatch({ type: 'combatFire', shipId: selected, targetId: shipId })
             } else {
               dispatch({ type: 'combatSelect', shipId })
             }
           }}
           onCell={(x, y) => {
-            if (game.combat?.selectedShipId) {
+            if (combatMode === 'move' && game.combat?.selectedShipId) {
               dispatch({ type: 'combatMove', shipId: game.combat.selectedShipId, x, y })
             }
           }}
@@ -136,7 +148,7 @@ export default function App() {
         <GalaxyCanvas
           state={galaxyState}
           menuMode={screen !== 'game'}
-          onHover={setHover}
+          onHover={() => undefined}
           onClick={(starId) => {
             if (!game || screen !== 'game') return
             if (game.selectedFleetId) {
@@ -162,21 +174,50 @@ export default function App() {
           <HUD
             state={game}
             dispatch={dispatch}
+            muted={muted}
             onMenu={() => setScreen('menu')}
             onSaveLoad={() => setSaveOpen(true)}
             onTech={() => setTechOpen(true)}
             onDesign={() => setDesignOpen(true)}
+            onDiplo={() => setDiploOpen(true)}
+            onMute={() => {
+              const next = !isMuted()
+              setMuted(next)
+              setMutedState(next)
+            }}
           />
         ) : null}
-        {screen === 'game' && game?.phase === 'assault' ? <AssaultHUD state={game} dispatch={dispatch} /> : null}
+        {screen === 'game' && game?.phase === 'assault' ? (
+          <AssaultHUD
+            state={game}
+            dispatch={dispatch}
+            onBombard={() => {
+              setBombardPulse((n) => n + 1)
+              dispatch({ type: 'assaultBombard' })
+            }}
+            onInvade={() => {
+              setInvadePulse((n) => n + 1)
+              dispatch({ type: 'assaultInvade' })
+            }}
+          />
+        ) : null}
         {screen === 'game' && game && showCombat ? (
           <CombatHUD
             state={game}
             dispatch={dispatch}
             onDismiss={() => setGame(dismissCombat(game))}
+            mode={combatMode}
+            onMode={setCombatMode}
+            onBombard={() => {
+              setBombardPulse((n) => n + 1)
+              dispatch({ type: 'combatBombard' })
+            }}
+            onInvade={() => {
+              setInvadePulse((n) => n + 1)
+              dispatch({ type: 'combatInvade' })
+            }}
           />
         ) : null}
-        {hoverName && screen === 'game' ? <div className="banner">{hoverName}</div> : null}
         {guide ? <Guide onClose={() => setGuide(false)} /> : null}
         {saveOpen ? (
           <SaveLoad
@@ -189,8 +230,8 @@ export default function App() {
         ) : null}
         {techOpen && game ? <TechModal state={game} dispatch={dispatch} onClose={() => setTechOpen(false)} /> : null}
         {designOpen && game ? <ShipDesigner state={game} dispatch={dispatch} onClose={() => setDesignOpen(false)} /> : null}
+        {diploOpen && game ? <DiplomacyModal state={game} dispatch={dispatch} onClose={() => setDiploOpen(false)} /> : null}
       </div>
-      <span style={{ display: 'none' }}>{inCombat ? 'combat' : 'galaxy'}</span>
     </div>
   )
 }

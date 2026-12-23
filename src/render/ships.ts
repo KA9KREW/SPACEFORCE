@@ -1,89 +1,145 @@
 import * as THREE from 'three'
 import type { HullId } from '../data'
 
-function mat(color: string, metal = 0.55) {
+function mat(color: string, metal = 0.62) {
   return new THREE.MeshStandardMaterial({
     color,
     metalness: metal,
-    roughness: 0.32,
-    emissive: new THREE.Color(color).multiplyScalar(0.08),
+    roughness: 0.28,
+    emissive: new THREE.Color(color).multiplyScalar(0.1),
   })
 }
 
-function glow(color: string) {
+function glow(color: string, intensity = 2.8) {
   return new THREE.MeshStandardMaterial({
     color,
     emissive: color,
-    emissiveIntensity: 2.4,
-    roughness: 0.2,
-    metalness: 0.1,
+    emissiveIntensity: intensity,
+    roughness: 0.18,
+    metalness: 0.08,
   })
+}
+
+function addWings(g: THREE.Group, hull: THREE.Material, span: number, chord: number, y = 0) {
+  const wingL = new THREE.Mesh(new THREE.BoxGeometry(chord, 0.035, span), hull)
+  wingL.position.set(-0.05, y, span * 0.42)
+  wingL.rotation.y = 0.18
+  const wingR = wingL.clone()
+  wingR.position.z = -span * 0.42
+  wingR.rotation.y = -0.18
+  g.add(wingL, wingR)
+}
+
+function hardpoint(g: THREE.Group, x: number, z: number) {
+  const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.22, 6), mat('#9ad4ff', 0.4))
+  gun.rotation.z = Math.PI / 2
+  gun.position.set(x, 0.02, z)
+  g.add(gun)
 }
 
 export function createProceduralShip(hullId: HullId, factionColor: string): THREE.Group {
   const g = new THREE.Group()
   const hull = mat(factionColor)
-  const dark = mat('#1b2433', 0.7)
+  const dark = mat('#151c28', 0.75)
+  const mark = mat('#f4c56a', 0.35)
   const engine = glow('#7ef0ff')
+  const plume = glow('#9ef6ff', 3.4)
 
   if (hullId === 'scout') {
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.9, 8), hull)
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.05, 8), hull)
     body.rotation.z = -Math.PI / 2
     g.add(body)
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.7), dark)
-    g.add(wing)
+    addWings(g, dark, 0.85, 0.28)
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.1), dark)
+    bridge.position.set(0.05, 0.1, 0)
+    g.add(bridge)
+    hardpoint(g, 0.28, 0.08)
   } else if (hullId === 'colony') {
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.9, 10), hull)
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.05, 12), hull)
     body.rotation.z = Math.PI / 2
     g.add(body)
-    const hab = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), mat('#d9c7a2', 0.2))
-    hab.position.x = 0.1
+    const hab = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), mat('#d9c7a2', 0.18))
+    hab.position.x = 0.12
     g.add(hab)
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.035, 8, 20), dark)
+    ring.rotation.y = Math.PI / 2
+    g.add(ring)
+    addWings(g, dark, 0.7, 0.22, -0.02)
   } else if (hullId === 'destroyer') {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 0.32), hull)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.16, 0.28), hull)
     g.add(body)
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.4, 8), hull)
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.46, 8), hull)
     nose.rotation.z = -Math.PI / 2
-    nose.position.x = 0.7
+    nose.position.x = 0.82
     g.add(nose)
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, 0.04), dark)
-    fin.position.set(-0.2, 0.16, 0)
-    g.add(fin)
+    addWings(g, hull, 1.05, 0.42)
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.16), dark)
+    bridge.position.set(-0.1, 0.14, 0)
+    g.add(bridge)
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.02, 0.3), mark)
+    stripe.position.y = 0.09
+    g.add(stripe)
+    hardpoint(g, 0.35, 0.16)
+    hardpoint(g, 0.35, -0.16)
   } else if (hullId === 'cruiser') {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.24, 0.42), hull)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.22, 0.38), hull)
     g.add(body)
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.16), dark)
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.16), dark)
     spine.position.y = 0.16
     g.add(spine)
-    const nacL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.7, 8), dark)
+    addWings(g, hull, 1.25, 0.5)
+    const nacL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.85, 8), dark)
     nacL.rotation.z = Math.PI / 2
-    nacL.position.set(-0.2, 0, 0.32)
+    nacL.position.set(-0.15, -0.02, 0.38)
     const nacR = nacL.clone()
-    nacR.position.z = -0.32
+    nacR.position.z = -0.38
     g.add(nacL, nacR)
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.18), dark)
+    bridge.position.set(-0.15, 0.24, 0)
+    g.add(bridge)
+    hardpoint(g, 0.45, 0.2)
+    hardpoint(g, 0.45, -0.2)
+    hardpoint(g, 0.1, 0)
   } else {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.32, 0.55), hull)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.3, 0.52), hull)
     g.add(body)
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.28, 0.28), dark)
-    tower.position.set(-0.2, 0.28, 0)
-    g.add(tower)
-    const prow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 6), hull)
+    const prow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.58, 6), hull)
     prow.rotation.z = -Math.PI / 2
-    prow.position.x = 1.15
+    prow.position.x = 1.28
     g.add(prow)
+    addWings(g, hull, 1.55, 0.62)
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.26), dark)
+    tower.position.set(-0.25, 0.28, 0)
+    g.add(tower)
+    const hangar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.4), dark)
+    hangar.position.set(-0.55, 0.02, 0)
+    g.add(hangar)
+    hardpoint(g, 0.55, 0.22)
+    hardpoint(g, 0.55, -0.22)
+    hardpoint(g, 0.2, 0.28)
+    hardpoint(g, 0.2, -0.28)
   }
 
-  const thruster = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), engine)
-  thruster.position.x = hullId === 'battleship' ? -1.0 : hullId === 'cruiser' ? -0.8 : -0.5
-  g.add(thruster)
+  const thruster = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), engine)
+  const plumeMesh = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.38, 8), plume)
+  plumeMesh.rotation.z = Math.PI / 2
+  const back = hullId === 'battleship' ? -1.15 : hullId === 'cruiser' ? -0.92 : hullId === 'destroyer' ? -0.7 : -0.55
+  thruster.position.x = back
+  plumeMesh.position.x = back - 0.22
+  g.add(thruster, plumeMesh)
   g.userData.thruster = thruster
+  g.userData.plume = plumeMesh
   return g
 }
 
 export function tickShip(group: THREE.Group, time: number) {
   const thruster = group.userData.thruster as THREE.Mesh | undefined
+  const plume = group.userData.plume as THREE.Mesh | undefined
   if (thruster) {
     const matl = thruster.material as THREE.MeshStandardMaterial
-    matl.emissiveIntensity = 1.8 + Math.sin(time * 8) * 0.6
+    matl.emissiveIntensity = 2.0 + Math.sin(time * 8) * 0.7
+  }
+  if (plume) {
+    plume.scale.setScalar(0.85 + Math.sin(time * 10) * 0.18)
   }
 }

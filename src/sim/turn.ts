@@ -5,6 +5,7 @@ import { checkEnd, maybeOfferAssault } from './assault'
 import { aiAssaultIfPresent, runAiEmpire, runRemnants } from './ai'
 import { tickResearch } from './research'
 import { empireById, logLine } from './query'
+import { tickDiplomacy } from './diplomacy'
 import type { GameState } from './types'
 
 export function endTurn(state: GameState) {
@@ -30,7 +31,8 @@ export function endTurn(state: GameState) {
     return
   }
   aiAssaultIfPresent(state)
+  tickDiplomacy(state)
   state.turn += 1
   state.phase = checkEnd(state)
-  logLine(state, `Turn ${state.turn} begins.`)
+  if (state.phase === 'galaxy') logLine(state, `Turn ${state.turn} begins.`)
 }

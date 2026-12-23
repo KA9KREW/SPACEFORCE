@@ -1,12 +1,13 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { SPECTRAL_COLOR } from '../data'
-import { colonyOwner, dist, fleetFuel, starById } from '../sim'
+import { fleetFuel, starById } from '../sim'
 import type { GameState } from '../sim'
 import { loadShipMesh } from './assets'
+import type { StarLabel } from './labels'
 import { createNebula, tickNebula } from './nebula'
 import { createPostStack, createRenderer, type PostStack } from './postfx'
-import { createStarfield, parallaxStarfield } from './starfield'
+import { createStarfield, parallaxStarfield, tickStarfield } from './starfield'
 import { tickShip } from './ships'
 
 export type GalaxyViewHandle = {
@@ -25,10 +26,12 @@ export function createGalaxyView(
   canvas: HTMLCanvasElement,
   onHover: (starId: string | null) => void,
   onClick: (starId: string) => void,
+  onLabels: (labels: StarLabel[]) => void,
 ): GalaxyViewHandle {
   const renderer = createRenderer(canvas)
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 800)
+  scene.background = new THREE.Color(0x03060f)
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 900)
   camera.position.set(60, 78, 92)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
@@ -41,8 +44,8 @@ export function createGalaxyView(
   const nebula = createNebula()
   const starfield = createStarfield()
   scene.add(nebula, starfield)
-  scene.add(new THREE.AmbientLight(0x6d7ea8, 0.35))
-  const key = new THREE.DirectionalLight(0xfff2d2, 1.1)
+  scene.add(new THREE.AmbientLight(0x4a5a78, 0.28))
+  const key = new THREE.DirectionalLight(0xfff2d2, 1.15)
   key.position.set(40, 80, 20)
   scene.add(key)
 
@@ -58,10 +61,10 @@ export function createGalaxyView(
   let state: GameState | null = null
   let menuMode = true
   let raf = 0
-  let last = performance.now()
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
   const clock = new THREE.Clock()
+  const proj = new THREE.Vector3()
 
   function size() {
     const w = canvas.clientWidth || window.innerWidth
@@ -88,12 +91,12 @@ export function createGalaxyView(
       group.position.set(star.x, star.z * 0.4, star.y)
       const color = new THREE.Color(SPECTRAL_COLOR[star.spectral])
       const core = new THREE.Mesh(
-        new THREE.SphereGeometry(0.72, 20, 16),
+        new THREE.SphereGeometry(0.62, 20, 16),
         new THREE.MeshBasicMaterial({ color }),
       )
       const corona = new THREE.Mesh(
-        new THREE.SphereGeometry(1.35, 16, 12),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22 }),
+        new THREE.SphereGeometry(1.45, 16, 12),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2 }),
       )
       const pick = new THREE.Mesh(
         new THREE.SphereGeometry(2.2, 8, 8),
@@ -112,7 +115,7 @@ export function createGalaxyView(
       const empire = game.empires.find((e) => e.id === fleet.empireId)
       const hull = fleet.ships[0]?.hullId ?? 'scout'
       const mesh = await loadShipMesh(hull, empire?.color ?? '#ffffff')
-      mesh.scale.setScalar(1.4)
+      mesh.scale.setScalar(1.35)
       mesh.position.set(fleet.x + 2.4, 1.6, fleet.y)
       mesh.userData.fleetId = fleet.id
       fleetRoot.add(mesh)
@@ -131,7 +134,7 @@ export function createGalaxyView(
         new THREE.MeshBasicMaterial({
           color: empire.color,
           transparent: true,
-          opacity: 0.45,
+          opacity: 0.55,
           side: THREE.DoubleSide,
         }),
       )
@@ -161,7 +164,7 @@ export function createGalaxyView(
         const range = fleetFuel(game, fleet)
         const ring = new THREE.Mesh(
           new THREE.RingGeometry(range - 0.25, range, 64),
-          new THREE.MeshBasicMaterial({ color: 0xf4c56a, transparent: true, opacity: 0.35, side: THREE.DoubleSide }),
+          new THREE.MeshBasicMaterial({ color: 0xf4c56a, transparent: true, opacity: 0.4, side: THREE.DoubleSide }),
         )
         ring.rotation.x = -Math.PI / 2
         ring.position.set(star.x, 0.08, star.y)
@@ -173,7 +176,7 @@ export function createGalaxyView(
       if (star) {
         const sel = new THREE.Mesh(
           new THREE.RingGeometry(2.7, 3.0, 32),
-          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, side: THREE.DoubleSide }),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, side: THREE.DoubleSide }),
         )
         sel.rotation.x = -Math.PI / 2
         sel.position.set(star.x, 0.1, star.y)
@@ -204,24 +207,55 @@ export function createGalaxyView(
   canvas.addEventListener('pointermove', onMove)
   canvas.addEventListener('pointerdown', onDown)
 
-  function frame(now: number) {
+  function emitLabels() {
+    if (!state || menuMode) {
+      onLabels([])
+      return
+    }
+    const game = state
+    const player = game.empires.find((e) => e.id === game.playerEmpireId)
+    const w = canvas.clientWidth
+    const h = canvas.clientHeight
+    const distCam = camera.position.distanceTo(controls.target)
+    const scale = Math.max(0.62, Math.min(1.15, 70 / distCam))
+    const labels: StarLabel[] = []
+    for (const star of game.stars) {
+      proj.set(star.x, star.z * 0.4 + 2.1, star.y)
+      proj.project(camera)
+      const x = (proj.x * 0.5 + 0.5) * w
+      const y = (-proj.y * 0.5 + 0.5) * h
+      const known = Boolean(player?.knownStars.includes(star.id))
+      const colony = game.colonies.find((c) => c.starId === star.id)
+      const empire = colony ? game.empires.find((e) => e.id === colony.empireId) : undefined
+      const fleets = game.fleets.filter((f) => f.starId === star.id).reduce((n, f) => n + f.ships.length, 0)
+      labels.push({
+        id: star.id,
+        name: known ? star.name : 'Unknown',
+        x,
+        y,
+        visible: proj.z < 1 && x > -40 && y > -20 && x < w + 40 && y < h + 20,
+        color: empire?.color ?? '#d7e6f5',
+        colony: Boolean(colony),
+        fleets,
+        known,
+        scale,
+      })
+    }
+    onLabels(labels)
+  }
+
+  function frame() {
     raf = requestAnimationFrame(frame)
-    const dt = Math.min(0.05, (now - last) / 1000)
-    last = now
     const t = clock.getElapsedTime()
     controls.update()
     tickNebula(nebula, t)
+    tickStarfield(starfield, t)
     parallaxStarfield(starfield, camera)
     starNodes.forEach((node, i) => {
-      node.group.children[1]!.scale.setScalar(1 + Math.sin(t * 1.6 + i) * 0.06)
+      node.group.children[1]!.scale.setScalar(1 + Math.sin(t * 1.6 + i) * 0.08)
     })
     fleetRoot.children.forEach((child) => tickShip(child as THREE.Group, t))
-    lineRoot.children.forEach((child) => {
-      const line = child as THREE.Line
-      const mat = line.material as THREE.LineDashedMaterial
-      mat.dashSize = 1.2 + Math.sin(t * 3) * 0.2
-    })
-    void dt
+    emitLabels()
     post?.render()
   }
 
@@ -239,6 +273,7 @@ export function createGalaxyView(
         clearGroup(fleetRoot)
         clearGroup(lineRoot)
         clearGroup(ringRoot)
+        onLabels([])
         return
       }
       if (changedGalaxy || starNodes.length !== next.stars.length) rebuildStars(next)
@@ -252,8 +287,6 @@ export function createGalaxyView(
           camera.position.set(star.x + 28, 62, star.y + 38)
         }
       }
-      void colonyOwner
-      void dist
     },
     resize: size,
     dispose() {

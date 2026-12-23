@@ -220,20 +220,73 @@ function runAiCombat(state: GameState) {
 export function autoResolveCombat(state: GameState) {
   const combat = state.combat
   if (!combat) return
+  const playerFight = combat.playerInvolved
   let guard = 0
   while (state.combat && !state.combat.winnerEmpireId && guard < 40) {
     guard += 1
-    runAiCombat(state)
-    if (state.combat && state.combat.activeEmpireId !== state.playerEmpireId) {
-      // runAiCombat already ends the AI turn
+    if (state.combat.activeEmpireId === state.playerEmpireId) {
+      const mine = living(state.combat, state.playerEmpireId)
+      const foes = state.combat.ships.filter((s) => s.empireId !== state.playerEmpireId && s.hp > 0)
+      for (const ship of mine) {
+        const target = foes.slice().sort((a, b) => a.hp - b.hp)[0]
+        if (!target) break
+        const dist = Math.abs(ship.x - target.x) + Math.abs(ship.y - target.y)
+        if (dist > ship.range) {
+          const stepX = ship.x + Math.sign(target.x - ship.x)
+          const stepY = dist > 1 && stepX === ship.x ? ship.y + Math.sign(target.y - ship.y) : ship.y
+          combatMove(state, ship.id, stepX, stepY)
+        }
+        combatFire(state, ship.id, target.id)
+      }
+      if (state.combat && !state.combat.winnerEmpireId) combatEndTurn(state)
+    } else {
+      runAiCombat(state)
     }
   }
   if (state.combat && !state.combat.winnerEmpireId) {
     state.combat.winnerEmpireId = state.combat.defenderEmpireId
     applyCombatResults(state)
   }
-  state.combat = null
-  state.phase = 'galaxy'
+  if (!playerFight) {
+    state.combat = null
+    state.phase = 'galaxy'
+  }
+}
+
+export function combatBombard(state: GameState) {
+  const combat = state.combat
+  if (!combat || combat.winnerEmpireId) return
+  const colony = state.colonies.find((c) => c.starId === combat.starId && c.empireId !== state.playerEmpireId)
+  if (!colony) {
+    combat.log.unshift('No enemy colony in this system.')
+    return
+  }
+  const fleet = state.fleets.find((f) => f.empireId === state.playerEmpireId && f.starId === combat.starId)
+  if (!fleet) return
+  const power = fleet.ships.reduce((sum, s) => sum + (s.hullId === 'battleship' ? 10 : s.hullId === 'cruiser' ? 7 : 4), 0)
+  colony.pop = Math.max(0, colony.pop - Math.max(1, Math.round(power / 6)))
+  combat.log.unshift(`Orbital bombardment strikes the colony for ${power}.`)
+}
+
+export function combatInvade(state: GameState) {
+  const combat = state.combat
+  if (!combat || combat.winnerEmpireId) return
+  const livingFoes = combat.ships.filter((s) => s.empireId !== state.playerEmpireId && s.hp > 0)
+  if (livingFoes.length > 0) {
+    combat.log.unshift('Clear orbital defenders before invading.')
+    return
+  }
+  const colony = state.colonies.find((c) => c.starId === combat.starId && c.empireId !== state.playerEmpireId)
+  const fleet = state.fleets.find((f) => f.empireId === state.playerEmpireId && f.starId === combat.starId)
+  if (!colony || !fleet) return
+  const troops = fleet.ships.filter((s) => s.hullId !== 'scout' && s.hullId !== 'colony').length
+  if (troops <= 0) {
+    combat.log.unshift('No assault-capable ships.')
+    return
+  }
+  colony.empireId = state.playerEmpireId
+  colony.pop = Math.max(1, Math.round(colony.pop * 0.6))
+  combat.log.unshift('Ground invasion captures the colony.')
 }
 
 export function detectCombats(state: GameState) {

@@ -4,14 +4,18 @@ import { colonize, moveFleet } from './fleet'
 import { setResearch } from './research'
 import { queueShip, saveDesign } from './ships'
 import {
+  autoResolveCombat,
   closeCombat,
+  combatBombard,
   combatEndTurn,
   combatFire,
+  combatInvade,
   combatMove,
   combatRetreat,
   combatSelect,
 } from './combat'
-import { assaultBombard, assaultInvade, assaultLeave, beginAssault } from './assault'
+import { assaultBombard, assaultInvade, assaultLeave, beginAssault, maybeOfferAssault } from './assault'
+import { applyDiplomacy, callCouncil } from './diplomacy'
 import { cloneState } from './ids'
 import { endTurn } from './turn'
 import type { Command, GameState, NewGameOptions } from './types'
@@ -83,6 +87,21 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'beginAssault':
       beginAssault(next, command.fleetId, command.planetId)
       break
+    case 'combatAutoResolve':
+      autoResolveCombat(next)
+      break
+    case 'combatBombard':
+      combatBombard(next)
+      break
+    case 'combatInvade':
+      combatInvade(next)
+      break
+    case 'diplomacy':
+      applyDiplomacy(next, command.empireId, command.action)
+      break
+    case 'councilVote':
+      callCouncil(next)
+      break
     default:
       break
   }
@@ -92,6 +111,7 @@ export function applyCommand(state: GameState, command: Command): GameState {
 export function dismissCombat(state: GameState): GameState {
   const next = cloneState(state)
   closeCombat(next)
+  maybeOfferAssault(next)
   return next
 }
 
@@ -104,6 +124,10 @@ export function deserializeGame(raw: string): GameState {
   if (parsed.version !== 1 || !parsed.stars || !parsed.empires) {
     throw new Error('Unsupported save')
   }
+  parsed.relations ??= {}
+  parsed.treaties ??= []
+  parsed.metEmpireIds ??= []
+  parsed.councilCooldown ??= 0
   return parsed
 }
 

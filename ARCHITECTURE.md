@@ -10,6 +10,7 @@ SpaceForce is a Vite + React + Three.js 4X slice. Keep the four source lanes iso
 | Sim | `src/sim/` | `src/data/` | React, Three.js, DOM |
 | Render | `src/render/` | `src/data/`, `src/sim/` types | React UI state |
 | UI | `src/ui/`, `src/App.tsx` | all of the above | direct WebGL calls |
+| Audio | `src/audio/` | nothing from sim | game rules |
 
 `src/sim` is a pure, serializable reducer: `createGame` + `applyCommand`. RNG is mulberry32 with `rngState` stored on `GameState`. Saves are JSON in `localStorage`.
 

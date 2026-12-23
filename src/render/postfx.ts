@@ -23,7 +23,7 @@ export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   renderer.toneMapping = THREE.AgXToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.setClearColor(0x02040c, 1)
+  renderer.setClearColor(0x03060f, 1)
   return renderer
 }
 
