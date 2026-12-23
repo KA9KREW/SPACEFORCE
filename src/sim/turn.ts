@@ -22,23 +22,21 @@ export function endTurn(state: GameState) {
   }
   runRemnants(state)
   tickFleets(state)
+  state.turn += 1
   tickMonsters(state)
   mergeIdleFleets(state)
   detectCombats(state)
   if ((state.phase as string) === 'combat') {
-    state.turn += 1
     return
   }
   maybeOfferAssault(state)
   if ((state.phase as string) === 'assault') {
-    state.turn += 1
     return
   }
   aiAssaultIfPresent(state)
   tickDiplomacy(state)
   tickPlagues(state)
   tickEvents(state)
-  state.turn += 1
   state.phase = checkEnd(state)
   if (state.phase === 'galaxy') logLine(state, `Turn ${state.turn} begins.`)
 }
