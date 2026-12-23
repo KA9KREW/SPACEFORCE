@@ -28,7 +28,7 @@ type StarNode = {
 export function createGalaxyView(
   canvas: HTMLCanvasElement,
   onHover: (starId: string | null) => void,
-  onClick: (starId: string) => void,
+  onClick: (starId: string | null) => void,
   onLabels: (labels: StarLabel[]) => void,
 ): GalaxyViewHandle {
   const renderer = createRenderer(canvas)
@@ -212,7 +212,7 @@ export function createGalaxyView(
     (ev) => {
       if (menuMode) return
       const id = pickStar(ev)
-      if (id) onClick(id)
+      onClick(id)
     },
     (ev) => {
       if (menuMode) return

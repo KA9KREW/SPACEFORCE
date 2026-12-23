@@ -1,11 +1,14 @@
+import { ModalHead } from './ModalHead'
+
 type Props = { onClose: () => void }
 
 export function Guide({ onClose }: Props) {
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal guide" onClick={(e) => e.stopPropagation()}>
-        <h2>Quick Guide</h2>
-        <p>Drag to orbit the galaxy. Scroll to zoom. Click a star to inspect it.</p>
+        <ModalHead title="Quick Guide" onClose={onClose} />
+        <p>Drag to orbit the galaxy. Scroll to zoom. Tap a star to open the system drawer. Tap empty space to close it.</p>
+        <p>Use the bottom command bar for Planets, Tech, Design, Races, Leaders, News, and Game. Next Turn advances the campaign.</p>
         <p>Colony sliders always total 100%. Industry builds the queue, Tech fills research, Eco grows people, Ship and Def feed production.</p>
         <p>Select a fleet in the system panel, then click a destination star inside the gold fuel ring.</p>
         <p>Colony ships found worlds. Destroyers and larger hulls can bombard and invade.</p>

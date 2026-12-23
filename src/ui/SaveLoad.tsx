@@ -1,3 +1,5 @@
+import { ModalHead } from './ModalHead'
+
 type Props = {
   canSave: boolean
   onSave: () => void
@@ -10,7 +12,7 @@ export function SaveLoad({ canSave, onSave, onLoad, onClose, message }: Props) {
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Save / Load</h2>
+        <ModalHead title="Save / Load" onClose={onClose} />
         <p className="muted">Campaigns persist in this browser via localStorage.</p>
         <div className="row">
           <button className="btn primary" disabled={!canSave} onClick={onSave}>Save Game</button>

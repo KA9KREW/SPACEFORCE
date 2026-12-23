@@ -1,5 +1,6 @@
 import { LEADER_BY_ID } from '../data'
 import type { Command, GameState } from '../sim'
+import { ModalHead } from './ModalHead'
 
 type Props = {
   state: GameState
@@ -13,7 +14,7 @@ export function LeadersModal({ state, dispatch, onClose }: Props) {
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Leaders</h2>
+        <ModalHead title="Leaders" onClose={onClose} />
         <p className="muted">Hire admirals and governors, assign them, or dismiss them. Upkeep is paid each turn.</p>
         <div className="leader-grid">
           {state.leaders.map((slot) => {

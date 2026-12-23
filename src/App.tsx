@@ -17,14 +17,16 @@ import { CombatHUD } from './ui/CombatHUD'
 import { DiplomacyModal } from './ui/DiplomacyModal'
 import { EspionageModal } from './ui/EspionageModal'
 import { GalaxyCanvas } from './ui/GalaxyCanvas'
+import { GameModal } from './ui/GameModal'
 import { Guide } from './ui/Guide'
-import { HUD } from './ui/HUD'
+import { HUD, type ActivePanel } from './ui/HUD'
 import { InstallPrompt } from './ui/InstallPrompt'
 import { LeadersModal } from './ui/LeadersModal'
 import { MainMenu } from './ui/MainMenu'
 import { NewGame } from './ui/NewGame'
 import { NewsLog } from './ui/NewsLog'
 import { NewsModal } from './ui/NewsModal'
+import { PlanetsModal } from './ui/PlanetsModal'
 import { RotateBanner } from './ui/RotateBanner'
 import { SaveLoad } from './ui/SaveLoad'
 import { ShipDesigner } from './ui/ShipDesigner'
@@ -56,14 +58,9 @@ export default function App() {
       crisisEnabled: true,
     }),
   )
+  const [activePanel, setActivePanel] = useState<ActivePanel>(null)
   const [guide, setGuide] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
-  const [techOpen, setTechOpen] = useState(false)
-  const [designOpen, setDesignOpen] = useState(false)
-  const [diploOpen, setDiploOpen] = useState(false)
-  const [newsOpen, setNewsOpen] = useState(false)
-  const [spyOpen, setSpyOpen] = useState(false)
-  const [leadersOpen, setLeadersOpen] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [hasSave, setHasSave] = useState(() => Boolean(localStorage.getItem(SAVE_KEY)))
   const [sfxMuted, setSfxMutedState] = useState(false)
@@ -71,6 +68,18 @@ export default function App() {
   const [combatMode, setCombatMode] = useState<'move' | 'fire'>('move')
   const [bombardPulse, setBombardPulse] = useState(0)
   const [invadePulse, setInvadePulse] = useState(0)
+
+  const closePanels = () => {
+    setActivePanel(null)
+    setGuide(false)
+    setSaveOpen(false)
+  }
+
+  const openPanel = (panel: ActivePanel) => {
+    setGuide(false)
+    setSaveOpen(false)
+    setActivePanel(panel)
+  }
 
   const dispatch = (command: Command) => {
     if (command.type === 'endTurn') playSfx('turn')
@@ -99,6 +108,7 @@ export default function App() {
     playSfx('click')
     setGame(createGame(options))
     setScreen('game')
+    closePanels()
   }
 
   const save = () => {
@@ -118,6 +128,7 @@ export default function App() {
     setScreen('game')
     setSaveMsg('Campaign loaded.')
     setSaveOpen(false)
+    setActivePanel(null)
   }
 
   useEffect(() => {
@@ -130,7 +141,10 @@ export default function App() {
   }, [game])
 
   useEffect(() => {
-    if (game?.pendingNews) playSfx('gnn')
+    if (game?.pendingNews) {
+      playSfx('gnn')
+      setActivePanel(null)
+    }
   }, [game?.pendingNews?.id])
 
   useEffect(() => {
@@ -145,16 +159,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        setGuide(false)
-        setSaveOpen(false)
-        setTechOpen(false)
-        setDesignOpen(false)
-        setDiploOpen(false)
-        setNewsOpen(false)
-        setSpyOpen(false)
-        setLeadersOpen(false)
-      }
+      if (ev.key === 'Escape') closePanels()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -198,10 +203,16 @@ export default function App() {
           onHover={() => undefined}
           onClick={(starId) => {
             if (!game || screen !== 'game') return
+            if (!starId) {
+              dispatch({ type: 'selectStar', starId: null })
+              closePanels()
+              return
+            }
             if (game.selectedFleetId) {
               dispatch({ type: 'moveFleet', fleetId: game.selectedFleetId, starId })
             }
             dispatch({ type: 'selectStar', starId })
+            openPanel('system')
           }}
         />
       )}
@@ -223,14 +234,8 @@ export default function App() {
           <HUD
             state={game}
             dispatch={dispatch}
-            onMenu={() => setScreen('menu')}
-            onSaveLoad={() => setSaveOpen(true)}
-            onTech={() => setTechOpen(true)}
-            onDesign={() => setDesignOpen(true)}
-            onDiplo={() => setDiploOpen(true)}
-            onNews={() => setNewsOpen(true)}
-            onEspionage={() => setSpyOpen(true)}
-            onLeaders={() => setLeadersOpen(true)}
+            activePanel={activePanel}
+            onPanel={openPanel}
             sfxMuted={sfxMuted}
             musicMuted={musicMuted}
             onMuteSfx={() => {
@@ -286,22 +291,44 @@ export default function App() {
             message={saveMsg}
           />
         ) : null}
-        {techOpen && game ? <TechModal state={game} dispatch={dispatch} onClose={() => setTechOpen(false)} /> : null}
-        {designOpen && game ? <ShipDesigner state={game} dispatch={dispatch} onClose={() => setDesignOpen(false)} /> : null}
-        {diploOpen && game ? (
+        {activePanel === 'planets' && game ? (
+          <PlanetsModal
+            state={game}
+            dispatch={dispatch}
+            onClose={() => setActivePanel(null)}
+            onOpenSystem={() => setActivePanel('system')}
+          />
+        ) : null}
+        {activePanel === 'tech' && game ? <TechModal state={game} dispatch={dispatch} onClose={() => setActivePanel(null)} /> : null}
+        {activePanel === 'design' && game ? <ShipDesigner state={game} dispatch={dispatch} onClose={() => setActivePanel(null)} /> : null}
+        {activePanel === 'diplomacy' && game ? (
           <DiplomacyModal
             state={game}
             dispatch={dispatch}
-            onClose={() => setDiploOpen(false)}
-            onEspionage={() => {
-              setDiploOpen(false)
-              setSpyOpen(true)
-            }}
+            onClose={() => setActivePanel(null)}
+            onEspionage={() => setActivePanel('espionage')}
           />
         ) : null}
-        {spyOpen && game ? <EspionageModal state={game} dispatch={dispatch} onClose={() => setSpyOpen(false)} /> : null}
-        {leadersOpen && game ? <LeadersModal state={game} dispatch={dispatch} onClose={() => setLeadersOpen(false)} /> : null}
-        {newsOpen && game ? <NewsLog state={game} onClose={() => setNewsOpen(false)} /> : null}
+        {activePanel === 'espionage' && game ? <EspionageModal state={game} dispatch={dispatch} onClose={() => setActivePanel(null)} /> : null}
+        {activePanel === 'leaders' && game ? <LeadersModal state={game} dispatch={dispatch} onClose={() => setActivePanel(null)} /> : null}
+        {activePanel === 'news' && game ? <NewsLog state={game} onClose={() => setActivePanel(null)} /> : null}
+        {activePanel === 'game' ? (
+          <GameModal
+            onSaveLoad={() => {
+              setActivePanel(null)
+              setSaveOpen(true)
+            }}
+            onGuide={() => {
+              setActivePanel(null)
+              setGuide(true)
+            }}
+            onMenu={() => {
+              setActivePanel(null)
+              setScreen('menu')
+            }}
+            onClose={() => setActivePanel(null)}
+          />
+        ) : null}
         {screen === 'game' && game?.pendingNews && game.phase !== 'combat' && game.phase !== 'assault' ? (
           <NewsModal state={game} dispatch={dispatch} />
         ) : null}

@@ -1,4 +1,5 @@
 import { attitudeLabel, getRelation, hasTreaty, type Command, type GameState } from '../sim'
+import { ModalHead } from './ModalHead'
 
 type Props = {
   state: GameState
@@ -14,7 +15,7 @@ export function DiplomacyModal({ state, dispatch, onClose, onEspionage }: Props)
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Diplomacy & Galactic Council</h2>
+        <ModalHead title="Races" onClose={onClose} />
         <p className="muted">Met factions, treaties, and a council vote for diplomatic victory.</p>
         <div className="list">
           {others.map((empire) => {

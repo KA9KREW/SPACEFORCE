@@ -18,6 +18,7 @@ import { PlanetPreview } from './PlanetPreview'
 type Props = {
   state: GameState
   dispatch: (command: Command) => void
+  onClose: () => void
 }
 
 const SLIDER_LABEL: Record<SliderKey, string> = {
@@ -30,21 +31,10 @@ const SLIDER_LABEL: Record<SliderKey, string> = {
 
 type Tab = 'colony' | 'fleets' | 'buildings'
 
-export function ColonyPanel({ state, dispatch }: Props) {
+export function ColonyPanel({ state, dispatch, onClose }: Props) {
   const [tab, setTab] = useState<Tab>('colony')
-  const [sheetOpen, setSheetOpen] = useState(true)
   const star = state.stars.find((s) => s.id === state.selectedStarId)
-  if (!star) {
-    return (
-      <aside className={`panel ${sheetOpen ? 'open' : 'collapsed'}`}>
-        <button className="btn panel-toggle" onClick={() => setSheetOpen((v) => !v)}>
-          {sheetOpen ? 'Hide Colony Panel' : 'Show Colony Panel'}
-        </button>
-        <h3>No system selected</h3>
-        <p className="muted">Tap a star to inspect worlds, colonies, and fleets.</p>
-      </aside>
-    )
-  }
+  if (!star) return null
   const known = state.empires.find((e) => e.id === state.playerEmpireId)?.knownStars.includes(star.id)
   const planet = star.planets.find((p) => p.id === state.selectedPlanetId) ?? star.planets[0]
   const colony = planet ? state.colonies.find((c) => c.planetId === planet.id) : undefined
@@ -55,11 +45,11 @@ export function ColonyPanel({ state, dispatch }: Props) {
   const kindLabel = planet?.kind === 'belt' ? 'Asteroid Belt' : planet?.kind === 'gas' ? 'Gas Giant' : 'World'
 
   return (
-    <aside className={`panel ${sheetOpen ? 'open' : 'collapsed'}`}>
-      <button className="btn panel-toggle" onClick={() => setSheetOpen((v) => !v)}>
-        {sheetOpen ? 'Hide Panel' : `Show ${known ? star.name : 'System'}`}
-      </button>
-      <h3>{known ? star.name : 'Unknown Star'}</h3>
+    <aside className="panel open">
+      <div className="panel-head">
+        <h3>{known ? star.name : 'Unknown Star'}</h3>
+        <button className="btn icon-btn" onClick={onClose} aria-label="Close system">×</button>
+      </div>
       <div className="muted">Class {star.spectral} · {star.planets.length} orbital bodies</div>
       {known ? (
         <div className="orbit-switch">

@@ -1,5 +1,6 @@
 import { COUNTERINTEL_MAX, NETWORK_MAX, SPY_MISSIONS, type SpyMissionId } from '../data'
 import type { Command, GameState } from '../sim'
+import { ModalHead } from './ModalHead'
 
 type Props = {
   state: GameState
@@ -20,7 +21,7 @@ export function EspionageModal({ state, dispatch, onClose }: Props) {
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Espionage</h2>
+        <ModalHead title="Espionage" onClose={onClose} />
         <p className="muted">Fund counter-intelligence and assign spy networks. Missions resolve on End Turn.</p>
         <label className="slider">
           <span>CI</span>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { COMPONENTS, HULLS, type ComponentId, type HullId } from '../data'
 import { designLegal, designStats, hullUnlocked, type Command, type GameState, type ShipDesign } from '../sim'
+import { ModalHead } from './ModalHead'
 
 type Props = { state: GameState; dispatch: (c: Command) => void; onClose: () => void }
 
@@ -36,7 +37,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Ship Designer</h2>
+        <ModalHead title="Ship Designer" onClose={onClose} />
         <div className="design-grid">
           <label className="field">Hull
             <select value={hullId} onChange={(e) => setHullId(e.target.value as HullId)}>
