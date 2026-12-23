@@ -2,6 +2,13 @@
 
 A playable original 4X space strategy game: explore a generated galaxy, manage colonies with five production sliders, research a 6-field tech tree, design ships, follow Galactic News Network broadcasts, and fight tactical battles against rival fleets, space monsters, and the Ancient Guardian.
 
+## Developer & AI Handoff Docs
+
+- [`.cursorrules`](.cursorrules) — standing rules for Cursor / Claude / any coding assistant
+- [`CURSOR_HANDOFF.md`](CURSOR_HANDOFF.md) — clone/run quickstart, open backlog, ready-to-paste AI prompts
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — lanes, data flow, verified `src/` and `public/` map, Pages deploy
+- [`GAME_DESIGN_NOTES.md`](GAME_DESIGN_NOTES.md) — vision, shipped features, cinema demo query params
+
 ## Run
 
 ```bash
@@ -31,7 +38,7 @@ npm run build
 - Save / Load uses browser localStorage and migrates older campaigns onto multi-body systems.
 - PvP / Ranked: Daily Seed Solo Ladder, Hotseat / AI Blitz, faction Draft/Ban, and YouTube Caster replays. Live Glicko-2 matchmaking needs the Cloudflare Worker in `CLOUDFLARE_DEPLOY.md`.
 
-See `ARCHITECTURE.md` for lane boundaries and the Meshy `.glb` pipeline.
+See `ARCHITECTURE.md` for lane boundaries and the Meshy `.glb` pipeline. Cinema demos: `?cinema=bombard`, `?cinema=invade`, `?cinema=stellar`.
 
 ## GitHub Pages
 

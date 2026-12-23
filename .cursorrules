@@ -1,0 +1,57 @@
+# SpaceForce — standing rules for any AI editing this repo
+
+Verified against `main` at `d4c599d22cdd1a597979f7fea5066cfc94a25892`. Also follow `.cursor/rules/project.mdc`.
+
+## Tech stack
+
+- TypeScript + React 19 + Vite 8 + Three.js **0.187.x** (pinned in `package.json`).
+- Production host: GitHub Pages at `https://ka9krew.github.io/SPACEFORCE/`.
+- Vite `base` is `/SPACEFORCE/` when `GITHUB_ACTIONS` is set, `/` locally (`vite.config.ts`).
+- Every `public/` asset URL **must** go through `import.meta.env.BASE_URL` (helpers: `src/ui/publicUrl.ts`, `src/render/assets.ts` `resolvePublicUrl`, `src/ui/portraits.ts`, `src/render/planetMesh.ts`). Never hardcode `/assets/...` or `/models/...`.
+- Optional live PvP: Cloudflare Worker in `worker/`, client env `VITE_PVP_API_URL`. Pages stays playable offline without it.
+
+## Lane boundaries
+
+- `src/data/` — catalogs only (factions, techs, hulls, buildings, `assets.json`, …). No React / Three.js / sim rules.
+- `src/sim/` — pure TypeScript reducer (`createGame` + `applyCommand`). No React, Three.js, or DOM. RNG only via mulberry32 `rngState`. `GameState` stays JSON-serializable.
+- `src/render/` — Three.js scenes, GLTF, shaders, VFX. May read sim state; must not own game rules.
+- `src/ui/` + `src/App.tsx` — dispatch `Command` objects; render `GameState`. Presentation math only.
+- `src/audio/` — procedural Web Audio (`sfx.ts`, `music.ts`). No sim rules.
+- `src/net/` — PvP HTTP/WebSocket client. `worker/` is the authoritative Blitz server.
+- `src/three/planetMesh.ts` re-exports `src/render/planetMesh.ts`. Prefer the render module.
+
+Balance numbers live in `src/data/*`. New rules live in `src/sim/*`. Shaders/VFX live in `src/render/*`.
+
+## Hard UX rules
+
+- Phone/tablet **landscape touch-first**. Target **844×390**: HUD unclipped, galaxy/combat playable, no page-level scroll. Compact layout is `@media (max-width: 960px), (max-height: 520px)` in `src/styles.css`.
+- Fullscreen landscape is the default play mode (`public/manifest.webmanifest` `display: fullscreen`, `orientation: landscape`; `src/ui/fullscreen.ts` on touch start).
+- PWA: `public/manifest.webmanifest` + `src/ui/InstallPrompt.tsx`. There is no service worker in this repo; do not invent one unless asked.
+- One overlay at a time. HUD panels share `activePanel`. Game-menu actions close the Game modal before opening Save/Load, Guide, Ranks, or PvP (`src/App.tsx`). Modal backdrop click closes. Keep submenu popups auto-closing.
+- Galaxy map: MOO1-clean star readability (labels, fuel ring, selected system). Do not bury stars under chrome.
+- Campaign pacing: MOO2 turn flow (sliders, queues, Turn Summary, colony surface, End Turn).
+- Tactical combat grid is **22×14** (`COMBAT_WIDTH` / `COMBAT_HEIGHT` in `src/sim/combat.ts`). Do not change without an explicit design request.
+- Music is sequenced melodic Web Audio (`src/audio/music.ts`: D-Dorian galaxy phrases, combat pulse). No constant drone/hum bed.
+
+## Art & 3D assets
+
+- Tactical ships, monsters, invaders, orbitals, freighters, transports, fighters: web-optimized `.glb` under `public/models/` (9 hulls + starbase) and `public/assets/models/` (23 extra meshes). Map every path in `src/data/assets.json`. Missing files fall back to procedural meshes.
+- Keep GLB textures resized/compressed so GitHub Pages stays fast. Current pack uses `KHR_mesh_quantization` + `EXT_texture_webp`. Optimize with `gltf-transform` (`meshopt` + WebP/KTX2) before commit. Do not commit raw multi-hundred-MB sources.
+- Colony Surface: 2.5D pre-rendered isometric **WebP** building sprites (`public/assets/colony/sprites/`, 18 files, 512×512) over clean uninhabited biome plates (`public/assets/colony/biomes/`, 8 files, 1280×720). Keep this 60 FPS on mobile.
+- Planets: seamless equirectangular **1024×512 WebP** maps in `public/assets/planets/` (10 files) + Three.js atmosphere/clouds/night lights in `src/render/planetMesh.ts`. Do **not** spend 3D-model credits on spheres. `assets.json` still lists unused `assets/models/planets/*.glb` paths; those files are not in `public/` and the live path is PBR maps.
+- Portraits & cutscenes: painted WebP. Species `public/assets/portraits/species/` (7 × 512×512), leaders `public/assets/portraits/leaders/` (10 × 512×512), cutscene backdrops `public/assets/cutscenes/` (4 × 1280×720), invasion armies `public/assets/armies/` (8 × 384×384), planetscape plates `public/assets/biomes/` (9 × 1280×720).
+- Look 1 (`chassisStyle === 0`) loads the Meshy hull. Looks 2–4 stay procedural (`src/render/assets.ts`, `src/data/hulls.ts`).
+
+## Do not duplicate shipped work
+
+Already live on `main`: galaxy/colonization/outposts/gravity/freighters, custom race + 6 factions + 10 leaders, MOO2 ship designer (4 looks + alien flagships), 22×14 combat, PBR planets, tech-scaled weapon FX, monsters/Guardian/Rift Invaders, colony surface, bombardment/invasion cinema, tech/spy/salvage/GNN/founding/council/endings/stellar converter cinemas, save/load, audio, PWA install prompt, Blitz PvP scaffolding. Read `GAME_DESIGN_NOTES.md` and `ARCHITECTURE.md` before adding a “new” system.
+
+## Verification before any PR
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
+
+Also verify desktop layout and **844×390** phone landscape (Chrome device toolbar or the Puppeteer scripts in `scripts/verify-phone-hud.mjs`). If you touch the Worker: `npm run typecheck:worker`. Optional sim check: `npm run verify:pass5`.
