@@ -63,6 +63,7 @@ function applyImmediate(state: GameState, eventId: string, rng: Rng) {
       x: spawn.x,
       y: spawn.y,
       eta: 1,
+      admiralId: null,
       ships: [
         {
           id: `shp-${state.nextId++}`,
@@ -96,7 +97,7 @@ function applyChoice(state: GameState, eventId: string, choiceId: string) {
   if (eventId === 'diploSummit') {
     for (const id of state.metEmpireIds) {
       const other = state.empires.find((e) => e.id === id)
-      if (!other || other.factionId === 'remnant' || other.factionId === 'guardian' || other.factionId === 'monster') continue
+      if (!other || other.factionId === 'remnant' || other.factionId === 'guardian' || other.factionId === 'monster' || other.factionId === 'invader') continue
       const bump = choiceId === 'warm' ? 12 : 4
       const key = state.playerEmpireId < id ? `${state.playerEmpireId}|${id}` : `${id}|${state.playerEmpireId}`
       const rel = state.relations[key] ?? 0

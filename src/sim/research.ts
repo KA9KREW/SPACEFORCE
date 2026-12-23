@@ -1,4 +1,4 @@
-import { TECH_BY_ID, TECHS, techsInField, type TechField } from '../data'
+import { TECH_BY_ID, TECHS, hasTrait, techsInField, type TechField } from '../data'
 import { empireById, logLine } from './query'
 import { techEffects } from './techEffects'
 import type { GameState } from './types'
@@ -42,10 +42,15 @@ export function tickResearch(state: GameState, empireId: string) {
   }
   const tech = empire.researching ? TECH_BY_ID[empire.researching] : undefined
   if (!tech) return
-  const need = tech.cost
+  const need = Math.round(tech.cost * (hasTrait(empire.traitIds, 'uncreative') ? 1.25 : 1))
   if (empire.research >= need) {
     empire.research -= need
-    empire.techs.push(tech.id)
+    if (!empire.techs.includes(tech.id)) empire.techs.push(tech.id)
+    if (hasTrait(empire.traitIds, 'creative')) {
+      for (const sibling of techsInField(tech.field)) {
+        if (sibling.tier === tech.tier && !empire.techs.includes(sibling.id)) empire.techs.push(sibling.id)
+      }
+    }
     logLine(state, `${empire.name} discovered ${tech.name}.`)
     empire.researching = availableTechs(state, empireId)[0]?.id ?? null
   }

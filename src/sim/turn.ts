@@ -7,6 +7,9 @@ import { tickResearch } from './research'
 import { empireById, logLine } from './query'
 import { tickDiplomacy } from './diplomacy'
 import { tickEvents, tickPlagues } from './events'
+import { tickEspionage } from './espionage'
+import { tickInvaders } from './invaders'
+import { tickLeaderUpkeep } from './leaders'
 import { tickMonsters } from './monsters'
 import type { GameState } from './types'
 
@@ -16,6 +19,8 @@ export function endTurn(state: GameState) {
   const player = empireById(state, state.playerEmpireId)
   for (const colony of state.colonies.filter((c) => c.empireId === player.id)) tickColony(state, colony)
   tickResearch(state, player.id)
+  tickLeaderUpkeep(state)
+  tickEspionage(state)
   for (const empire of state.empires) {
     if (empire.isPlayer || !empire.alive) continue
     runAiEmpire(state, empire)
@@ -23,6 +28,7 @@ export function endTurn(state: GameState) {
   runRemnants(state)
   tickFleets(state)
   tickMonsters(state)
+  tickInvaders(state)
   mergeIdleFleets(state)
   detectCombats(state)
   if ((state.phase as string) === 'combat') {
@@ -39,6 +45,7 @@ export function endTurn(state: GameState) {
   tickPlagues(state)
   tickEvents(state)
   state.turn += 1
-  state.phase = checkEnd(state)
+  const ended = checkEnd(state)
+  if ((state.phase as string) !== 'crisis') state.phase = ended
   if (state.phase === 'galaxy') logLine(state, `Turn ${state.turn} begins.`)
 }

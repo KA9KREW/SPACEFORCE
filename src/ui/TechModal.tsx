@@ -6,6 +6,7 @@ import {
   type Command,
   type GameState,
 } from '../sim'
+import { ModalHead } from './ModalHead'
 
 type Props = { state: GameState; dispatch: (c: Command) => void; onClose: () => void }
 
@@ -15,7 +16,7 @@ export function TechModal({ state, dispatch, onClose }: Props) {
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal tech-modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Research Matrix</h2>
+        <ModalHead title="Research Matrix" onClose={onClose} />
         <p>
           Reserve {empire.research.toFixed(1)} · Active {active.tech ? `${active.tech.name} (${active.tech.field})` : 'none'}
         </p>

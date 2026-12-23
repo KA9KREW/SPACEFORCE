@@ -28,6 +28,8 @@ function monsterEmpire(id: string, name: string, color: string, factionId: Empir
     designs: [],
     knownStars: [],
     alive: true,
+    traitIds: [],
+    bonuses: { growth: 1, industry: 1, research: 1, combat: 1, diplomacy: 1, food: 1 },
   }
 }
 
@@ -42,6 +44,7 @@ function spawnMonsterFleet(state: GameState, empireId: string, star: Star, kind:
     x: star.x,
     y: star.y,
     eta: 0,
+    admiralId: null,
     ships: [
       {
         id: `shp-${state.nextId++}`,

@@ -7,7 +7,7 @@ type Props = {
   state: GameState | null
   menuMode: boolean
   onHover: (starId: string | null) => void
-  onClick: (starId: string) => void
+  onClick: (starId: string | null) => void
 }
 
 export function GalaxyCanvas({ state, menuMode, onHover, onClick }: Props) {

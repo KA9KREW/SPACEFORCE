@@ -4,6 +4,7 @@ import {
   SLIDER_KEYS,
   biomeColonizable,
   canBuild,
+  canRefitAt,
   colonyOutput,
   dist,
   fleetFuel,
@@ -17,14 +18,7 @@ import { PlanetPreview } from './PlanetPreview'
 type Props = {
   state: GameState
   dispatch: (command: Command) => void
-}
-
-function planetByBiome(state: GameState, planetId: string) {
-  for (const star of state.stars) {
-    const planet = star.planets.find((p) => p.id === planetId)
-    if (planet) return planet.biome
-  }
-  return 'terran' as const
+  onClose: () => void
 }
 
 const SLIDER_LABEL: Record<SliderKey, string> = {
@@ -37,48 +31,59 @@ const SLIDER_LABEL: Record<SliderKey, string> = {
 
 type Tab = 'colony' | 'fleets' | 'buildings'
 
-export function ColonyPanel({ state, dispatch }: Props) {
+export function ColonyPanel({ state, dispatch, onClose }: Props) {
   const [tab, setTab] = useState<Tab>('colony')
-  const [sheetOpen, setSheetOpen] = useState(true)
   const star = state.stars.find((s) => s.id === state.selectedStarId)
-  if (!star) {
-    return (
-      <aside className={`panel ${sheetOpen ? 'open' : 'collapsed'}`}>
-        <button className="btn panel-toggle" onClick={() => setSheetOpen((v) => !v)}>
-          {sheetOpen ? 'Hide Colony Panel' : 'Show Colony Panel'}
-        </button>
-        <h3>No system selected</h3>
-        <p className="muted">Tap a star to inspect worlds, colonies, and fleets.</p>
-      </aside>
-    )
-  }
+  if (!star) return null
   const known = state.empires.find((e) => e.id === state.playerEmpireId)?.knownStars.includes(star.id)
-  const colony = state.colonies.find((c) => c.starId === star.id)
-  const planet = colony ? star.planets.find((p) => p.id === colony.planetId) ?? star.planets[0] : star.planets[0]
+  const planet = star.planets.find((p) => p.id === state.selectedPlanetId) ?? star.planets[0]
+  const colony = planet ? state.colonies.find((c) => c.planetId === planet.id) : undefined
   const fleets = state.fleets.filter((f) => f.starId === star.id)
   const playerFleets = fleets.filter((f) => f.empireId === state.playerEmpireId)
   const owner = colony ? state.empires.find((e) => e.id === colony.empireId) : undefined
   const player = state.empires.find((e) => e.id === state.playerEmpireId)
+  const kindLabel = planet?.kind === 'belt' ? 'Asteroid Belt' : planet?.kind === 'gas' ? 'Gas Giant' : 'World'
 
   return (
-    <aside className={`panel ${sheetOpen ? 'open' : 'collapsed'}`}>
-      <button className="btn panel-toggle" onClick={() => setSheetOpen((v) => !v)}>
-        {sheetOpen ? 'Hide Panel' : `Show ${known ? star.name : 'System'}`}
-      </button>
-      <h3>{known ? star.name : 'Unknown Star'}</h3>
-      <div className="muted">Class {star.spectral} · {star.planets.length} worlds</div>
-      {planet && known ? <PlanetPreview biome={planet.biome} rings={planet.rings} seed={star.x + star.y} /> : null}
+    <aside className="panel open">
+      <div className="panel-head">
+        <h3>{known ? star.name : 'Unknown Star'}</h3>
+        <button className="btn icon-btn" onClick={onClose} aria-label="Close system">×</button>
+      </div>
+      <div className="muted">Class {star.spectral} · {star.planets.length} orbital bodies</div>
+      {known ? (
+        <div className="orbit-switch">
+          {star.planets.map((body) => {
+            const held = state.colonies.find((c) => c.planetId === body.id)
+            return (
+              <button
+                key={body.id}
+                className={`btn orbit-btn ${planet?.id === body.id ? 'primary' : ''}`}
+                onClick={() => dispatch({ type: 'selectPlanet', planetId: body.id })}
+              >
+                {body.kind === 'belt' ? 'Belt' : body.kind === 'gas' ? 'Gas' : body.name.split(' ').slice(-1)[0]}
+                {held ? ' ●' : ''}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+      {planet && known ? <PlanetPreview biome={planet.biome} rings={planet.rings} seed={star.x + star.y + planet.orbit} /> : null}
       {known && planet ? (
         <p className="planet-line">
-          {planet.name} · {BIOME_DEFS[planet.biome].name} · {planet.size}
+          {planet.name} · {kindLabel} · {BIOME_DEFS[planet.biome].name} · {planet.size}
           {planet.special !== 'none' ? ` · ${SPECIAL_DEFS[planet.special].name}` : ''}
           {star.ancientVault ? ' · Ancient Vault' : ''}
+          {star.riftPortal ? ' · Rift Portal' : ''}
         </p>
       ) : (
         <p className="muted">Unscouted. Send a fleet to reveal this system.</p>
       )}
       {star.ancientVault && vaultLocked(state, star.id) ? (
         <p className="gold-line">Ancient Guardian seals this vault until defeated in combat.</p>
+      ) : null}
+      {star.riftPortal && state.crisis.portalAlive ? (
+        <p className="gold-line">Invader Rift Portal active. Collapse it in tactical combat.</p>
       ) : null}
 
       <div className="tabs">
@@ -94,10 +99,11 @@ export function ColonyPanel({ state, dispatch }: Props) {
             <div className="muted">
               Output I{colonyOutput(state, colony).industry.toFixed(1)} · R{colonyOutput(state, colony).research.toFixed(1)}
             </div>
+            {colony.governorId ? <p className="gold-line">Governor assigned</p> : null}
             {colony.plagueTurns > 0 ? <p className="gold-line">Plague active · {colony.plagueTurns} turns</p> : null}
-            {player?.techs.includes('terraforming') && BIOME_DEFS[planetByBiome(state, colony.planetId)].terraformTo ? (
+            {player?.techs.includes('terraforming') && planet && BIOME_DEFS[planet.biome].terraformTo ? (
               <button className="btn gold" onClick={() => dispatch({ type: 'terraform', colonyId: colony.id })}>
-                Terraform ({BIOME_DEFS[planetByBiome(state, colony.planetId)].name}) · 25 treasury
+                Terraform ({BIOME_DEFS[planet.biome].name}) · 25 treasury
               </button>
             ) : null}
             {SLIDER_KEYS.map((key) => (
@@ -117,6 +123,11 @@ export function ColonyPanel({ state, dispatch }: Props) {
         ) : null}
         {tab === 'colony' && colony && colony.empireId !== state.playerEmpireId ? (
           <p>Held by {owner?.name}. Hostile world.</p>
+        ) : null}
+        {tab === 'colony' && !colony && planet ? (
+          <p className="muted">
+            {planet.kind === 'world' ? 'Uncolonized world. A colony ship can found a settlement here.' : `${kindLabel} cannot be colonized.`}
+          </p>
         ) : null}
 
         {tab === 'buildings' && colony && colony.empireId === state.playerEmpireId ? (
@@ -173,11 +184,12 @@ export function ColonyPanel({ state, dispatch }: Props) {
                   >
                     {empire?.name}: {fleet.ships.map((s) => (s.unitKind !== 'ship' ? s.unitKind : s.hullId)).join(', ')}
                     {fleet.empireId === state.playerEmpireId ? ` · fuel ${fleetFuel(state, fleet).toFixed(0)}` : ''}
+                    {fleet.admiralId ? ' · Admiral' : ''}
                   </button>
                 )
               })}
             </div>
-            {playerFleets[0] && planet && !planet.colonyId ? (
+            {playerFleets[0] && planet && planet.kind === 'world' && !planet.colonyId ? (
               <button
                 className="btn gold"
                 disabled={!player || !biomeColonizable(planet.biome, player.techs) || vaultLocked(state, star.id)}
@@ -190,6 +202,20 @@ export function ColonyPanel({ state, dispatch }: Props) {
               <button className="btn danger" onClick={() => dispatch({ type: 'beginAssault', fleetId: playerFleets[0]!.id, planetId: colony.planetId })}>
                 Planetary Assault
               </button>
+            ) : null}
+            {playerFleets[0] && canRefitAt(state, playerFleets[0].id) === null ? (
+              <div className="list">
+                <h3>Orbital Refit</h3>
+                {player?.designs.map((d) => (
+                  <button
+                    key={d.id}
+                    className="btn gold"
+                    onClick={() => dispatch({ type: 'refitFleet', fleetId: playerFleets[0]!.id, designId: d.id })}
+                  >
+                    Refit {d.hullId}s to {d.name}
+                  </button>
+                ))}
+              </div>
             ) : null}
             {state.selectedFleetId ? (
               <>

@@ -1,23 +1,45 @@
 import { useEffect, useState } from 'react'
-import type { Command, GameState } from '../sim'
+import { colonyOutput, researchProgress, type Command, type GameState } from '../sim'
 import { ColonyPanel } from './ColonyPanel'
 import { fullscreenSupported, isFullscreen, toggleFullscreen } from './fullscreen'
+
+export type ActivePanel =
+  | null
+  | 'system'
+  | 'planets'
+  | 'tech'
+  | 'design'
+  | 'diplomacy'
+  | 'espionage'
+  | 'leaders'
+  | 'news'
+  | 'game'
 
 type Props = {
   state: GameState
   dispatch: (c: Command) => void
-  muted: boolean
-  onMenu: () => void
-  onSaveLoad: () => void
-  onTech: () => void
-  onDesign: () => void
-  onDiplo: () => void
-  onNews: () => void
-  onMute: () => void
+  activePanel: ActivePanel
+  onPanel: (panel: ActivePanel) => void
+  onMuteSfx: () => void
+  onMuteMusic: () => void
+  sfxMuted: boolean
+  musicMuted: boolean
 }
 
-export function HUD({ state, dispatch, muted, onMenu, onSaveLoad, onTech, onDesign, onDiplo, onNews, onMute }: Props) {
+export function HUD({
+  state,
+  dispatch,
+  activePanel,
+  onPanel,
+  onMuteSfx,
+  onMuteMusic,
+  sfxMuted,
+  musicMuted,
+}: Props) {
   const player = state.empires.find((e) => e.id === state.playerEmpireId)!
+  const colonies = state.colonies.filter((c) => c.empireId === player.id)
+  const income = colonies.reduce((sum, colony) => sum + colonyOutput(state, colony).credits, 0)
+  const research = researchProgress(state, player.id)
   const canFullscreen = fullscreenSupported()
   const [fullscreen, setFullscreen] = useState(() => isFullscreen())
 
@@ -31,38 +53,43 @@ export function HUD({ state, dispatch, muted, onMenu, onSaveLoad, onTech, onDesi
     }
   }, [])
 
+  const toggle = (panel: ActivePanel) => onPanel(activePanel === panel ? null : panel)
+
   return (
     <>
-      <div className="hud-top">
-        <div className="row">
-          <div className="stat"><span>Turn</span><b>{state.turn}</b></div>
-          <div className="stat"><span>Treasury</span><b>{player.treasury.toFixed(0)}</b></div>
-          <div className="stat"><span>Research</span><b>{player.research.toFixed(0)}</b></div>
-        </div>
-        <div className="row">
-          <button className="btn" onClick={onTech}>Tech</button>
-          <button className="btn" onClick={onDesign}>Designer</button>
-          <button className="btn" onClick={onDiplo}>Diplomacy</button>
-          <button className="btn" onClick={onNews}>News Log</button>
-          <button className="btn" onClick={onMute}>{muted ? 'Unmute' : 'Mute'}</button>
-          {canFullscreen ? (
-            <button className="btn" onClick={() => void toggleFullscreen().then(() => setFullscreen(isFullscreen()))}>
-              {fullscreen ? 'Exit Full' : 'Fullscreen'}
-            </button>
-          ) : null}
-          <button className="btn" onClick={onSaveLoad}>Save / Load</button>
-          <button className="btn" onClick={onMenu}>Menu</button>
-          <button className="btn primary" onClick={() => dispatch({ type: 'endTurn' })}>End Turn</button>
-        </div>
+      <div className={`status-strip ${activePanel && activePanel !== 'system' ? 'status-hidden' : ''}`}>
+        <span>T{state.turn}</span>
+        <span>{player.treasury.toFixed(0)} BC <i>+{income.toFixed(0)}</i></span>
+        <span className="research-chip" title={research.tech?.name ?? 'Research'}>
+          R {research.tech ? `${Math.round(research.ratio * 100)}%` : '—'}
+          <b className="research-bar"><i style={{ width: `${Math.round(research.ratio * 100)}%` }} /></b>
+        </span>
+        <button className="btn strip-btn" onClick={onMuteSfx}>{sfxMuted ? 'SFX×' : 'SFX'}</button>
+        <button className="btn strip-btn" onClick={onMuteMusic}>{musicMuted ? 'MUS×' : 'MUS'}</button>
+        {canFullscreen ? (
+          <button className="btn strip-btn" onClick={() => void toggleFullscreen().then(() => setFullscreen(isFullscreen()))}>
+            {fullscreen ? 'Exit' : 'Full'}
+          </button>
+        ) : null}
       </div>
-      <ColonyPanel state={state} dispatch={dispatch} />
-      <div className="log">
-        {state.log.slice(0, 8).map((entry, i) => (
-          <div key={`${entry.turn}-${i}`}>T{entry.turn}: {entry.text}</div>
-        ))}
-      </div>
+      {activePanel === 'system' ? (
+        <ColonyPanel state={state} dispatch={dispatch} onClose={() => onPanel(null)} />
+      ) : null}
+      <nav className="cmd-bar">
+        <div className="cmd-scroll">
+          <button className={`btn ${activePanel === 'planets' ? 'primary' : ''}`} onClick={() => toggle('planets')}>Planets</button>
+          <button className={`btn ${activePanel === 'tech' ? 'primary' : ''}`} onClick={() => toggle('tech')}>Tech</button>
+          <button className={`btn ${activePanel === 'design' ? 'primary' : ''}`} onClick={() => toggle('design')}>Design</button>
+          <button className={`btn ${activePanel === 'diplomacy' || activePanel === 'espionage' ? 'primary' : ''}`} onClick={() => toggle('diplomacy')}>Races</button>
+          <button className={`btn ${activePanel === 'leaders' ? 'primary' : ''}`} onClick={() => toggle('leaders')}>Leaders</button>
+          <button className={`btn ${activePanel === 'news' ? 'primary' : ''}`} onClick={() => toggle('news')}>News</button>
+          <button className={`btn ${activePanel === 'game' ? 'primary' : ''}`} onClick={() => toggle('game')}>Game</button>
+        </div>
+        <button className="btn primary next-turn" onClick={() => dispatch({ type: 'endTurn' })}>Next Turn</button>
+      </nav>
       {state.phase === 'victory' ? <div className="banner">Conquest Victory — rival empires have fallen</div> : null}
       {state.phase === 'council' ? <div className="banner">Galactic Council Victory</div> : null}
+      {state.phase === 'crisis' ? <div className="banner">Crisis Victory — the Invader Rift is collapsed</div> : null}
       {state.phase === 'defeat' ? <div className="banner">Defeat — the last colony is lost</div> : null}
     </>
   )

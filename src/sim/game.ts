@@ -2,7 +2,7 @@ import { generateGame } from './galaxy'
 import { cancelQueue, queueBuilding, setSlider, terraformColony } from './colony'
 import { colonize, moveFleet } from './fleet'
 import { setResearch } from './research'
-import { queueShip, saveDesign } from './ships'
+import { queueShip, refitFleet, saveDesign } from './ships'
 import {
   autoResolveCombat,
   closeCombat,
@@ -17,13 +17,19 @@ import {
 import { assaultBombard, assaultInvade, assaultLeave, beginAssault, maybeOfferAssault } from './assault'
 import { applyDiplomacy, callCouncil } from './diplomacy'
 import { applyNewsChoice } from './events'
+import { setCounterIntel, setSpyNetwork } from './espionage'
+import { assignAdmiral, assignGovernor, dismissLeader, emptyCrisis, emptyEspionage, hireLeader, makeLeaderPool } from './leaders'
 import { dismissNews } from './news'
 import { cloneState } from './ids'
 import { endTurn } from './turn'
-import type { Command, GameState, NewGameOptions, Ship } from './types'
+import { bonusesFromTraits, FACTION_BY_ID } from '../data'
+import type { Command, GameState, NewGameOptions, Planet, Ship } from './types'
 
 export function createGame(options: NewGameOptions): GameState {
-  return generateGame(options)
+  return generateGame({
+    ...options,
+    crisisEnabled: options.crisisEnabled !== false,
+  })
 }
 
 export function applyCommand(state: GameState, command: Command): GameState {
@@ -31,6 +37,14 @@ export function applyCommand(state: GameState, command: Command): GameState {
   switch (command.type) {
     case 'selectStar':
       next.selectedStarId = command.starId
+      if (command.starId) {
+        const star = next.stars.find((s) => s.id === command.starId)
+        const keep = star?.planets.some((p) => p.id === next.selectedPlanetId)
+        if (!keep) next.selectedPlanetId = star?.planets[0]?.id ?? null
+      }
+      break
+    case 'selectPlanet':
+      next.selectedPlanetId = command.planetId
       break
     case 'selectFleet':
       next.selectedFleetId = command.fleetId
@@ -113,6 +127,27 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'newsChoice':
       applyNewsChoice(next, command.choiceId)
       break
+    case 'setCounterIntel':
+      setCounterIntel(next, command.value)
+      break
+    case 'setSpyNetwork':
+      setSpyNetwork(next, command.targetEmpireId, command.strength, command.mission)
+      break
+    case 'hireLeader':
+      hireLeader(next, command.leaderId)
+      break
+    case 'dismissLeader':
+      dismissLeader(next, command.leaderId)
+      break
+    case 'assignAdmiral':
+      assignAdmiral(next, command.leaderId, command.fleetId)
+      break
+    case 'assignGovernor':
+      assignGovernor(next, command.leaderId, command.colonyId)
+      break
+    case 'refitFleet':
+      refitFleet(next, command.fleetId, command.designId)
+      break
     default:
       break
   }
@@ -134,6 +169,15 @@ function hydrateShip(ship: Ship): Ship {
   return { ...ship, unitKind: ship.unitKind ?? 'ship' }
 }
 
+function hydratePlanet(planet: Planet, index: number): Planet {
+  const kind = planet.kind ?? (planet.biome === 'gas' ? 'gas' : planet.biome === 'asteroid' ? 'belt' : 'world')
+  return {
+    ...planet,
+    kind,
+    orbit: planet.orbit ?? index,
+  }
+}
+
 export function deserializeGame(raw: string): GameState {
   const parsed = JSON.parse(raw) as GameState
   if (parsed.version !== 1 || !parsed.stars || !parsed.empires) {
@@ -151,16 +195,48 @@ export function deserializeGame(raw: string): GameState {
   parsed.ancientVaultStarId ??= parsed.stars.find((s) => s.ancientVault)?.id ?? null
   parsed.guardianDefeated ??= false
   parsed.monstersSpawned ??= 0
-  for (const star of parsed.stars) star.ancientVault ??= false
-  for (const colony of parsed.colonies) colony.plagueTurns ??= 0
-  for (const fleet of parsed.fleets) fleet.ships = fleet.ships.map(hydrateShip)
+  parsed.selectedPlanetId ??= parsed.stars.find((s) => s.id === parsed.selectedStarId)?.planets[0]?.id ?? null
+  parsed.espionage ??= emptyEspionage()
+  parsed.espionage.networks ??= []
+  parsed.espionage.counterIntel ??= 1
+  parsed.leaders ??= makeLeaderPool()
+  parsed.options.crisisEnabled ??= true
+  parsed.crisis ??= emptyCrisis(parsed.options.crisisEnabled)
+  for (const star of parsed.stars) {
+    star.ancientVault ??= false
+    star.riftPortal ??= false
+    star.planets = star.planets.map((planet, index) => hydratePlanet(planet, index))
+  }
+  for (const colony of parsed.colonies) {
+    colony.plagueTurns ??= 0
+    colony.governorId ??= null
+  }
+  for (const empire of parsed.empires) {
+    empire.traitIds ??= []
+    if (!empire.bonuses) {
+      if (empire.factionId === 'custom') empire.bonuses = bonusesFromTraits(empire.traitIds)
+      else if (empire.factionId in FACTION_BY_ID) empire.bonuses = { ...FACTION_BY_ID[empire.factionId as keyof typeof FACTION_BY_ID].bonuses }
+      else empire.bonuses = { growth: 1, industry: 1, research: 1, combat: 1, diplomacy: 1, food: 1 }
+    }
+  }
+  for (const fleet of parsed.fleets) {
+    fleet.ships = fleet.ships.map(hydrateShip)
+    fleet.admiralId ??= null
+  }
   if (parsed.combat) {
+    parsed.combat.riftBattle ??= false
     parsed.combat.ships = parsed.combat.ships.map((ship) => ({
       ...ship,
       unitKind: ship.unitKind ?? 'ship',
       accuracy: ship.accuracy ?? 0.82,
       ecm: ship.ecm ?? 0,
       armor: ship.armor ?? 0,
+      cloaked: ship.cloaked ?? false,
+      cloakReady: ship.cloakReady ?? false,
+      repair: ship.repair ?? 0,
+      tractor: ship.tractor ?? false,
+      immobilized: ship.immobilized ?? false,
+      firstStrike: ship.firstStrike ?? false,
     }))
   }
   if (parsed.assault) parsed.assault.planetaryShield ??= 0

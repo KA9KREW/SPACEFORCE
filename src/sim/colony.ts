@@ -1,6 +1,6 @@
 import { BIOME_DEFS, BUILDING_BY_ID, HULL_BY_ID, SIZE_MAX_POP } from '../data'
 import type { BuildingId } from '../data'
-import { colonyById, empireById, factionBonuses, logLine, planetById, planetYield } from './query'
+import { colonyById, empireById, factionBonuses, governorBonus, logLine, lowGPenalty, planetById, planetYield } from './query'
 import { techEffects } from './techEffects'
 import type { Colony, GameState, SliderKey, Sliders } from './types'
 
@@ -78,6 +78,7 @@ export function colonyOutput(state: GameState, colony: Colony) {
   const empire = empireById(state, colony.empireId)
   const bonus = factionBonuses(empire)
   const fx = techEffects(empire)
+  const gov = governorBonus(state, colony)
   const { biome, special } = planetYield(planet)
   const labs = colony.buildings.filter((b) => b === 'lab').length
   const farms = colony.buildings.filter((b) => b === 'hydroponic').length
@@ -87,8 +88,9 @@ export function colonyOutput(state: GameState, colony: Colony) {
     colony.buildings.filter((b) => b === 'robotic').length * 2
   const pop = Math.max(1, colony.pop)
   const plague = colony.plagueTurns > 0 ? 0.7 : 1
-  const industry = pop * (1 + factories * 0.35) * special.industry * bonus.industry * fx.industry * plague
-  const research = pop * (0.4 + labs * 0.35) * special.research * bonus.research * fx.research
+  const g = lowGPenalty(empire, planet)
+  const industry = pop * (1 + factories * 0.35) * special.industry * bonus.industry * fx.industry * (1 + gov.industry) * plague * g
+  const research = pop * (0.4 + labs * 0.35) * special.research * bonus.research * fx.research * (1 + gov.research)
   const food = pop * biome.food * bonus.food + farms * 2
   const credits = 2 + pop * 0.4 + special.credits
   return { industry, research, food, credits, factories }
@@ -111,11 +113,16 @@ export function tickColony(state: GameState, colony: Colony) {
   empire.treasury += out.credits
   empire.research += techPts
 
-  const growth = (0.12 + colony.food / Math.max(8, colony.maxPop * 6)) * bonus.growth * fx.growth
+  const gov = governorBonus(state, colony)
+  const growth =
+    (0.12 + colony.food / Math.max(8, colony.maxPop * 6)) * bonus.growth * fx.growth * (1 + gov.growth) * lowGPenalty(empire, planet)
   if (colony.pop < colony.maxPop) colony.pop = Math.min(colony.maxPop, colony.pop + growth)
   colony.food = Math.max(0, colony.food - colony.pop * 0.4)
 
-  colony.maxPop = Math.round(SIZE_MAX_POP[planet.size] * (0.6 + planetYield(planet).biome.habitability * 0.4) * fx.maxPop)
+  const sub = empire.traitIds?.includes('subterranean') ? 1.2 : 1
+  colony.maxPop = Math.round(
+    SIZE_MAX_POP[planet.size] * (0.6 + planetYield(planet).biome.habitability * 0.4) * fx.maxPop * sub,
+  )
 
   let prod = shipPts + defPts + colony.storedProd
   colony.storedProd = 0
@@ -184,6 +191,7 @@ function spawnShip(state: GameState, colony: Colony, designId: string) {
       x: state.stars.find((s) => s.id === colony.starId)?.x ?? 0,
       y: state.stars.find((s) => s.id === colony.starId)?.y ?? 0,
       eta: 0,
+      admiralId: null,
       ships: [],
     }
     state.fleets.push(fleet)

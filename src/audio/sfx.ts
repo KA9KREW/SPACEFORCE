@@ -13,6 +13,9 @@ type SfxName =
 
 let ctx: AudioContext | null = null
 let muted = false
+let musicMuted = false
+let musicStarted = false
+let musicGain: GainNode | null = null
 
 function AudioContextCtor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -34,6 +37,58 @@ function audio(): AudioContext | null {
   }
 }
 
+function startAmbient(ac: AudioContext) {
+  if (musicStarted) return
+  musicStarted = true
+  musicGain = ac.createGain()
+  musicGain.gain.value = musicMuted ? 0 : 0.035
+  musicGain.connect(ac.destination)
+
+  const pad = (freq: number, type: OscillatorType, detune: number) => {
+    const osc = ac.createOscillator()
+    osc.type = type
+    osc.frequency.value = freq
+    osc.detune.value = detune
+    const filter = ac.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 680
+    osc.connect(filter)
+    filter.connect(musicGain!)
+    osc.start()
+    return osc
+  }
+  pad(55, 'sine', 0)
+  pad(82.4, 'triangle', 6)
+  pad(110, 'sine', -8)
+  const lfo = ac.createOscillator()
+  const lfoGain = ac.createGain()
+  lfo.frequency.value = 0.07
+  lfoGain.gain.value = 0.012
+  lfo.connect(lfoGain)
+  lfoGain.connect(musicGain.gain)
+  lfo.start()
+
+  const shimmer = () => {
+    if (!musicGain || musicMuted) {
+      window.setTimeout(shimmer, 2400)
+      return
+    }
+    const osc = ac.createOscillator()
+    const g = ac.createGain()
+    osc.type = 'sine'
+    osc.frequency.value = 220 + Math.random() * 420
+    g.gain.setValueAtTime(0.0001, ac.currentTime)
+    g.gain.exponentialRampToValueAtTime(0.02, ac.currentTime + 0.4)
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 2.8)
+    osc.connect(g)
+    g.connect(musicGain)
+    osc.start()
+    osc.stop(ac.currentTime + 3)
+    window.setTimeout(shimmer, 1800 + Math.random() * 2200)
+  }
+  shimmer()
+}
+
 export function unlockAudio() {
   const ac = audio()
   if (!ac) return
@@ -47,6 +102,7 @@ export function unlockAudio() {
   } catch {
     // iOS Safari can throw if the context is not yet allowed; resume() is enough.
   }
+  startAmbient(ac)
 }
 
 function envGain(ac: AudioContext, duration: number, peak = 0.12) {
@@ -92,6 +148,17 @@ export function setMuted(next: boolean) {
 
 export function isMuted() {
   return muted
+}
+
+export function setMusicMuted(next: boolean) {
+  musicMuted = next
+  if (musicGain && ctx) {
+    musicGain.gain.setTargetAtTime(next ? 0 : 0.035, ctx.currentTime, 0.08)
+  }
+}
+
+export function isMusicMuted() {
+  return musicMuted
 }
 
 export function playSfx(name: SfxName) {

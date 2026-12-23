@@ -1,19 +1,24 @@
+import { ModalHead } from './ModalHead'
+
 type Props = { onClose: () => void }
 
 export function Guide({ onClose }: Props) {
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal guide" onClick={(e) => e.stopPropagation()}>
-        <h2>Quick Guide</h2>
-        <p>Drag to orbit the galaxy. Scroll to zoom. Click a star to inspect it.</p>
+        <ModalHead title="Quick Guide" onClose={onClose} />
+        <p>Drag to orbit the galaxy. Scroll to zoom. Tap a star to open the system drawer. Tap empty space to close it.</p>
+        <p>Use the bottom command bar for Planets, Tech, Design, Races, Leaders, News, and Game. Next Turn advances the campaign.</p>
         <p>Colony sliders always total 100%. Industry builds the queue, Tech fills research, Eco grows people, Ship and Def feed production.</p>
         <p>Select a fleet in the system panel, then click a destination star inside the gold fuel ring.</p>
         <p>Colony ships found worlds. Destroyers and larger hulls can bombard and invade.</p>
         <p>When hostile fleets share a star, tactical combat begins: select a ship, click a cell to move, click an enemy to fire, then End Combat Turn.</p>
         <p>Research is split across Computers, Construction, Force Fields, Planetology, Propulsion, and Weapons.</p>
         <p>Galactic News Network broadcasts random events, first contact, wars, monster sightings, and vault news. Review them in News Log.</p>
-        <p>Aether Vault is sealed by the Ancient Guardian. Mid-game, Crystalline Shards and Void Leviathans hunt colonies.</p>
-        <p>End Turn advances research, production, fleets, events, monsters, and rival empires.</p>
+        <p>Each star holds several orbital bodies. Use the Orbital Switcher to inspect worlds, gas giants, and asteroid belts, then colonize any habitable world.</p>
+        <p>Espionage funds counter-intel and spy networks. Leaders hire admirals and governors. Special ship systems unlock on the tech tree, and Orbital Refit upgrades hulls at a shipyard.</p>
+        <p>Aether Vault is sealed by the Ancient Guardian. Mid-game, Crystalline Shards and Void Leviathans hunt colonies. Later, Rift Invaders can open a dimensional portal.</p>
+        <p>End Turn advances research, production, fleets, events, spies, monsters, invaders, and rival empires.</p>
         <button className="btn primary" onClick={onClose}>Close</button>
       </div>
     </div>

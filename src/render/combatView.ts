@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { AssaultState, CombatState, GameState } from '../sim'
-import { loadMonsterMesh, loadPlanetMesh, loadShipMesh } from './assets'
+import { loadInvaderMesh, loadMonsterMesh, loadPlanetMesh, loadShipMesh } from './assets'
+import { tickInvader } from './invaders'
 import { tickMonster } from './monsters'
 import { bindTapOrDrag } from './pointerTap'
 import { createNebula, tickNebula } from './nebula'
@@ -85,6 +86,7 @@ export function createCombatView(
   const fx = new THREE.Group()
   scene.add(fx)
   let planet: THREE.Group | null = null
+  let rift: THREE.Group | null = null
   let post: PostStack | null = null
   let combat: CombatState | null = null
   let assault: AssaultState | null = null
@@ -186,13 +188,17 @@ export function createCombatView(
       if (ship.hp <= 0) continue
       const empire = game.empires.find((e) => e.id === ship.empireId)
       const mesh =
-        ship.unitKind && ship.unitKind !== 'ship'
-          ? await loadMonsterMesh(ship.unitKind)
-          : await loadShipMesh(ship.hullId, empire?.color ?? '#fff')
-      mesh.scale.setScalar(ship.unitKind && ship.unitKind !== 'ship' ? 1.15 : 0.95)
+        ship.unitKind === 'invader' || ship.unitKind === 'rift'
+          ? await loadInvaderMesh(ship.unitKind)
+          : ship.unitKind && ship.unitKind !== 'ship'
+            ? await loadMonsterMesh(ship.unitKind as 'guardian' | 'shard' | 'leviathan')
+            : await loadShipMesh(ship.hullId, empire?.color ?? '#fff')
+      mesh.scale.setScalar(ship.unitKind === 'rift' ? 1.35 : ship.unitKind && ship.unitKind !== 'ship' ? 1.15 : 0.95)
       mesh.position.set(ship.x, 0.42, ship.y)
       mesh.userData.baseY = 0.42
-      mesh.userData.monster = Boolean(ship.unitKind && ship.unitKind !== 'ship')
+      mesh.userData.monster = Boolean(ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'invader' && ship.unitKind !== 'rift')
+      mesh.userData.invader = ship.unitKind === 'invader' || ship.unitKind === 'rift'
+      mesh.userData.cloaked = Boolean(ship.cloaked)
       mesh.rotation.y = ship.empireId === attackerId ? Math.PI / 2 : -Math.PI / 2
       mesh.userData.shipId = ship.id
       mesh.traverse((obj) => {
@@ -239,6 +245,14 @@ export function createCombatView(
           mesh.scale.setScalar(0.62)
           mesh.position.copy(planetPos)
           scene.add(mesh)
+      })
+    }
+    if (star?.riftPortal && !rift) {
+      void loadInvaderMesh('rift').then((mesh) => {
+        rift = mesh
+        mesh.position.set(planetPos.x - 2.4, planetPos.y + 1.6, planetPos.z + 0.4)
+        mesh.userData.baseY = mesh.position.y
+        scene.add(mesh)
       })
     }
     while (defenses.children.length) defenses.remove(defenses.children[0]!)
@@ -328,9 +342,11 @@ export function createCombatView(
     tickStarfield(starfield, t)
     if (planet) tickPlanet(planet, 0.016)
     units.children.forEach((c) => {
-      if (c.userData.monster) tickMonster(c as THREE.Group, t)
+      if (c.userData.invader) tickInvader(c as THREE.Group, t)
+      else if (c.userData.monster) tickMonster(c as THREE.Group, t)
       else tickShip(c as THREE.Group, t)
     })
+    if (rift) tickInvader(rift, t)
     defenses.rotation.y += 0.004
     paintGrid()
     for (let i = vfx.length - 1; i >= 0; i -= 1) {
@@ -412,6 +428,12 @@ export function createCombatView(
         armor: 0,
         moved: false,
         fired: false,
+        cloaked: false,
+        cloakReady: false,
+        repair: 0,
+        tractor: false,
+        immobilized: false,
+        firstStrike: false,
       }))
       void rebuildUnits(game, fakeShips, next.attackerEmpireId)
       ensurePlanet(game, next.starId)

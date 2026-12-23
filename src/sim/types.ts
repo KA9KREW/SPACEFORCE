@@ -1,14 +1,35 @@
-import type { BiomeId, BuildingId, ComponentId, FactionId, HullId, MonsterKind, PlanetSize, SpecialId, SpectralClass } from '../data'
+import type {
+  BiomeId,
+  BuildingId,
+  ComponentId,
+  FactionId,
+  HullId,
+  InvaderUnitKind,
+  MonsterKind,
+  PlanetKind,
+  PlanetSize,
+  RaceBonuses,
+  SpecialId,
+  SpectralClass,
+  SpyMissionId,
+  TraitId,
+} from '../data'
 
 export type GalaxySize = 'small' | 'medium' | 'large'
 export type Difficulty = 'easy' | 'normal' | 'hard'
 export type SliderKey = 'ship' | 'def' | 'ind' | 'eco' | 'tech'
-export type GamePhase = 'galaxy' | 'combat' | 'assault' | 'victory' | 'defeat' | 'council'
+export type GamePhase = 'galaxy' | 'combat' | 'assault' | 'victory' | 'defeat' | 'council' | 'crisis'
 export type TreatyKind = 'trade' | 'nap' | 'war' | 'peace'
-export type UnitKind = 'ship' | MonsterKind
-export type EmpireKind = FactionId | 'remnant' | 'guardian' | 'monster'
+export type UnitKind = 'ship' | MonsterKind | InvaderUnitKind
+export type EmpireKind = FactionId | 'remnant' | 'guardian' | 'monster' | 'invader'
 
 export type Sliders = Record<SliderKey, number>
+
+export type CustomRaceOptions = {
+  name: string
+  color: string
+  traitIds: TraitId[]
+}
 
 export type NewGameOptions = {
   seed: number
@@ -16,6 +37,8 @@ export type NewGameOptions = {
   playerFactionId: FactionId
   opponentCount: 1 | 2 | 3
   difficulty: Difficulty
+  customRace?: CustomRaceOptions
+  crisisEnabled: boolean
 }
 
 export type Planet = {
@@ -28,6 +51,8 @@ export type Planet = {
   maxPop: number
   rings: boolean
   colonyId: string | null
+  kind: PlanetKind
+  orbit: number
 }
 
 export type Star = {
@@ -39,6 +64,7 @@ export type Star = {
   spectral: SpectralClass
   planets: Planet[]
   ancientVault: boolean
+  riftPortal: boolean
 }
 
 export type QueueItem =
@@ -59,6 +85,7 @@ export type Colony = {
   storedProd: number
   food: number
   plagueTurns: number
+  governorId: string | null
 }
 
 export type ShipDesign = {
@@ -90,6 +117,7 @@ export type Fleet = {
   y: number
   eta: number
   ships: Ship[]
+  admiralId: string | null
 }
 
 export type Empire = {
@@ -105,6 +133,8 @@ export type Empire = {
   designs: ShipDesign[]
   knownStars: string[]
   alive: boolean
+  traitIds: TraitId[]
+  bonuses: RaceBonuses
 }
 
 export type CombatShip = {
@@ -129,6 +159,12 @@ export type CombatShip = {
   armor: number
   moved: boolean
   fired: boolean
+  cloaked: boolean
+  cloakReady: boolean
+  repair: number
+  tractor: boolean
+  immobilized: boolean
+  firstStrike: boolean
 }
 
 export type CombatState = {
@@ -143,6 +179,7 @@ export type CombatState = {
   log: string[]
   winnerEmpireId: string | null
   playerInvolved: boolean
+  riftBattle: boolean
 }
 
 export type AssaultState = {
@@ -194,6 +231,33 @@ export type NewsItem = {
   resolved: boolean
 }
 
+export type SpyNetwork = {
+  targetEmpireId: string
+  strength: number
+  mission: SpyMissionId
+}
+
+export type EspionageState = {
+  counterIntel: number
+  networks: SpyNetwork[]
+}
+
+export type HiredLeader = {
+  defId: string
+  hired: boolean
+  assignedFleetId: string | null
+  assignedColonyId: string | null
+}
+
+export type CrisisState = {
+  enabled: boolean
+  opened: boolean
+  portalStarId: string | null
+  portalAlive: boolean
+  raids: number
+  lastRaidTurn: number
+}
+
 export type GameState = {
   version: 1
   seed: number
@@ -207,6 +271,7 @@ export type GameState = {
   fleets: Fleet[]
   playerEmpireId: string
   selectedStarId: string | null
+  selectedPlanetId: string | null
   selectedFleetId: string | null
   combat: CombatState | null
   assault: AssaultState | null
@@ -224,10 +289,14 @@ export type GameState = {
   ancientVaultStarId: string | null
   guardianDefeated: boolean
   monstersSpawned: number
+  espionage: EspionageState
+  leaders: HiredLeader[]
+  crisis: CrisisState
 }
 
 export type Command =
   | { type: 'selectStar'; starId: string | null }
+  | { type: 'selectPlanet'; planetId: string | null }
   | { type: 'selectFleet'; fleetId: string | null }
   | { type: 'setSlider'; colonyId: string; key: SliderKey; value: number }
   | { type: 'queueBuilding'; colonyId: string; buildingId: BuildingId }
@@ -255,3 +324,10 @@ export type Command =
   | { type: 'councilVote' }
   | { type: 'dismissNews' }
   | { type: 'newsChoice'; choiceId: string }
+  | { type: 'setCounterIntel'; value: number }
+  | { type: 'setSpyNetwork'; targetEmpireId: string; strength: number; mission: SpyMissionId }
+  | { type: 'hireLeader'; leaderId: string }
+  | { type: 'dismissLeader'; leaderId: string }
+  | { type: 'assignAdmiral'; leaderId: string; fleetId: string | null }
+  | { type: 'assignGovernor'; leaderId: string; colonyId: string | null }
+  | { type: 'refitFleet'; fleetId: string; designId: string }

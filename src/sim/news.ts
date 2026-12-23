@@ -14,8 +14,16 @@ export function pushMilestone(
   extra?: { body?: string; impact?: string; onceKey?: string },
 ) {
   const key = extra?.onceKey ?? id
-  if (id !== 'firstContact' && id !== 'warDeclared' && id !== 'monsterSighting' && state.milestones.includes(key)) return
-  if ((id === 'firstContact' || id === 'warDeclared' || id === 'monsterSighting') && extra?.onceKey && state.milestones.includes(extra.onceKey)) {
+  const repeating =
+    id === 'firstContact' ||
+    id === 'warDeclared' ||
+    id === 'monsterSighting' ||
+    id === 'spyBreakthrough' ||
+    id === 'spyCaptured' ||
+    id === 'riftRaid' ||
+    id === 'leaderHired'
+  if (!repeating && state.milestones.includes(key)) return
+  if (repeating && extra?.onceKey && state.milestones.includes(extra.onceKey)) {
     return
   }
   if (!state.milestones.includes(key)) state.milestones.push(key)

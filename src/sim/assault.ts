@@ -140,8 +140,15 @@ function autoAssault(state: GameState) {
 export function checkEnd(state: GameState): GameState['phase'] {
   const playerColonies = state.colonies.filter((c) => c.empireId === state.playerEmpireId)
   if (playerColonies.length === 0) return 'defeat'
+  if (state.phase === 'crisis') return 'crisis'
   const enemies = state.empires.filter(
-    (e) => !e.isPlayer && e.factionId !== 'remnant' && e.factionId !== 'guardian' && e.factionId !== 'monster' && e.alive,
+    (e) =>
+      !e.isPlayer &&
+      e.factionId !== 'remnant' &&
+      e.factionId !== 'guardian' &&
+      e.factionId !== 'monster' &&
+      e.factionId !== 'invader' &&
+      e.alive,
   )
   const enemyColonies = state.colonies.filter((c) => enemies.some((e) => e.id === c.empireId))
   if (enemyColonies.length === 0) return 'victory'

@@ -1,44 +1,70 @@
-import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, MONSTER_BY_ID, MONSTER_EMPIRE_ID } from '../data'
+import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, INVADER_EMPIRE_ID, INVADER_UNITS, MONSTER_BY_ID, MONSTER_EMPIRE_ID } from '../data'
+import { grantCrisisVictory } from './invaders'
 import { grantVaultReward } from './monsters'
 import { Rng } from './rng'
-import { designStats, empireById, logLine, starById } from './query'
+import { admiralBonus, designStats, empireById, logLine, starById } from './query'
 import { techEffects } from './techEffects'
 import type { CombatShip, CombatState, Fleet, GameState } from './types'
+
+function npcCombatShip(
+  fleet: Fleet,
+  ship: Fleet['ships'][number],
+  x: number,
+  y: number,
+  def: { name: string; shields: number; damage: number; range: number; move: number },
+  armor: number,
+): CombatShip {
+  return {
+    id: `cbt-${ship.id}`,
+    shipId: ship.id,
+    empireId: fleet.empireId,
+    hullId: ship.hullId,
+    unitKind: ship.unitKind ?? 'ship',
+    name: def.name,
+    x,
+    y,
+    hp: ship.hp,
+    maxHp: ship.maxHp,
+    shields: def.shields,
+    maxShields: def.shields,
+    damage: def.damage,
+    range: def.range,
+    move: def.move,
+    weapon: 'plasma',
+    accuracy: 0.78,
+    ecm: 0.04,
+    armor,
+    moved: false,
+    fired: false,
+    cloaked: false,
+    cloakReady: false,
+    repair: 0,
+    tractor: false,
+    immobilized: false,
+    firstStrike: false,
+  }
+}
 
 function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, x: number, y: number): CombatShip {
   const ship = fleet.ships[shipIndex]!
   const kind = ship.unitKind ?? 'ship'
+  if (kind === 'invader' || kind === 'rift') {
+    const def = INVADER_UNITS[kind]
+    return npcCombatShip(fleet, ship, x, y, def, kind === 'rift' ? 4 : 2)
+  }
   if (kind !== 'ship') {
     const def = MONSTER_BY_ID[kind]
-    return {
-      id: `cbt-${ship.id}`,
-      shipId: ship.id,
-      empireId: fleet.empireId,
-      hullId: ship.hullId,
-      unitKind: kind,
-      name: def.name,
-      x,
-      y,
-      hp: ship.hp,
-      maxHp: ship.maxHp,
-      shields: def.shields,
-      maxShields: def.shields,
-      damage: def.damage,
-      range: def.range,
-      move: def.move,
-      weapon: 'plasma',
-      accuracy: 0.78,
-      ecm: 0.04,
-      armor: kind === 'guardian' ? 3 : 1,
-      moved: false,
-      fired: false,
-    }
+    return npcCombatShip(fleet, ship, x, y, def, kind === 'guardian' ? 3 : 1)
   }
   const empire = empireById(state, fleet.empireId)
   const design = empire.designs.find((d) => d.id === ship.designId)
-  const stats = design ? designStats(design, empire) : { hp: ship.maxHp, shields: 4, damage: 4, range: 3, speed: 2, armor: 0 }
+  const stats = design
+    ? designStats(design, empire)
+    : { hp: ship.maxHp, shields: 4, damage: 4, range: 3, speed: 2, armor: 0, cloak: false, repair: 0, tractor: false }
   const fx = techEffects(empire)
+  const admiral = admiralBonus(state, fleet)
   const weapon = design?.weapons[0] ?? 'laser'
+  const cloak = Boolean(stats.cloak)
   return {
     id: `cbt-${ship.id}`,
     shipId: ship.id,
@@ -52,15 +78,21 @@ function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, 
     maxHp: ship.maxHp,
     shields: stats.shields,
     maxShields: stats.shields,
-    damage: stats.damage * (empire.factionId === 'varkhul' ? 1.25 : 1),
+    damage: stats.damage * (empire.factionId === 'varkhul' ? 1.25 : 1) * (1 + admiral.attack),
     range: stats.range,
-    move: Math.max(2, Math.round(stats.speed)),
+    move: Math.max(2, Math.round(stats.speed * (1 + admiral.speed))),
     weapon,
     accuracy: fx.accuracy,
-    ecm: fx.ecm,
-    armor: stats.armor,
+    ecm: fx.ecm + admiral.defense * 0.25,
+    armor: stats.armor + Math.round(admiral.defense * 4),
     moved: false,
     fired: false,
+    cloaked: cloak,
+    cloakReady: cloak,
+    repair: stats.repair ?? 0,
+    tractor: Boolean(stats.tractor),
+    immobilized: false,
+    firstStrike: cloak,
   }
 }
 
@@ -95,6 +127,7 @@ export function startCombat(state: GameState, starId: string, attackerId: string
     log: [`Contact at ${starById(state, starId).name}.`],
     winnerEmpireId: null,
     playerInvolved,
+    riftBattle: attackerId === INVADER_EMPIRE_ID || defenderId === INVADER_EMPIRE_ID,
   }
   state.combat = combat
   state.phase = playerInvolved ? 'combat' : 'galaxy'
@@ -115,6 +148,10 @@ export function combatMove(state: GameState, shipId: string, x: number, y: numbe
   if (!combat || combat.winnerEmpireId) return
   const ship = combat.ships.find((s) => s.id === shipId)
   if (!ship || ship.empireId !== combat.activeEmpireId || ship.moved || ship.hp <= 0) return
+  if (ship.immobilized || ship.move <= 0) {
+    combat.log.unshift(`${ship.name} is held by a tractor lock.`)
+    return
+  }
   if (x < 0 || y < 0 || x >= combat.width || y >= combat.height) return
   const dist = Math.abs(ship.x - x) + Math.abs(ship.y - y)
   if (dist === 0 || dist > ship.move) return
@@ -135,15 +172,27 @@ export function combatFire(state: GameState, shipId: string, targetId: string) {
   const dist = Math.abs(ship.x - target.x) + Math.abs(ship.y - target.y)
   if (dist > ship.range) return
   const rng = new Rng(state.rngState)
-  const hitChance = Math.max(0.28, Math.min(0.95, ship.accuracy - target.ecm))
+  const cloakPenalty = target.cloaked ? 0.28 : 0
+  const firstStrike = ship.firstStrike && !ship.fired ? 0.12 : 0
+  const hitChance = Math.max(0.22, Math.min(0.95, ship.accuracy + firstStrike - target.ecm - cloakPenalty))
   const hit = rng.chance(hitChance)
   state.rngState = rng.state
   ship.fired = true
+  if (ship.cloaked) {
+    ship.cloaked = false
+    combat.log.unshift(`${ship.name} dropped cloak to fire.`)
+  }
   if (!hit) {
     combat.log.unshift(`${ship.name} missed ${target.name}.`)
     return
   }
-  let dmg = ship.damage
+  let dmg = ship.damage * (ship.firstStrike ? 1.2 : 1)
+  ship.firstStrike = false
+  if (ship.tractor) {
+    target.immobilized = true
+    target.move = Math.max(0, target.move - 2)
+    combat.log.unshift(`${ship.name} locked ${target.name} in a tractor beam.`)
+  }
   if (target.shields > 0) {
     const absorb = Math.min(target.shields, dmg)
     target.shields -= absorb
@@ -193,7 +242,12 @@ function applyCombatResults(state: GameState) {
   const guardianFought =
     combat.attackerEmpireId === GUARDIAN_EMPIRE_ID || combat.defenderEmpireId === GUARDIAN_EMPIRE_ID
   if (guardianFought && combat.winnerEmpireId === state.playerEmpireId) grantVaultReward(state)
-  if (combat.playerInvolved) {
+  const riftFought = combat.riftBattle || combat.attackerEmpireId === INVADER_EMPIRE_ID || combat.defenderEmpireId === INVADER_EMPIRE_ID
+  const portalDead = combat.ships.some((s) => s.unitKind === 'rift' && s.hp <= 0)
+  if (riftFought && combat.winnerEmpireId === state.playerEmpireId && (portalDead || state.crisis.portalStarId === combat.starId)) {
+    grantCrisisVictory(state)
+  }
+  if (combat.playerInvolved && state.phase !== 'crisis') {
     state.phase = 'galaxy'
   }
   state.combat = combat.playerInvolved ? combat : null
@@ -207,6 +261,13 @@ export function combatEndTurn(state: GameState) {
       ship.moved = false
       ship.fired = false
       ship.shields = Math.min(ship.maxShields, ship.shields + 2)
+      if (ship.repair > 0 && ship.hp > 0) {
+        ship.hp = Math.min(ship.maxHp, ship.hp + ship.repair)
+        combat.log.unshift(`${ship.name} regenerated ${ship.repair} hull.`)
+      }
+    } else if (ship.hp > 0) {
+      ship.immobilized = false
+      if (ship.cloakReady) ship.cloaked = true
     }
   }
   combat.activeEmpireId =
@@ -233,7 +294,7 @@ export function combatRetreat(state: GameState) {
 export function closeCombat(state: GameState) {
   if (state.combat?.winnerEmpireId) {
     state.combat = null
-    state.phase = 'galaxy'
+    if (state.phase !== 'crisis') state.phase = 'galaxy'
   }
 }
 
@@ -304,7 +365,10 @@ function fleetBombardPower(state: GameState, fleet: Fleet) {
 export function combatBombard(state: GameState) {
   const combat = state.combat
   if (!combat || combat.winnerEmpireId) return
-  const colony = state.colonies.find((c) => c.starId === combat.starId && c.empireId !== state.playerEmpireId)
+  const selected = state.selectedPlanetId
+    ? state.colonies.find((c) => c.planetId === state.selectedPlanetId && c.empireId !== state.playerEmpireId)
+    : undefined
+  const colony = selected ?? state.colonies.find((c) => c.starId === combat.starId && c.empireId !== state.playerEmpireId)
   if (!colony) {
     combat.log.unshift('No enemy colony in this system.')
     return
@@ -329,7 +393,10 @@ export function combatInvade(state: GameState) {
     combat.log.unshift('Clear orbital defenders before invading.')
     return
   }
-  const colony = state.colonies.find((c) => c.starId === combat.starId && c.empireId !== state.playerEmpireId)
+  const selected = state.selectedPlanetId
+    ? state.colonies.find((c) => c.planetId === state.selectedPlanetId && c.empireId !== state.playerEmpireId)
+    : undefined
+  const colony = selected ?? state.colonies.find((c) => c.starId === combat.starId && c.empireId !== state.playerEmpireId)
   const fleet = state.fleets.find((f) => f.empireId === state.playerEmpireId && f.starId === combat.starId)
   if (!colony || !fleet) return
   const troops = fleet.ships.filter((s) => s.hullId !== 'scout' && s.hullId !== 'colony').length

@@ -1,5 +1,6 @@
 import { BIOME_DEFS } from '../data'
 import { biomeColonizable } from './events'
+import { riftLocked } from './invaders'
 import { vaultLocked } from './monsters'
 import { colonyAtStar, dist, empireById, fleetById, fleetFuel, fleetSpeed, logLine, planetById, starById } from './query'
 import type { GameState } from './types'
@@ -65,8 +66,16 @@ export function colonize(state: GameState, fleetId: string, planetId: string) {
     logLine(state, `${planet.name} needs higher Planetology to colonize.`)
     return
   }
+  if (planet.kind !== 'world' || !BIOME_DEFS[planet.biome].colonizable) {
+    logLine(state, `${planet.name} cannot support a colony.`)
+    return
+  }
   if (vaultLocked(state, planet.starId)) {
     logLine(state, 'The Ancient Guardian still seals Aether Vault.')
+    return
+  }
+  if (riftLocked(state, planet.starId)) {
+    logLine(state, 'The Invader Rift Portal must be collapsed before colonization.')
     return
   }
   const shipIndex = fleet.ships.findIndex((s) => s.hullId === 'colony')
@@ -88,6 +97,7 @@ export function colonize(state: GameState, fleetId: string, planetId: string) {
     storedProd: 0,
     food: 4,
     plagueTurns: 0,
+    governorId: null,
   })
   revealAround(state, empire.id, planet.starId, 24)
   logLine(state, `${empire.name} founded a colony on ${planet.name}.`)
