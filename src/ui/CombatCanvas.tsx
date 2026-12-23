@@ -18,6 +18,8 @@ export function CombatCanvas({ game, combat, assault, bombardPulse, invadePulse,
   const cellRef = useRef(onCell)
   const shipRef = useRef(onShip)
   const [bars, setBars] = useState<CombatBar[]>([])
+  const [floaters, setFloaters] = useState<{ id: number; text: string; x: number; y: number }[]>([])
+  const lastFx = useRef(0)
   cellRef.current = onCell
   shipRef.current = onShip
 
@@ -47,6 +49,17 @@ export function CombatCanvas({ game, combat, assault, bombardPulse, invadePulse,
   }, [game, combat, assault])
 
   useEffect(() => {
+    const fx = combat?.lastFx
+    if (!fx || fx.seq === lastFx.current || !fx.label) return
+    lastFx.current = fx.seq
+    const bar = bars.find((b) => b.id === fx.toId)
+    const id = fx.seq
+    setFloaters((prev) => [...prev, { id, text: fx.label, x: bar?.x ?? 120, y: bar?.y ?? 80 }])
+    const t = window.setTimeout(() => setFloaters((prev) => prev.filter((f) => f.id !== id)), 900)
+    return () => window.clearTimeout(t)
+  }, [combat?.lastFx, bars])
+
+  useEffect(() => {
     if (bombardPulse > 0) viewRef.current?.playBombard()
   }, [bombardPulse])
 
@@ -63,6 +76,9 @@ export function CombatCanvas({ game, combat, assault, bombardPulse, invadePulse,
             <div className="hp"><i style={{ width: `${Math.max(0, (bar.hp / bar.maxHp) * 100)}%` }} /></div>
             <div className="sh"><i style={{ width: `${bar.maxShields ? (bar.shields / bar.maxShields) * 100 : 0}%` }} /></div>
           </div>
+        ))}
+        {floaters.map((f) => (
+          <div key={f.id} className="dmg-float" style={{ transform: `translate(${f.x}px, ${f.y - 18}px)` }}>{f.text}</div>
         ))}
       </div>
     </>

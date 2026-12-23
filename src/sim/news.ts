@@ -1,9 +1,21 @@
 import { MILESTONES, type MilestoneId } from '../data'
+import { pushSummary } from './summary'
 import type { GameState, NewsChoice, NewsItem } from './types'
 
-export function enqueueNews(state: GameState, item: NewsItem) {
+const MAJOR_MILESTONES = new Set<MilestoneId>([
+  'warDeclared',
+  'monsterSighting',
+  'vaultConquered',
+  'councilCalled',
+  'riftOpened',
+  'riftRaid',
+  'crisisVictory',
+])
+
+export function enqueueNews(state: GameState, item: NewsItem, modal = true) {
   state.newsLog.unshift(item)
   if (state.newsLog.length > 60) state.newsLog.length = 60
+  if (!modal) return
   if (!state.pendingNews) state.pendingNews = item
   else state.newsQueue.push(item)
 }
@@ -11,7 +23,7 @@ export function enqueueNews(state: GameState, item: NewsItem) {
 export function pushMilestone(
   state: GameState,
   id: MilestoneId,
-  extra?: { body?: string; impact?: string; onceKey?: string },
+  extra?: { body?: string; impact?: string; onceKey?: string; starId?: string },
 ) {
   const key = extra?.onceKey ?? id
   const repeating =
@@ -28,7 +40,7 @@ export function pushMilestone(
   }
   if (!state.milestones.includes(key)) state.milestones.push(key)
   const def = MILESTONES[id]
-  enqueueNews(state, {
+  const item: NewsItem = {
     id: `news-${state.nextId++}`,
     turn: state.turn,
     kind: 'milestone',
@@ -39,7 +51,13 @@ export function pushMilestone(
     impact: extra?.impact ?? def.impact,
     choices: [],
     resolved: true,
-  })
+  }
+  const modal = MAJOR_MILESTONES.has(id)
+  enqueueNews(state, item, modal)
+  if (!modal && id !== 'campaignOpen') {
+    const kind = id === 'spyBreakthrough' || id === 'spyCaptured' ? 'spy' : id === 'firstContact' ? 'diplo' : 'other'
+    pushSummary(state, kind, def.title, { starId: extra?.starId ?? null, open: id === 'firstContact' ? 'system' : null })
+  }
 }
 
 export function pushEventNews(
@@ -51,18 +69,24 @@ export function pushEventNews(
   impact: string,
   choices: NewsChoice[] = [],
 ) {
-  enqueueNews(state, {
-    id: `news-${state.nextId++}`,
-    turn: state.turn,
-    kind: 'event',
-    sourceId,
-    title,
-    ticker,
-    body,
-    impact,
-    choices,
-    resolved: choices.length === 0,
-  })
+  const modal = choices.length > 0
+  enqueueNews(
+    state,
+    {
+      id: `news-${state.nextId++}`,
+      turn: state.turn,
+      kind: 'event',
+      sourceId,
+      title,
+      ticker,
+      body,
+      impact,
+      choices,
+      resolved: choices.length === 0,
+    },
+    modal,
+  )
+  if (!modal) pushSummary(state, 'event', title)
 }
 
 export function dismissNews(state: GameState) {

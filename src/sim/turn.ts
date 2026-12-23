@@ -11,11 +11,13 @@ import { tickEspionage } from './espionage'
 import { tickInvaders } from './invaders'
 import { tickLeaderUpkeep } from './leaders'
 import { tickMonsters } from './monsters'
+import { clearTurnSummary } from './summary'
 import type { GameState } from './types'
 
 export function endTurn(state: GameState) {
   if (state.phase !== 'galaxy') return
   if (state.pendingNews && state.pendingNews.choices.length > 0 && !state.pendingNews.resolved) return
+  clearTurnSummary(state)
   const player = empireById(state, state.playerEmpireId)
   for (const colony of state.colonies.filter((c) => c.empireId === player.id)) tickColony(state, colony)
   tickResearch(state, player.id)

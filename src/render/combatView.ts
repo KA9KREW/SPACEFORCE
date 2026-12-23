@@ -151,7 +151,6 @@ export function createCombatView(
   }
 
   function paintGrid() {
-    const selected = combat?.ships.find((s) => s.id === combat?.selectedShipId)
     for (const [key, mesh] of cellMeshes) {
       const [xs, ys] = key.split(',')
       const x = Number(xs)
@@ -163,17 +162,18 @@ export function createCombatView(
         mat.opacity = 0.22
         mat.color.set(0x7ef0ff)
       }
-      if (selected && selected.hp > 0) {
-        const dist = Math.abs(selected.x - x) + Math.abs(selected.y - y)
-        if (dist > 0 && dist <= selected.move && !selected.moved) {
-          mat.opacity = 0.2
+      const mover = combat?.ships.find((s) => s.id === combat?.activeShipId)
+      if (mover && mover.hp > 0 && mover.empireId === combat?.activeEmpireId) {
+        const dist = Math.abs(mover.x - x) + Math.abs(mover.y - y)
+        if (dist > 0 && dist <= mover.moveLeft) {
+          mat.opacity = 0.28 + Math.sin(performance.now() / 220) * 0.08
           mat.color.set(0x3ee0ff)
         }
       }
       const enemy = combat?.ships.find((s) => s.hp > 0 && s.x === x && s.y === y && s.empireId !== combat?.activeEmpireId)
-      if (enemy && selected && selected.empireId === combat?.activeEmpireId) {
-        const dist = Math.abs(selected.x - enemy.x) + Math.abs(selected.y - enemy.y)
-        if (dist <= selected.range) {
+      if (enemy && mover && mover.empireId === combat?.activeEmpireId) {
+        const dist = Math.abs(mover.x - enemy.x) + Math.abs(mover.y - enemy.y)
+        if (dist <= mover.range) {
           mat.opacity = 0.4 + Math.sin(performance.now() / 180) * 0.12
           mat.color.set(0xff4d5a)
         }
@@ -190,13 +190,18 @@ export function createCombatView(
       const mesh =
         ship.unitKind === 'invader' || ship.unitKind === 'rift'
           ? await loadInvaderMesh(ship.unitKind)
-          : ship.unitKind && ship.unitKind !== 'ship'
+          : ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'starbase'
             ? await loadMonsterMesh(ship.unitKind as 'guardian' | 'shard' | 'leviathan')
             : await loadShipMesh(ship.hullId, empire?.color ?? '#fff')
-      mesh.scale.setScalar(ship.unitKind === 'rift' ? 1.35 : ship.unitKind && ship.unitKind !== 'ship' ? 1.15 : 0.95)
+      const scale = ship.unitKind === 'rift' ? 1.35 : ship.unitKind === 'starbase' ? 1.05 : ship.unitKind && ship.unitKind !== 'ship' ? 1.15 : 0.95
+      mesh.scale.setScalar(scale)
+      mesh.userData.baseScale = scale
       mesh.position.set(ship.x, 0.42, ship.y)
+      mesh.userData.tx = ship.x
+      mesh.userData.tz = ship.y
       mesh.userData.baseY = 0.42
-      mesh.userData.monster = Boolean(ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'invader' && ship.unitKind !== 'rift')
+      mesh.userData.active = ship.id === combat?.activeShipId
+      mesh.userData.monster = Boolean(ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'starbase' && ship.unitKind !== 'invader' && ship.unitKind !== 'rift')
       mesh.userData.invader = ship.unitKind === 'invader' || ship.unitKind === 'rift'
       mesh.userData.cloaked = Boolean(ship.cloaked)
       mesh.rotation.y = ship.empireId === attackerId ? Math.PI / 2 : -Math.PI / 2
@@ -204,6 +209,15 @@ export function createCombatView(
       mesh.traverse((obj) => {
         obj.userData.shipId = ship.id
       })
+      if (mesh.userData.active) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.62, 0.035, 8, 24),
+          new THREE.MeshBasicMaterial({ color: 0x7ef0ff }),
+        )
+        ring.rotation.x = Math.PI / 2
+        ring.position.y = -0.28
+        mesh.add(ring)
+      }
       units.add(mesh)
       pickables.push(mesh)
     }
@@ -213,9 +227,17 @@ export function createCombatView(
     const geo = new THREE.BufferGeometry().setFromPoints([from, to])
     const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 }))
     fx.add(line)
-    vfx.push({ mesh: line, life: 0.28 })
+    vfx.push({ mesh: line, life: 0.32 })
+    const glow = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.045, from.distanceTo(to), 6),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55 }),
+    )
+    glow.position.copy(from).lerp(to, 0.5)
+    glow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize())
+    fx.add(glow)
+    vfx.push({ mesh: glow, life: 0.28 })
     const flash = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 8, 8),
+      new THREE.SphereGeometry(0.18, 8, 8),
       new THREE.MeshBasicMaterial({ color: 0xffffff }),
     )
     flash.position.copy(to)
@@ -231,7 +253,25 @@ export function createCombatView(
     bolt.position.copy(from)
     fx.add(bolt)
     const vel = to.clone().sub(from).multiplyScalar(2.4)
-    vfx.push({ mesh: bolt, life: 0.45, vel })
+    vfx.push({ mesh: bolt, life: 0.5, vel })
+    const trail = new THREE.Mesh(
+      new THREE.SphereGeometry(0.04, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0.7 }),
+    )
+    trail.position.copy(from)
+    fx.add(trail)
+    vfx.push({ mesh: trail, life: 0.42, vel: vel.clone().multiplyScalar(0.82) })
+  }
+
+  function spawnShieldRipple(at: THREE.Vector3) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.34, 18),
+      new THREE.MeshBasicMaterial({ color: 0x7ef0ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    )
+    ring.position.copy(at)
+    ring.rotation.x = -Math.PI / 2
+    fx.add(ring)
+    vfx.push({ mesh: ring, life: 0.4 })
   }
 
   function ensurePlanet(game: GameState, starId: string) {
@@ -342,9 +382,24 @@ export function createCombatView(
     tickStarfield(starfield, t)
     if (planet) tickPlanet(planet, 0.016)
     units.children.forEach((c) => {
+      const tx = (c.userData.tx as number | undefined) ?? c.position.x
+      const tz = (c.userData.tz as number | undefined) ?? c.position.z
+      const dx = tx - c.position.x
+      const dz = tz - c.position.z
+      if (Math.hypot(dx, dz) > 0.01) {
+        c.position.x += dx * 0.12
+        c.position.z += dz * 0.12
+        c.rotation.y = Math.atan2(dx, dz)
+        c.userData.thrust = 1
+      } else {
+        c.userData.thrust = 0
+      }
       if (c.userData.invader) tickInvader(c as THREE.Group, t)
       else if (c.userData.monster) tickMonster(c as THREE.Group, t)
       else tickShip(c as THREE.Group, t)
+      if (c.userData.active) {
+        c.scale.setScalar((c.userData.baseScale as number | undefined) ?? c.scale.x)
+      }
     })
     if (rift) tickInvader(rift, t)
     defenses.rotation.y += 0.004
@@ -371,32 +426,42 @@ export function createCombatView(
       combat = next
       assault = null
       if (!prev || prev.width !== next.width) buildGrid(next.width, next.height)
-      void rebuildUnits(game, next.ships, next.attackerEmpireId)
-      ensurePlanet(game, next.starId)
-      if (prev) {
+      const sameRoster =
+        prev &&
+        prev.ships.length === next.ships.length &&
+        prev.ships.every((s, i) => s.id === next.ships[i]?.id && (s.hp > 0) === (next.ships[i]!.hp > 0))
+      if (!sameRoster) void rebuildUnits(game, next.ships, next.attackerEmpireId)
+      else {
         for (const ship of next.ships) {
-          const before = prev.ships.find((s) => s.id === ship.id)
-          if (before && (ship.hp < before.hp || ship.shields < before.shields)) {
-            const attacker = next.ships.find((s) => s.fired && s.empireId !== ship.empireId) ?? next.ships[0]
-            if (attacker) {
-              spawnBeam(
-                new THREE.Vector3(attacker.x, 0.5, attacker.y),
-                new THREE.Vector3(ship.x, 0.5, ship.y),
-                ship.hp <= 0 ? 0xff8844 : 0x7ef0ff,
-              )
-            }
-            if (ship.hp <= 0) {
-              const burst = new THREE.Points(
-                new THREE.BufferGeometry().setAttribute(
-                  'position',
-                  new THREE.BufferAttribute(new Float32Array(Array.from({ length: 60 }, () => (Math.random() - 0.5) * 1.4)), 3),
-                ),
-                new THREE.PointsMaterial({ color: 0xffaa55, size: 0.12 }),
-              )
-              burst.position.set(ship.x, 0.5, ship.y)
-              fx.add(burst)
-              vfx.push({ mesh: burst, life: 0.6 })
-            }
+          const mesh = units.children.find((c) => c.userData.shipId === ship.id)
+          if (!mesh) continue
+          mesh.userData.tx = ship.x
+          mesh.userData.tz = ship.y
+          mesh.userData.active = ship.id === next.activeShipId
+        }
+      }
+      ensurePlanet(game, next.starId)
+      const fxEvent = next.lastFx
+      if (fxEvent && fxEvent.seq !== (prev?.lastFx?.seq ?? 0) && fxEvent.kind !== 'move') {
+        const fromShip = next.ships.find((s) => s.id === fxEvent.fromId)
+        const toShip = next.ships.find((s) => s.id === fxEvent.toId)
+        if (fromShip && toShip) {
+          const from = new THREE.Vector3(fromShip.x, 0.5, fromShip.y)
+          const to = new THREE.Vector3(toShip.x, 0.5, toShip.y)
+          if (fxEvent.missile) spawnMissile(from, to)
+          else spawnBeam(from, to, fxEvent.kind === 'miss' ? 0x88a0b8 : fxEvent.kind === 'kill' ? 0xff8844 : 0x7ef0ff)
+          if (fxEvent.kind === 'shield') spawnShieldRipple(to)
+          if (fxEvent.kind === 'kill' || fxEvent.kind === 'hit') {
+            const burst = new THREE.Points(
+              new THREE.BufferGeometry().setAttribute(
+                'position',
+                new THREE.BufferAttribute(new Float32Array(Array.from({ length: 60 }, () => (Math.random() - 0.5) * 1.4)), 3),
+              ),
+              new THREE.PointsMaterial({ color: 0xffaa55, size: 0.12 }),
+            )
+            burst.position.copy(to)
+            fx.add(burst)
+            vfx.push({ mesh: burst, life: 0.6 })
           }
         }
       }
@@ -421,13 +486,17 @@ export function createCombatView(
         damage: 4,
         range: 3,
         move: 2,
+        moveLeft: 2,
         weapon: 'laser' as const,
+        mounts: [],
         unitKind: 'ship' as const,
         accuracy: 0.8,
         ecm: 0,
         armor: 0,
+        initiative: 20,
         moved: false,
         fired: false,
+        acted: false,
         cloaked: false,
         cloakReady: false,
         repair: 0,

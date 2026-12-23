@@ -20,7 +20,7 @@ export type Difficulty = 'easy' | 'normal' | 'hard'
 export type SliderKey = 'ship' | 'def' | 'ind' | 'eco' | 'tech'
 export type GamePhase = 'galaxy' | 'combat' | 'assault' | 'victory' | 'defeat' | 'council' | 'crisis'
 export type TreatyKind = 'trade' | 'nap' | 'war' | 'peace'
-export type UnitKind = 'ship' | MonsterKind | InvaderUnitKind
+export type UnitKind = 'ship' | 'starbase' | MonsterKind | InvaderUnitKind
 export type EmpireKind = FactionId | 'remnant' | 'guardian' | 'monster' | 'invader'
 
 export type Sliders = Record<SliderKey, number>
@@ -137,6 +137,25 @@ export type Empire = {
   bonuses: RaceBonuses
 }
 
+export type CombatMount = {
+  id: ComponentId
+  name: string
+  damage: number
+  range: number
+  missile: boolean
+  fired: boolean
+}
+
+export type CombatFx = {
+  seq: number
+  kind: 'hit' | 'miss' | 'shield' | 'kill' | 'move'
+  fromId: string
+  toId: string
+  damage: number
+  missile: boolean
+  label: string
+}
+
 export type CombatShip = {
   id: string
   shipId: string
@@ -153,12 +172,16 @@ export type CombatShip = {
   damage: number
   range: number
   move: number
+  moveLeft: number
   weapon: ComponentId
+  mounts: CombatMount[]
   accuracy: number
   ecm: number
   armor: number
+  initiative: number
   moved: boolean
   fired: boolean
+  acted: boolean
   cloaked: boolean
   cloakReady: boolean
   repair: number
@@ -176,10 +199,29 @@ export type CombatState = {
   ships: CombatShip[]
   activeEmpireId: string
   selectedShipId: string | null
+  activeShipId: string | null
+  targetShipId: string | null
+  initiativeOrder: string[]
+  round: number
   log: string[]
   winnerEmpireId: string | null
   playerInvolved: boolean
   riftBattle: boolean
+  lastFx: CombatFx | null
+  fxSeq: number
+}
+
+export type TurnSummaryKind = 'build' | 'ship' | 'tech' | 'fleet' | 'colony' | 'spy' | 'event' | 'diplo' | 'other'
+
+export type TurnSummaryItem = {
+  id: string
+  kind: TurnSummaryKind
+  text: string
+  starId: string | null
+  planetId: string | null
+  colonyId: string | null
+  fleetId: string | null
+  open: 'surface' | 'tech' | 'system' | 'fleets' | null
 }
 
 export type AssaultState = {
@@ -285,6 +327,9 @@ export type GameState = {
   newsQueue: NewsItem[]
   pendingNews: NewsItem | null
   firedEvents: string[]
+  lastMajorEventTurn: number
+  eventCooldown: number
+  turnSummary: TurnSummaryItem[]
   milestones: string[]
   ancientVaultStarId: string | null
   guardianDefeated: boolean
@@ -302,6 +347,7 @@ export type Command =
   | { type: 'queueBuilding'; colonyId: string; buildingId: BuildingId }
   | { type: 'queueShip'; colonyId: string; designId: string }
   | { type: 'cancelQueue'; colonyId: string; index: number }
+  | { type: 'rushBuild'; colonyId: string }
   | { type: 'setResearch'; techId: string }
   | { type: 'saveDesign'; design: ShipDesign }
   | { type: 'moveFleet'; fleetId: string; starId: string }
@@ -309,10 +355,16 @@ export type Command =
   | { type: 'terraform'; colonyId: string }
   | { type: 'endTurn' }
   | { type: 'combatSelect'; shipId: string | null }
+  | { type: 'combatTarget'; shipId: string | null }
   | { type: 'combatMove'; shipId: string; x: number; y: number }
-  | { type: 'combatFire'; shipId: string; targetId: string }
+  | { type: 'combatFire'; shipId: string; targetId: string; mountIndex?: number }
+  | { type: 'combatFireAll'; shipId: string; targetId: string }
+  | { type: 'combatSpecial'; shipId: string; targetId?: string }
+  | { type: 'combatWait' }
+  | { type: 'combatDone' }
   | { type: 'combatEndTurn' }
   | { type: 'combatRetreat' }
+  | { type: 'dismissSummary' }
   | { type: 'assaultBombard' }
   | { type: 'assaultInvade' }
   | { type: 'assaultLeave' }

@@ -134,8 +134,8 @@ export function spawnRoamingMonster(state: GameState, kind: MonsterKind) {
 }
 
 export function tickMonsters(state: GameState) {
-  if (state.turn === 5 && state.monstersSpawned < 1) spawnRoamingMonster(state, 'shard')
-  if (state.turn === 9 && state.monstersSpawned < 2) spawnRoamingMonster(state, 'leviathan')
+  if (state.turn === 12 && state.monstersSpawned < 1) spawnRoamingMonster(state, 'shard')
+  if (state.turn === 18 && state.monstersSpawned < 2) spawnRoamingMonster(state, 'leviathan')
 
   for (const fleet of state.fleets) {
     if (fleet.empireId !== MONSTER_EMPIRE_ID) continue

@@ -1,5 +1,5 @@
 import { generateGame } from './galaxy'
-import { cancelQueue, queueBuilding, setSlider, terraformColony } from './colony'
+import { cancelQueue, queueBuilding, rushBuild, setSlider, terraformColony } from './colony'
 import { colonize, moveFleet } from './fleet'
 import { setResearch } from './research'
 import { queueShip, refitFleet, saveDesign } from './ships'
@@ -7,12 +7,17 @@ import {
   autoResolveCombat,
   closeCombat,
   combatBombard,
+  combatDone,
   combatEndTurn,
   combatFire,
+  combatFireAll,
   combatInvade,
   combatMove,
   combatRetreat,
   combatSelect,
+  combatSpecial,
+  combatTarget,
+  combatWait,
 } from './combat'
 import { assaultBombard, assaultInvade, assaultLeave, beginAssault, maybeOfferAssault } from './assault'
 import { applyDiplomacy, callCouncil } from './diplomacy'
@@ -20,6 +25,7 @@ import { applyNewsChoice } from './events'
 import { setCounterIntel, setSpyNetwork } from './espionage'
 import { assignAdmiral, assignGovernor, dismissLeader, emptyCrisis, emptyEspionage, hireLeader, makeLeaderPool } from './leaders'
 import { dismissNews } from './news'
+import { dismissSummary } from './summary'
 import { cloneState } from './ids'
 import { endTurn } from './turn'
 import { bonusesFromTraits, FACTION_BY_ID } from '../data'
@@ -61,6 +67,9 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'cancelQueue':
       cancelQueue(next, command.colonyId, command.index)
       break
+    case 'rushBuild':
+      rushBuild(next, command.colonyId)
+      break
     case 'setResearch':
       setResearch(next, command.techId)
       break
@@ -82,14 +91,32 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'combatSelect':
       combatSelect(next, command.shipId)
       break
+    case 'combatTarget':
+      combatTarget(next, command.shipId)
+      break
     case 'combatMove':
       combatMove(next, command.shipId, command.x, command.y)
       break
     case 'combatFire':
-      combatFire(next, command.shipId, command.targetId)
+      combatFire(next, command.shipId, command.targetId, command.mountIndex)
+      break
+    case 'combatFireAll':
+      combatFireAll(next, command.shipId, command.targetId)
+      break
+    case 'combatSpecial':
+      combatSpecial(next, command.shipId, command.targetId)
+      break
+    case 'combatWait':
+      combatWait(next)
+      break
+    case 'combatDone':
+      combatDone(next)
       break
     case 'combatEndTurn':
       combatEndTurn(next)
+      break
+    case 'dismissSummary':
+      dismissSummary(next)
       break
     case 'combatRetreat':
       combatRetreat(next)
@@ -156,7 +183,19 @@ export function applyCommand(state: GameState, command: Command): GameState {
 
 export function dismissCombat(state: GameState): GameState {
   const next = cloneState(state)
+  const starId = next.combat?.starId ?? null
+  const winner = next.combat?.winnerEmpireId ?? null
   closeCombat(next)
+  if (winner === next.playerEmpireId && starId) {
+    const colony = next.colonies.find((c) => c.starId === starId && c.empireId !== next.playerEmpireId)
+    const fleet = next.fleets.find((f) => f.empireId === next.playerEmpireId && f.starId === starId)
+    if (colony && fleet) {
+      next.selectedStarId = starId
+      next.selectedPlanetId = colony.planetId
+      beginAssault(next, fleet.id, colony.planetId)
+      return next
+    }
+  }
   maybeOfferAssault(next)
   return next
 }
@@ -191,6 +230,9 @@ export function deserializeGame(raw: string): GameState {
   parsed.newsQueue ??= []
   parsed.pendingNews ??= null
   parsed.firedEvents ??= []
+  parsed.lastMajorEventTurn ??= 0
+  parsed.eventCooldown ??= 0
+  parsed.turnSummary ??= []
   parsed.milestones ??= []
   parsed.ancientVaultStarId ??= parsed.stars.find((s) => s.ancientVault)?.id ?? null
   parsed.guardianDefeated ??= false
@@ -225,6 +267,12 @@ export function deserializeGame(raw: string): GameState {
   }
   if (parsed.combat) {
     parsed.combat.riftBattle ??= false
+    parsed.combat.activeShipId ??= parsed.combat.selectedShipId
+    parsed.combat.targetShipId ??= null
+    parsed.combat.initiativeOrder ??= parsed.combat.ships.map((s) => s.id)
+    parsed.combat.round ??= 1
+    parsed.combat.lastFx ??= null
+    parsed.combat.fxSeq ??= 0
     parsed.combat.ships = parsed.combat.ships.map((ship) => ({
       ...ship,
       unitKind: ship.unitKind ?? 'ship',
@@ -237,6 +285,10 @@ export function deserializeGame(raw: string): GameState {
       tractor: ship.tractor ?? false,
       immobilized: ship.immobilized ?? false,
       firstStrike: ship.firstStrike ?? false,
+      moveLeft: ship.moveLeft ?? ship.move,
+      mounts: ship.mounts ?? [],
+      initiative: ship.initiative ?? ship.move * 10,
+      acted: ship.acted ?? false,
     }))
   }
   if (parsed.assault) parsed.assault.planetaryShield ??= 0

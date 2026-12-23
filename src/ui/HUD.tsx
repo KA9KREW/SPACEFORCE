@@ -7,6 +7,8 @@ export type ActivePanel =
   | null
   | 'system'
   | 'planets'
+  | 'fleets'
+  | 'surface'
   | 'tech'
   | 'design'
   | 'diplomacy'
@@ -23,6 +25,7 @@ type Props = {
   onPanel: (panel: ActivePanel) => void
   onMuteSfx: () => void
   onMuteMusic: () => void
+  onSurface: () => void
   sfxMuted: boolean
   musicMuted: boolean
   blitz?: {
@@ -42,6 +45,7 @@ export function HUD({
   onPanel,
   onMuteSfx,
   onMuteMusic,
+  onSurface,
   sfxMuted,
   musicMuted,
   blitz,
@@ -85,11 +89,12 @@ export function HUD({
         ) : null}
       </div>
       {activePanel === 'system' ? (
-        <ColonyPanel state={state} dispatch={dispatch} onClose={() => onPanel(null)} />
+        <ColonyPanel state={state} dispatch={dispatch} onClose={() => onPanel(null)} onSurface={onSurface} />
       ) : null}
       <nav className={`cmd-bar ${activePanel && activePanel !== 'system' ? 'cmd-hidden' : ''}`}>
         <div className="cmd-scroll">
           <button className={`btn ${activePanel === 'planets' ? 'primary' : ''}`} onClick={() => toggle('planets')}>Planets</button>
+          <button className={`btn ${activePanel === 'fleets' ? 'primary' : ''}`} onClick={() => toggle('fleets')}>Fleets</button>
           <button className={`btn ${activePanel === 'tech' ? 'primary' : ''}`} onClick={() => toggle('tech')}>Tech</button>
           <button className={`btn ${activePanel === 'design' ? 'primary' : ''}`} onClick={() => toggle('design')}>Design</button>
           <button className={`btn ${activePanel === 'diplomacy' || activePanel === 'espionage' ? 'primary' : ''}`} onClick={() => toggle('diplomacy')}>Races</button>

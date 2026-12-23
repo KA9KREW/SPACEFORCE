@@ -1,6 +1,7 @@
 import { BIOME_DEFS, BUILDING_BY_ID, HULL_BY_ID, SIZE_MAX_POP } from '../data'
 import type { BuildingId } from '../data'
 import { colonyById, empireById, factionBonuses, governorBonus, logLine, lowGPenalty, planetById, planetYield } from './query'
+import { pushSummary } from './summary'
 import { techEffects } from './techEffects'
 import type { Colony, GameState, SliderKey, Sliders } from './types'
 
@@ -71,6 +72,40 @@ export function cancelQueue(state: GameState, colonyId: string, index: number) {
   const colony = colonyById(state, colonyId)
   if (colony.empireId !== state.playerEmpireId) return
   colony.queue.splice(index, 1)
+}
+
+export function colonyBuildRate(state: GameState, colony: Colony) {
+  const out = colonyOutput(state, colony)
+  return out.industry * ((colony.sliders.ship + colony.sliders.def) / 100)
+}
+
+export function queueTurnsLeft(state: GameState, colony: Colony, index = 0): number {
+  const item = colony.queue[index]
+  if (!item) return 0
+  const rate = colonyBuildRate(state, colony)
+  if (rate <= 0.05) return 99
+  let remaining = item.remaining
+  if (index === 0) remaining = Math.max(0, remaining - colony.storedProd)
+  return Math.max(1, Math.ceil(remaining / rate))
+}
+
+export function rushCost(colony: Colony): number {
+  const item = colony.queue[0]
+  if (!item) return 0
+  return Math.max(4, Math.ceil(item.remaining * 2))
+}
+
+export function rushBuild(state: GameState, colonyId: string) {
+  const colony = colonyById(state, colonyId)
+  if (colony.empireId !== state.playerEmpireId) return
+  const item = colony.queue[0]
+  if (!item) return
+  const empire = empireById(state, colony.empireId)
+  const cost = rushCost(colony)
+  if (empire.treasury < cost) return
+  empire.treasury -= cost
+  colony.queue.shift()
+  completeItem(state, colony, item)
 }
 
 export function colonyOutput(state: GameState, colony: Colony) {
@@ -167,6 +202,14 @@ function completeItem(
     if (item.id === 'factory') colony.factories += 1
     if (item.id === 'robotic') colony.factories += 2
     logLine(state, `${empireById(state, colony.empireId).name} completed ${BUILDING_BY_ID[item.id].name} at ${starName(state, colony.starId)}.`)
+    if (colony.empireId === state.playerEmpireId) {
+      pushSummary(state, 'build', `${BUILDING_BY_ID[item.id].name} completed on ${planetById(state, colony.planetId).name}`, {
+        starId: colony.starId,
+        planetId: colony.planetId,
+        colonyId: colony.id,
+        open: 'surface',
+      })
+    }
     return
   }
   spawnShip(state, colony, item.designId)
@@ -207,4 +250,13 @@ function spawnShip(state: GameState, colony: Colony, designId: string) {
     unitKind: 'ship',
   })
   logLine(state, `${empire.name} launched a ${design.name} at ${starName(state, colony.starId)}.`)
+  if (colony.empireId === state.playerEmpireId) {
+    pushSummary(state, 'ship', `${design.name} launched at ${starName(state, colony.starId)}`, {
+      starId: colony.starId,
+      planetId: colony.planetId,
+      colonyId: colony.id,
+      fleetId: fleet.id,
+      open: 'fleets',
+    })
+  }
 }
