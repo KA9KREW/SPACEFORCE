@@ -1,51 +1,153 @@
 # SpaceForce architecture
 
-SpaceForce is a Vite + React + Three.js 4X slice. Keep the four source lanes isolated so Cursor edits stay local.
+Verified against `main` at `d4c599d22cdd1a597979f7fea5066cfc94a25892`. SpaceForce is a Vite + React + Three.js 4X. Keep source lanes isolated so edits stay local.
+
+## High-level data flow
+
+```
+UI (React overlays)
+  dispatch(Command) ──► applyCommand / applyCommandAs   [src/sim/game.ts]
+                              │
+                              ▼
+                     GameState (JSON, rngState)
+                              │
+          ┌───────────────────┼───────────────────┐
+          ▼                   ▼                   ▼
+   galaxy / combat      React HUD/modals     audio buses
+   Three.js views       read GameState       sfx + music
+          │
+          ▼
+   save: localStorage spaceforce-save-v1
+   PvP: src/net WebSocket ──► worker/ Durable Objects (optional)
+```
+
+1. `createGame(options)` in `src/sim/game.ts` → `generateGame` in `src/sim/galaxy.ts`.
+2. Player issues `Command`s (sliders, queues, fleet orders, research, designs, combat, assault, diplomacy, spies, leaders, stellar converter).
+3. `endTurn` (`src/sim/turn.ts`) ticks player colonies/research/leaders/spies, runs AI, freighters, fleets, monsters, invaders, then combat/assault, diplomacy, plagues, events.
+4. If the player is in a fight, `phase` becomes `combat` or `assault` until resolved. Other phases: `galaxy`, `victory`, `defeat`, `council`, `crisis`.
+5. Tactical combat is a nested `CombatState` on `GameState` (22×14). UI `CombatCanvas` drives `src/render/combatView.ts`. Assault uses `PlanetaryAssaultCinema`. Stellar Converter uses `pendingStellarCinema` + `StellarConverterCinema`.
+6. React never talks to WebGL directly except through canvas host components (`GalaxyCanvas`, `CombatCanvas`, `ShipPreview3D`, `PlanetPreview`).
+7. Saves: `serializeGame` / `deserializeGame`. RNG: mulberry32 in `src/sim/rng.ts`; only `rngState` advances chance.
+8. Blitz PvP: client `src/sim/blitz.ts` + `src/net/*`. Authoritative rooms live in `worker/src/matchRoom.ts`. Without `VITE_PVP_API_URL`, Daily/Hotseat/AI/Caster still run locally.
 
 ## Lanes
 
-| Lane | Path | May import | Must not import |
+| Lane | Path | Files | May import | Must not import |
+| --- | --- | --- | --- | --- |
+| Data | `src/data/` | 18 | nothing from sim/render/ui | React, Three.js |
+| Sim | `src/sim/` | 31 | `src/data/` | React, Three.js, DOM |
+| Render | `src/render/` | 19 | `src/data/`, sim types | React UI state |
+| UI | `src/ui/` + `src/App.tsx` | 45 UI files | all of the above | direct game-rule mutation |
+| Audio | `src/audio/` | 2 | nothing from sim | game rules |
+| Net | `src/net/` | 5 | sim types | game rules |
+| Planet re-export | `src/three/planetMesh.ts` | 1 | render planet mesh | — |
+| Worker | `worker/` | 7 | `src/sim`, `src/data` | browser DOM |
+
+## Key files
+
+### Data (`src/data/`)
+
+`assets.json`, `factions.ts`, `traits.ts`, `leaders.ts`, `stars.ts`, `biomes.ts` (biomes + specials + gravity), `buildings.ts`, `hulls.ts`, `components.ts`, `techs.ts`, `techUnlocks.ts`, `events.ts`, `news.ts`, `monsters.ts`, `invaders.ts`, `espionage.ts`, `demoBlitzReplay.json`, `index.ts`.
+
+### Sim (`src/sim/`)
+
+`types.ts` (`GameState`, `Command`), `game.ts` (`createGame`, `applyCommand`, save hydrate), `galaxy.ts`, `turn.ts`, `colony.ts`, `fleet.ts`, `combat.ts` (22×14), `assault.ts`, `stellar.ts`, `design.ts`, `ships.ts`, `research.ts`, `ai.ts`, `diplomacy.ts`, `espionage.ts`, `leaders.ts`, `monsters.ts`, `invaders.ts`, `events.ts`, `news.ts`, `cutscenes.ts`, `summary.ts`, `blitz.ts`, `glicko2.ts`, `replay.ts`, `rng.ts`, `query.ts`, `index.ts`.
+
+### Render (`src/render/`)
+
+`galaxyView.ts` strategic scene. `combatView.ts` 22×14 arena. `planetMesh.ts` PBR worlds. `weaponFx.ts` ship/planetary FX. `stellarCinema.ts` planet-killer. `assets.ts` GLB loader (Meshopt). `ships.ts` procedural chassis. `postfx.ts` AgX + half-float bloom (`EffectComposer` + `UnrealBloomPass` + `OutputPass`). Also `planetPreview.ts`, `shipPreview.ts`, `planets.ts`, `monsters.ts`, `invaders.ts`, `starfield.ts`, `nebula.ts`, `lighting.ts`, `labels.ts`, `pointerTap.ts`.
+
+### UI (`src/ui/`)
+
+Shell: `HUD.tsx`, `MainMenu.tsx`, `NewGame.tsx`, `GalaxyCanvas.tsx`, `CombatCanvas.tsx`, `CombatHUD.tsx`. Colony: `ColonySurfaceModal.tsx`, `ColonySurfaceView.tsx`, `ColonizeModal.tsx`. Cinemas: `PlanetaryAssaultCinema.tsx`, `StellarConverterCinema.tsx`, `TechCutsceneModal.tsx`, `ColonyFoundingCutscene.tsx`, `EndingOverlay.tsx`, `NewsModal.tsx`. Meta: `ShipDesigner.tsx`, `TechModal.tsx`, `PvpHub.tsx`, `ReplayCaster.tsx`, `SaveLoad.tsx`, `InstallPrompt.tsx`, `fullscreen.ts`, `publicUrl.ts`.
+
+### Audio / net / worker
+
+- `src/audio/sfx.ts`, `src/audio/music.ts`
+- `src/net/config.ts`, `api.ts`, `socket.ts`, `identity.ts`, `local.ts`
+- `worker/src/index.ts`, `matchRoom.ts`, `matchmaker.ts`, `env.ts`, `wrangler.toml`, `migrations/0001_init.sql`
+
+## `public/` asset map
+
+`public/` is ~27 MB. Loader paths in `src/data/assets.json` are **relative to the site root** (no leading slash). Runtime prefixes `import.meta.env.BASE_URL`.
+
+### 3D models — 32 `.glb`
+
+**`public/models/` (9)** — generic hulls + starbase, camelCase where needed:
+
+`scout.glb`, `colony.glb`, `outpost.glb`, `destroyer.glb`, `cruiser.glb`, `battleship.glb`, `titan.glb`, `doomStar.glb`, `starbase.glb`
+
+**`public/assets/models/` (23)** — kebab-case:
+
+- Faction flagships: `{aetheri,varkhul,kith,ferrum,lumen}-{cruiser,titan}.glb` (10)
+- Support: `battlestation.glb`, `star-fortress.glb`, `troop-transport.glb`, `freighter.glb`, `strike-fighter.glb`
+- Monsters: `orion-guardian.glb`, `space-crystal.glb`, `space-dragon.glb`, `space-eel.glb`, `space-amoeba.glb`
+- Invaders: `invader-raider.glb`, `invader-cruiser.glb`, `invader-dreadnought.glb`
+
+Notes:
+
+- `assets.json` maps `invaders.rift` → `assets/models/invaders/rift.glb`. That file is **not** in the repo; `loadInvaderMesh('rift')` falls back to `createRiftMesh()`.
+- `assets.json` maps `planets.*` → `assets/models/planets/*.glb`. That directory is **not** in the repo. Live planets use `planetMaps` WebP + `createAaaPlanetMesh`. GLB load is only a catch fallback, then procedural `createPlanetMesh`.
+- Pack notes: `public/assets/models/README.md` (`KHR_mesh_quantization` + `EXT_texture_webp`).
+
+### Painted 2D — WebP
+
+| Directory | Count | Size | Naming |
 | --- | --- | --- | --- |
-| Data | `src/data/` | nothing from sim/render/ui | React, Three.js |
+| `public/assets/portraits/species/` | 7 | 512×512 | `{factionId}.webp` including `custom.webp` |
+| `public/assets/portraits/leaders/` | 10 | 512×512 | `{leader-id}.webp` matching `LEADERS[].id` |
+| `public/assets/colony/biomes/` | 8 | 1280×720 | `arid`, `barren`, `desert`, `ocean`, `terran`, `toxic`, `tundra`, `volcanic` |
+| `public/assets/colony/sprites/` | 18 | 512×512 | camelCase building ids; orbital exception `star-fortress.webp` |
+| `public/assets/armies/` | 8 | 384×384 | `{faction}-marine.webp` + `assault-tank.webp` + `battle-bot.webp` |
+| `public/assets/cutscenes/` | 4 | 1280×720 | `gnn-studio`, `council-chamber`, `ending-victory`, `ending-defeat` |
+| `public/assets/biomes/` | 9 | 1280×720 | planetscape plates + `title-backdrop.webp` |
+| `public/assets/planets/` | 10 | **1024×512** | equirectangular PBR: `terran`, `ocean`, `arid`, `tundra`, `barren`, `toxic`, `desert`, `volcanic`, `gasGiant`, `clouds` |
 
-Pass 6 adds MOO2 turn summaries, planet surface home screens, ship-by-ship tactical initiative, and a Web Audio music sequencer in `src/audio/music.ts`. Random events wait through a 10-turn grace period, then fire on a 12–18 turn cooldown.
+Biome → planet map aliases (`assets.json` `planetMaps`): `radiated`→`desert`, `inferno`→`volcanic`, `gas`→`gasGiant`, `asteroid`→`barren`.
 
-The ship designer now stores MOO2-style weapon banks, armor, battle computers, and a `chassisStyle` look on each `ShipDesign`. Legacy saves that only have `weapons: ComponentId[]` hydrate into banks on load.
+Colony biome aliases: `gaia`→`terran`, `swamp`→`toxic`, `inferno`→`volcanic`, `radiated`/`gas`/`asteroid`→`barren`.
 
-Techs, random events, GNN milestone copy, and monster stats live in `src/data/`. The sim owns research unlocks, the seeded event engine, news queues, vault placement, and monster movement.
-| Sim | `src/sim/` | `src/data/` | React, Three.js, DOM |
-| Render | `src/render/` | `src/data/`, `src/sim/` types | React UI state |
-| UI | `src/ui/`, `src/App.tsx` | all of the above | direct WebGL calls |
-| Audio | `src/audio/` | nothing from sim | game rules |
+`freighterFleet` has no colony sprite (empire pool, not a surface building). Custom armies reuse `terran-marine.webp`.
 
-`src/sim` is a pure, serializable reducer: `createGame` + `applyCommand`. RNG is mulberry32 with `rngState` stored on `GameState`. Saves are JSON in `localStorage`.
+Other `public/` files: `favicon.svg`, `manifest.webmanifest`.
 
-Pass 5 adds `src/sim/blitz.ts` (mirrored 1v1 galaxy, draft, simultaneous turns, empire score), `src/sim/glicko2.ts`, and `src/sim/replay.ts`. `src/net/` talks to the optional Cloudflare Worker in `worker/`. UI still only renders `GameState` and dispatches commands.
+## Rendering contract
 
-## Turn loop
+- Pin Three.js to `0.187.0`.
+- AgX tone mapping, exposure 1.05, pixel ratio capped at 2 (`src/render/postfx.ts`).
+- Look 1 loads Meshy hulls; Looks 2–4 use `createProceduralShip`. Alien Cruisers use faction cruiser mesh; Battleship/Titan/Doom Star use faction titan mesh.
+- Missing GLBs fall back to procedural meshes. Never assume a file exists without checking `public/`.
 
-1. Player issues commands (sliders, queues, fleet orders, research, designs).
-2. `endTurn` ticks player colonies/research, runs AI, moves fleets, then checks combat and assault.
-3. If the player is in a fight, `phase` becomes `combat` or `assault` until resolved.
+## Build, dev, GitHub Pages
 
-## Rendering
+```bash
+npm install
+npm run dev          # Vite, host true, port 5173, base /
+npm run typecheck    # tsc --noEmit -p tsconfig.app.json
+npm run lint         # oxlint
+npm run build        # tsc -b && vite build
+npm run preview      # serve dist
+npm run verify:pass5 # Blitz/Glicko/replay sim checks
+npm run typecheck:worker
+```
 
-`src/render/galaxyView.ts` owns the strategic WebGL scene. `combatView.ts` owns the 22×14 tactical grid, asteroid obstacles, and combat camera pan/zoom. Both use `WebGLRenderer` + AgX tone mapping and a half-float `EffectComposer` with `UnrealBloomPass` and `OutputPass`.
+Local URL: `http://127.0.0.1:5173/`. Phone on LAN: Vite `server.host: true`.
 
-Ships and planets are procedural by default. `src/data/assets.json` maps the eight MOO2 hulls plus `starbase` to Meshy `.glb` files under `public/models/`, faction-unique cruisers and titans plus monsters, invaders, orbital stations, transports, freighters, and strike fighters under `public/assets/models/`, orbital colony-sky sprites under `public/assets/colony/sprites/`, biome planetscapes to painted `.webp` files under `public/assets/biomes/`, and equirectangular PBR planet maps under `public/assets/planets/`. `src/render/planetMesh.ts` builds the 3D worlds used in tactical combat and planet preview. The loader resolves those paths against `import.meta.env.BASE_URL` so GitHub Pages hosting under `/SPACEFORCE/` still finds them. Look 1 loads the Meshy hull; Looks 2–4 keep the procedural chassis silhouettes. Alien factions use their cruiser mesh for Cruisers and their titan mesh for Battleships, Titans, and Doom Stars. Missing files fall back to procedural meshes.
+GitHub Pages (`.github/workflows/deploy-pages.yml`):
 
-## Meshy / gltf-transform workflow
+- Trigger: push to `main` or `workflow_dispatch`
+- Node 22, `npm ci && npm run build`
+- `GITHUB_ACTIONS` makes Vite `base` `/SPACEFORCE/`
+- Forwards repo variable `VITE_PVP_API_URL` into the build
+- Uploads `dist/` and deploys Pages → https://ka9krew.github.io/SPACEFORCE/
 
-1. Export a `.glb` from Meshy.
-2. Place hull files in `public/models/` (`scout.glb`, `doomStar.glb`, `starbase.glb`, …) and extra Meshy packs in `public/assets/models/`, optimized with `gltf-transform` (`meshopt` + WebP when KTX2 tools are unavailable).
-3. Confirm the path in `src/data/assets.json`.
-4. Reload. Missing files keep the composite fallback mesh.
-
-Do not commit raw multi-hundred-megabyte source meshes.
+Live PvP Worker deploy: `CLOUDFLARE_DEPLOY.md`. Until `VITE_PVP_API_URL` is set, production keeps offline Blitz/Caster.
 
 ## Cursor tips
 
-- Change balance in `src/data/*`, not in UI components.
-- Add rules in `src/sim/*` and cover them with commands.
+- Change balance in `src/data/*`, not UI components.
+- Add rules in `src/sim/*` and expose them as `Command`s.
 - Keep shaders and VFX in `src/render/*`.
-- UI should dispatch `Command` objects and read `GameState`.
+- UI dispatches `Command` and reads `GameState`.
+- Prefix every `public/` URL with `BASE_URL`.
+- Read `GAME_DESIGN_NOTES.md` before adding a system that already shipped.
