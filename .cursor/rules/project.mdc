@@ -1,0 +1,15 @@
+---
+description: SpaceForce sim/render/ui/data boundaries and Meshy asset workflow
+alwaysApply: true
+---
+
+# SpaceForce project rules
+
+- `src/sim/` is pure TypeScript. Never import React, Three.js, or DOM APIs there.
+- `src/data/` holds factions, lore, stars, biomes, specials, techs, buildings, hulls, components, and `assets.json`. Do not hardcode those catalogs in UI or sim logic.
+- `src/render/` owns Three.js scenes, shaders, GLTF loading, and VFX. It may read sim state but must not own game rules.
+- `src/ui/` dispatches `Command` objects through `applyCommand` and renders `GameState`. No simulation math in components beyond presentation.
+- Keep `GameState` JSON-serializable. Advance randomness only through the mulberry32 `rngState`.
+- Optional Meshy models live under `public/assets/models/` and are mapped in `src/data/assets.json`. Optimize with `gltf-transform` (`meshopt` + `ktx2`) before committing. Missing files must fall back to procedural meshes.
+- Pin Three.js to `0.187.x`. Use AgX tone mapping and half-float bloom (`EffectComposer` + `UnrealBloomPass` + `OutputPass`).
+- `src/audio/sfx.ts` owns procedural Web Audio. Keep it free of sim rules.
