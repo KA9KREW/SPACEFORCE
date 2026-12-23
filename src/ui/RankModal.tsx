@@ -12,7 +12,7 @@ const FALLBACK_BOARD: LeaderboardRow[] = [
 ]
 
 export function RankModal({ onClose }: Props) {
-  const identity = loadIdentity()
+  const [identity] = useState(() => loadIdentity())
   const [board, setBoard] = useState<LeaderboardRow[]>(FALLBACK_BOARD)
   const [balance, setBalance] = useState<BalanceRow[]>(
     FACTIONS.map((f) => ({ faction: f.id, wins: 0, losses: 0, games: 0, winRate: 0, avgTurns: 0 })),
@@ -57,43 +57,49 @@ export function RankModal({ onClose }: Props) {
         {!isLivePvpConfigured() ? (
           <p className="muted">Showing local rating. Deploy the Worker to fill the Top 100 and live faction telemetry.</p>
         ) : null}
-        <h3>Top 100 Global Leaderboard</h3>
-        <div className="table-wrap">
-          <table className="stat-table">
-            <thead>
-              <tr><th>#</th><th>Handle</th><th>Tier</th><th>Rating</th><th>W</th><th>L</th></tr>
-            </thead>
-            <tbody>
-              {board.slice(0, 100).map((row, i) => (
-                <tr key={row.id}>
-                  <td>{i + 1}</td>
-                  <td>{row.handle}</td>
-                  <td>{row.tier}</td>
-                  <td>{Math.round(row.glicko_rating)}</td>
-                  <td>{row.wins}</td>
-                  <td>{row.losses}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <h3>Faction Win-Rate Balance</h3>
-        <div className="table-wrap">
-          <table className="stat-table">
-            <thead>
-              <tr><th>Faction</th><th>Win %</th><th>Games</th><th>Avg Turns</th></tr>
-            </thead>
-            <tbody>
-              {balance.map((row) => (
-                <tr key={row.faction}>
-                  <td>{row.faction}</td>
-                  <td>{Math.round(row.winRate * 100)}%</td>
-                  <td>{row.games}</td>
-                  <td>{row.avgTurns.toFixed(1)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="rank-tables">
+          <section>
+            <h3>Top 100 Global Leaderboard</h3>
+            <div className="table-wrap">
+              <table className="stat-table">
+                <thead>
+                  <tr><th>#</th><th>Handle</th><th>Tier</th><th>Rating</th><th>W</th><th>L</th></tr>
+                </thead>
+                <tbody>
+                  {board.slice(0, 100).map((row, i) => (
+                    <tr key={row.id}>
+                      <td>{i + 1}</td>
+                      <td>{row.handle}</td>
+                      <td>{row.tier}</td>
+                      <td>{Math.round(row.glicko_rating)}</td>
+                      <td>{row.wins}</td>
+                      <td>{row.losses}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
+            <h3>Faction Win-Rate Balance</h3>
+            <div className="table-wrap balance-wrap">
+              <table className="stat-table">
+                <thead>
+                  <tr><th>Faction</th><th>Win %</th><th>Games</th><th>Avg Turns</th></tr>
+                </thead>
+                <tbody>
+                  {balance.map((row) => (
+                    <tr key={row.faction}>
+                      <td>{row.faction}</td>
+                      <td>{Math.round(row.winRate * 100)}%</td>
+                      <td>{row.games}</td>
+                      <td>{row.avgTurns.toFixed(1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </div>
     </div>

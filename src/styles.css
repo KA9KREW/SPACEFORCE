@@ -343,7 +343,9 @@ select, input[type="number"] {
 }
 .rank-modal { width: min(860px, 96vw); }
 .rank-hero { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.rank-tables { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
 .table-wrap { overflow: auto; max-height: 28dvh; margin-bottom: 10px; }
+.balance-wrap { max-height: none; }
 .stat-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .stat-table th, .stat-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
 .caster-bar {
@@ -509,12 +511,18 @@ select, input[type="number"] {
   .gnn-anchor { display: none; }
   .gnn-stage { grid-template-columns: 1fr; }
   .rank-modal { display: flex; flex-direction: column; overflow: hidden; }
-  .rank-modal .table-wrap { max-height: 18dvh; }
+  .rank-modal .rank-hero { margin-bottom: 4px; }
+  .rank-modal > p.muted { display: none; }
+  .rank-tables { grid-template-columns: 1fr 1fr; gap: 8px; min-height: 0; flex: 1; }
+  .rank-modal .table-wrap { max-height: none; overflow: auto; margin-bottom: 0; }
+  .rank-modal .stat-table { font-size: 11px; }
+  .rank-modal .stat-table th, .rank-modal .stat-table td { padding: 2px 4px; }
   .table-wrap { max-height: 22dvh; }
-  .caster-bar { padding: 4px 6px; gap: 3px; max-height: calc(100dvh - 8px); }
-  .caster-bar .btn { min-height: 26px; padding: 2px 6px; font-size: 11px; }
-  .caster-bar .muted { font-size: 10px; }
+  .caster-bar { padding: 3px 6px; gap: 2px; max-height: calc(100dvh - 8px); }
+  .caster-bar .btn { min-height: 24px; padding: 2px 6px; font-size: 11px; }
+  .caster-bar .muted { display: none; }
   .caster-bar .row { gap: 4px; }
+  .caster-scrub { min-width: 90px; }
   .install-prompt { padding: 6px 8px; top: max(4px, env(safe-area-inset-top)); }
   .install-prompt p { display: none; }
   .pvp-hub .offline-banner { padding: 4px 6px; margin-bottom: 6px; }
