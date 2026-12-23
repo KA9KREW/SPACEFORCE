@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { isMuted, isMusicMuted, playSfx, setMuted, setMusicMuted, unlockAudio } from './audio/sfx'
+import { isMuted, isMusicMuted, playSfx, setMuted, setMusicMode, setMusicMuted, unlockAudio } from './audio/sfx'
 import {
   BLITZ_P1,
   BLITZ_P2,
@@ -28,16 +28,19 @@ import {
   type Command,
   type GameState,
   type NewGameOptions,
+  type TurnSummaryItem,
 } from './sim'
 import { loadIdentity } from './net/identity'
 import { saveLocalReplay } from './net/local'
 import { connectRoom } from './net/socket'
 import { AssaultHUD } from './ui/AssaultHUD'
+import { ColonySurfaceModal } from './ui/ColonySurfaceModal'
 import { CombatCanvas } from './ui/CombatCanvas'
 import { CombatHUD } from './ui/CombatHUD'
 import { DiplomacyModal } from './ui/DiplomacyModal'
 import { DraftScreen } from './ui/DraftScreen'
 import { EspionageModal } from './ui/EspionageModal'
+import { FleetsModal } from './ui/FleetsModal'
 import { GalaxyCanvas } from './ui/GalaxyCanvas'
 import { GameModal } from './ui/GameModal'
 import { Guide } from './ui/Guide'
@@ -56,6 +59,7 @@ import { RotateBanner } from './ui/RotateBanner'
 import { SaveLoad } from './ui/SaveLoad'
 import { ShipDesigner } from './ui/ShipDesigner'
 import { TechModal } from './ui/TechModal'
+import { TurnSummary } from './ui/TurnSummary'
 import './styles.css'
 
 type Screen = 'menu' | 'setup' | 'pvp' | 'draft' | 'game' | 'caster'
@@ -104,12 +108,13 @@ export default function App() {
   const [hasSave, setHasSave] = useState(() => Boolean(localStorage.getItem(SAVE_KEY)))
   const [sfxMuted, setSfxMutedState] = useState(false)
   const [musicMuted, setMusicMutedState] = useState(false)
-  const [combatMode, setCombatMode] = useState<'move' | 'fire'>('move')
   const [bombardPulse, setBombardPulse] = useState(0)
   const [invadePulse, setInvadePulse] = useState(0)
   const [blitz, setBlitz] = useState<BlitzSession | null>(null)
   const [caster, setCaster] = useState<BlitzReplay | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  const [focusStarId, setFocusStarId] = useState<string | null>(null)
+  const [focusNonce, setFocusNonce] = useState(0)
 
   const closePanels = () => {
     setActivePanel(null)
@@ -332,6 +337,11 @@ export default function App() {
   }, [game?.pendingNews?.id])
 
   useEffect(() => {
+    const tactical = game?.phase === 'combat' || game?.phase === 'assault' || Boolean(game?.combat?.winnerEmpireId)
+    setMusicMode(tactical ? 'combat' : 'galaxy')
+  }, [game?.phase, game?.combat?.winnerEmpireId, game?.assault])
+
+  useEffect(() => {
     const unlock = () => unlockAudio()
     window.addEventListener('pointerdown', unlock, { passive: true })
     window.addEventListener('touchend', unlock, { passive: true })
@@ -415,16 +425,15 @@ export default function App() {
             const combat = game.combat
             if (!combat) return
             const target = combat.ships.find((s) => s.id === shipId)
-            const selected = combat.selectedShipId
-            if (combatMode === 'fire' && selected && target && target.empireId !== game.playerEmpireId) {
-              dispatch({ type: 'combatFire', shipId: selected, targetId: shipId })
+            if (target && target.empireId !== game.playerEmpireId) {
+              dispatch({ type: 'combatTarget', shipId })
             } else {
               dispatch({ type: 'combatSelect', shipId })
             }
           }}
           onCell={(x, y) => {
-            if (combatMode === 'move' && game.combat?.selectedShipId) {
-              dispatch({ type: 'combatMove', shipId: game.combat.selectedShipId, x, y })
+            if (game.combat?.activeShipId) {
+              dispatch({ type: 'combatMove', shipId: game.combat.activeShipId, x, y })
             }
           }}
         />
@@ -432,6 +441,8 @@ export default function App() {
         <GalaxyCanvas
           state={galaxyState}
           menuMode={screen !== 'game'}
+          focusStarId={focusStarId}
+          focusNonce={focusNonce}
           onHover={() => undefined}
           onClick={(starId) => {
             if (!game || screen !== 'game') return
@@ -489,6 +500,7 @@ export default function App() {
             onPanel={openPanel}
             sfxMuted={sfxMuted}
             musicMuted={musicMuted}
+            onSurface={() => openPanel('surface')}
             onMuteSfx={() => {
               const next = !isMuted()
               setMuted(next)
@@ -532,16 +544,6 @@ export default function App() {
             state={game}
             dispatch={dispatch}
             onDismiss={() => setGame(dismissCombat(game))}
-            mode={combatMode}
-            onMode={setCombatMode}
-            onBombard={() => {
-              setBombardPulse((n) => n + 1)
-              dispatch({ type: 'combatBombard' })
-            }}
-            onInvade={() => {
-              setInvadePulse((n) => n + 1)
-              dispatch({ type: 'combatInvade' })
-            }}
           />
         ) : null}
         {guide ? <Guide onClose={() => setGuide(false)} /> : null}
@@ -560,7 +562,42 @@ export default function App() {
             state={game}
             dispatch={dispatch}
             onClose={() => setActivePanel(null)}
-            onOpenSystem={() => setActivePanel('system')}
+            onOpenSurface={() => setActivePanel('surface')}
+          />
+        ) : null}
+        {activePanel === 'fleets' && game ? (
+          <FleetsModal
+            state={game}
+            dispatch={dispatch}
+            onClose={() => setActivePanel(null)}
+            onLocate={(starId) => {
+              setFocusStarId(starId)
+              setFocusNonce((n) => n + 1)
+              dispatch({ type: 'selectStar', starId })
+              setActivePanel('system')
+            }}
+          />
+        ) : null}
+        {activePanel === 'surface' && game ? (
+          <ColonySurfaceModal state={game} dispatch={dispatch} onClose={() => setActivePanel(null)} />
+        ) : null}
+        {screen === 'game' && game && game.phase === 'galaxy' && !game.pendingNews && !activePanel ? (
+          <TurnSummary
+            state={game}
+            dispatch={dispatch}
+            onJump={(item: TurnSummaryItem) => {
+              if (item.starId) {
+                dispatch({ type: 'selectStar', starId: item.starId })
+                setFocusStarId(item.starId)
+                setFocusNonce((n) => n + 1)
+              }
+              if (item.planetId) dispatch({ type: 'selectPlanet', planetId: item.planetId })
+              if (item.fleetId) dispatch({ type: 'selectFleet', fleetId: item.fleetId })
+              if (item.open === 'surface') setActivePanel('surface')
+              else if (item.open === 'tech') setActivePanel('tech')
+              else if (item.open === 'fleets') setActivePanel('fleets')
+              else if (item.open === 'system') setActivePanel('system')
+            }}
           />
         ) : null}
         {activePanel === 'tech' && game ? <TechModal state={game} dispatch={dispatch} onClose={() => setActivePanel(null)} /> : null}

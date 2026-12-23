@@ -29,11 +29,11 @@ export function AssaultHUD({ state, dispatch, onBombard, onInvade }: Props) {
       <div className="row">
         {!assault.resolved ? (
           <>
-            <button className="btn gold" disabled={assault.bombarded} onClick={onBombard}>Bombard</button>
-            <button className="btn danger" onClick={onInvade}>Invade</button>
+            <button className="btn gold" disabled={assault.bombarded} onClick={onBombard}>BOMBARD</button>
+            <button className="btn danger" disabled={troops <= 0} onClick={onInvade}>INVADE</button>
           </>
         ) : null}
-        <button className="btn" onClick={() => dispatch({ type: 'assaultLeave' })}>Leave Orbit</button>
+        <button className="btn" onClick={() => dispatch({ type: 'assaultLeave' })}>LEAVE</button>
       </div>
     </div>
   )

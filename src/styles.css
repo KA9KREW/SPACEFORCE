@@ -529,3 +529,93 @@ select, input[type="number"] {
   .menu-card { padding: 10px 12px; }
   .menu-card .btn { min-height: 32px; }
 }
+
+.turn-summary {
+  position: absolute;
+  left: max(6px, env(safe-area-inset-left));
+  right: max(6px, env(safe-area-inset-right));
+  bottom: calc(var(--hud-bottom-h) + 4px);
+  z-index: 25;
+  max-height: 28dvh;
+  overflow: auto;
+  padding: 6px 8px;
+  background: rgba(8, 14, 28, 0.88);
+  border: 1px solid var(--line);
+}
+.turn-summary-head { display: flex; justify-content: space-between; align-items: center; }
+.turn-summary-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.turn-summary-item { text-transform: none; letter-spacing: 0.02em; min-height: 28px; padding: 3px 8px; font-size: 12px; }
+.colony-surface {
+  width: min(1120px, 98vw);
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 8px;
+}
+.surface-head { display: flex; align-items: center; gap: 8px; }
+.surface-head h2 { margin: 0; font-size: 16px; }
+.surface-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 8px; min-height: 0; flex: 1; }
+.surface-skyline { width: 100%; height: min(42dvh, 280px); display: block; background: #03060f; }
+.surface-badges { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; margin-top: 6px; }
+.surface-badges span, .gov-badge { border: 1px solid var(--line); padding: 2px 6px; }
+.surface-controls { overflow: auto; min-height: 0; }
+.surface-queue { display: grid; gap: 6px; margin: 6px 0; }
+.surface-build { margin-top: 6px; }
+.planets-modal, .fleets-modal { width: min(980px, 98vw); }
+.planets-table-wrap, .fleets-table-wrap { max-height: 62dvh; }
+.planet-table-row { cursor: pointer; }
+.planet-table-row:hover { background: rgba(126, 231, 255, 0.08); }
+.moo-combat { flex-direction: column; align-items: stretch; gap: 6px; }
+.initiative-strip { display: flex; gap: 4px; overflow-x: auto; align-items: center; }
+.init-pip {
+  min-width: 28px; min-height: 24px; padding: 2px 5px; border: 1px solid var(--line);
+  font-size: 10px; display: grid; place-items: center; background: rgba(255,255,255,0.04);
+}
+.init-pip.active { outline: 2px solid var(--cyan); box-shadow: 0 0 10px rgba(126,231,255,0.55); }
+.init-pip.acted { opacity: 0.45; }
+.combat-main { display: flex; justify-content: space-between; gap: 8px; align-items: flex-end; }
+.weapon-bar { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center; }
+.weapon-bar .btn { flex: 0 0 auto; align-self: center; height: auto; }
+.weapon-mount.in-range { border-color: #5dff8a; color: #d8ffe4; }
+.target-card { border: 1px solid var(--line); padding: 6px; margin-top: 4px; display: grid; gap: 4px; }
+.tel-bars { display: flex; gap: 8px; align-items: center; font-size: 11px; }
+.tel-bars i { display: inline-block; width: 42px; height: 6px; background: #7ef0ff; }
+.tel-bars i.hp { background: #5dff8a; }
+.dmg-float {
+  position: absolute; color: #ffe08a; font-family: Orbitron, sans-serif; font-size: 13px;
+  text-shadow: 0 0 8px #000; pointer-events: none; animation: dmgUp 0.9s ease-out forwards;
+}
+@keyframes dmgUp { to { transform: translateY(-18px); opacity: 0; } }
+
+@media (max-width: 960px), (max-height: 520px) {
+  .surface-grid { grid-template-columns: 1fr 1fr; }
+  .surface-skyline { height: min(24dvh, 104px); }
+  .colony-surface { padding: 4px; max-height: calc(100dvh - 6px); }
+  .surface-head h2 { font-size: 13px; }
+  .surface-badges { font-size: 10px; gap: 3px 6px; }
+  .surface-controls { overflow: auto; }
+  .surface-controls .slider { min-height: 22px; height: 22px; margin: 0; }
+  .surface-controls .slider input { height: 20px; min-height: 20px; }
+  .surface-build { grid-template-columns: 1fr 1fr; gap: 3px; }
+  .surface-build .btn, .surface-queue .btn, .surface-build select { min-height: 24px; padding: 2px 6px; font-size: 10px; }
+  .planets-table, .fleets-table { font-size: 11px; }
+  .planets-table-wrap, .fleets-table-wrap { max-height: 58dvh; }
+  .moo-combat {
+    padding: 3px 5px;
+    max-height: none;
+    overflow: visible;
+    gap: 3px;
+  }
+  .initiative-strip { min-height: 22px; }
+  .combat-log { display: none; }
+  .weapon-bar { flex-wrap: wrap; max-width: none; width: 100%; justify-content: flex-start; }
+  .weapon-bar .btn { min-height: 26px; height: 26px; padding: 2px 5px; font-size: 10px; }
+  .combat-main { align-items: stretch; flex-direction: column; gap: 4px; }
+  .combat-stats { max-width: none; }
+  .target-card { padding: 3px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .target-card .btn { min-height: 26px; }
+  .turn-summary { max-height: 22dvh; padding: 4px 6px; }
+}

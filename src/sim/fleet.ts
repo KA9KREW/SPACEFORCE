@@ -3,6 +3,7 @@ import { biomeColonizable } from './events'
 import { riftLocked } from './invaders'
 import { vaultLocked } from './monsters'
 import { colonyAtStar, dist, empireById, fleetById, fleetFuel, fleetSpeed, logLine, planetById, starById } from './query'
+import { pushSummary } from './summary'
 import type { GameState } from './types'
 
 export function revealAround(state: GameState, empireId: string, starId: string, radius = 22) {
@@ -51,6 +52,13 @@ export function tickFleets(state: GameState) {
       fleet.y = dest.y
       revealAround(state, fleet.empireId, dest.id)
       logLine(state, `${fleet.name} arrived at ${dest.name}.`)
+      if (fleet.empireId === state.playerEmpireId) {
+        pushSummary(state, 'fleet', `${fleet.name} arrived at ${dest.name}`, {
+          starId: dest.id,
+          fleetId: fleet.id,
+          open: 'system',
+        })
+      }
     }
   }
 }
@@ -101,6 +109,14 @@ export function colonize(state: GameState, fleetId: string, planetId: string) {
   })
   revealAround(state, empire.id, planet.starId, 24)
   logLine(state, `${empire.name} founded a colony on ${planet.name}.`)
+  if (empire.id === state.playerEmpireId) {
+    pushSummary(state, 'colony', `Colony founded on ${planet.name}`, {
+      starId: planet.starId,
+      planetId: planet.id,
+      colonyId,
+      open: 'surface',
+    })
+  }
   if (fleet.ships.length === 0) {
     state.fleets = state.fleets.filter((f) => f.id !== fleet.id)
   }

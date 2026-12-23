@@ -39,5 +39,5 @@ export const INVADER_UNITS: Record<InvaderUnitKind, InvaderDef> = {
   },
 }
 
-export const CRISIS_START_TURN = 8
+export const CRISIS_START_TURN = 14
 export const CRISIS_RAID_INTERVAL = 3

@@ -8,9 +8,11 @@ type Props = {
   menuMode: boolean
   onHover: (starId: string | null) => void
   onClick: (starId: string | null) => void
+  focusStarId?: string | null
+  focusNonce?: number
 }
 
-export function GalaxyCanvas({ state, menuMode, onHover, onClick }: Props) {
+export function GalaxyCanvas({ state, menuMode, onHover, onClick, focusStarId, focusNonce }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<GalaxyViewHandle | null>(null)
   const hoverRef = useRef(onHover)
@@ -43,6 +45,10 @@ export function GalaxyCanvas({ state, menuMode, onHover, onClick }: Props) {
   useEffect(() => {
     viewRef.current?.setState(state, menuMode)
   }, [state, menuMode])
+
+  useEffect(() => {
+    if (focusStarId) viewRef.current?.focusStar(focusStarId)
+  }, [focusStarId, focusNonce])
 
   return (
     <>

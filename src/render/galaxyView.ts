@@ -15,6 +15,7 @@ import { tickShip } from './ships'
 
 export type GalaxyViewHandle = {
   setState: (state: GameState | null, menuMode: boolean) => void
+  focusStar: (starId: string) => void
   resize: () => void
   dispose: () => void
 }
@@ -305,6 +306,12 @@ export function createGalaxyView(
           camera.position.set(star.x + 28, 62, star.y + 38)
         }
       }
+    },
+    focusStar(starId: string) {
+      const star = state?.stars.find((s) => s.id === starId)
+      if (!star) return
+      controls.target.set(star.x, 0, star.y)
+      camera.position.set(star.x + 28, 62, star.y + 38)
     },
     resize: size,
     dispose() {

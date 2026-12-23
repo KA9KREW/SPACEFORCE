@@ -19,6 +19,7 @@ type Props = {
   state: GameState
   dispatch: (command: Command) => void
   onClose: () => void
+  onSurface: () => void
 }
 
 const SLIDER_LABEL: Record<SliderKey, string> = {
@@ -37,7 +38,7 @@ function orbitLabel(body: { kind: string; name: string }, index: number): string
   return ['I', 'II', 'III', 'IV', 'V'][index] ?? String(index + 1)
 }
 
-export function ColonyPanel({ state, dispatch, onClose }: Props) {
+export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
   const [tab, setTab] = useState<Tab>('colony')
   const star = state.stars.find((s) => s.id === state.selectedStarId)
   if (!star) return null
@@ -126,6 +127,9 @@ export function ColonyPanel({ state, dispatch, onClose }: Props) {
               </label>
             </div>
             {colony.governorId ? <p className="gold-line compact-hide">Governor assigned</p> : null}
+            <button className="btn primary surface-open" onClick={onSurface}>
+              Surface
+            </button>
             {colony.plagueTurns > 0 ? <p className="gold-line">Plague · {colony.plagueTurns}t</p> : null}
             {player?.techs.includes('terraforming') && planet && BIOME_DEFS[planet.biome].terraformTo ? (
               <button className="btn gold compact-hide" onClick={() => dispatch({ type: 'terraform', colonyId: colony.id })}>

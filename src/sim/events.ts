@@ -110,7 +110,8 @@ function applyChoice(state: GameState, eventId: string, choiceId: string) {
 export function tickEvents(state: GameState) {
   if (state.pendingNews?.choices.length && !state.pendingNews.resolved) return
   const rng = new Rng(state.rngState)
-  if (state.turn < 3 || !rng.chance(0.28)) {
+  if (state.eventCooldown > 0) state.eventCooldown -= 1
+  if (state.turn <= 10 || state.eventCooldown > 0 || !rng.chance(0.07)) {
     state.rngState = rng.state
     return
   }
@@ -142,6 +143,8 @@ export function tickEvents(state: GameState) {
   }
   state.firedEvents.push(chosen.id)
   if (!chosen.choices) applyImmediate(state, chosen.id, rng)
+  state.lastMajorEventTurn = state.turn
+  state.eventCooldown = rng.int(12, 18)
   state.rngState = rng.state
   pushEventNews(state, chosen.id, chosen.title, chosen.ticker, chosen.body, chosen.impact, chosen.choices ?? [])
 }

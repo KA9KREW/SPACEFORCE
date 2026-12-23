@@ -8,7 +8,7 @@ SpaceForce is a Vite + React + Three.js 4X slice. Keep the four source lanes iso
 | --- | --- | --- | --- |
 | Data | `src/data/` | nothing from sim/render/ui | React, Three.js |
 
-Pass 4 adds multi-body systems, espionage, leaders, custom races, ship specials, orbital refit, the Rift Invader crisis, ambient Web Audio, and a PWA install prompt. Catalogs for traits, leaders, spy missions, and invaders live in `src/data/`.
+Pass 6 adds MOO2 turn summaries, planet surface home screens, ship-by-ship tactical initiative, and a Web Audio music sequencer in `src/audio/music.ts`. Random events wait through a 10-turn grace period, then fire on a 12–18 turn cooldown.
 
 Techs, random events, GNN milestone copy, and monster stats live in `src/data/`. The sim owns research unlocks, the seeded event engine, news queues, vault placement, and monster movement.
 | Sim | `src/sim/` | `src/data/` | React, Three.js, DOM |

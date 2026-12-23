@@ -1,5 +1,6 @@
 import { TECH_BY_ID, TECHS, hasTrait, techsInField, type TechField } from '../data'
 import { empireById, logLine } from './query'
+import { pushSummary } from './summary'
 import { techEffects } from './techEffects'
 import type { GameState } from './types'
 
@@ -52,6 +53,7 @@ export function tickResearch(state: GameState, empireId: string) {
       }
     }
     logLine(state, `${empire.name} discovered ${tech.name}.`)
+    if (empire.isPlayer) pushSummary(state, 'tech', `Research complete: ${tech.name}`, { open: 'tech' })
     empire.researching = availableTechs(state, empireId)[0]?.id ?? null
   }
 }
