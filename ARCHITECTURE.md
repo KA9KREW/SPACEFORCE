@@ -28,7 +28,7 @@ Pass 5 adds `src/sim/blitz.ts` (mirrored 1v1 galaxy, draft, simultaneous turns, 
 
 ## Rendering
 
-`src/render/galaxyView.ts` owns the strategic WebGL scene. `combatView.ts` owns the tactical grid. Both use `WebGLRenderer` + AgX tone mapping and a half-float `EffectComposer` with `UnrealBloomPass` and `OutputPass`.
+`src/render/galaxyView.ts` owns the strategic WebGL scene. `combatView.ts` owns the 22×14 tactical grid, asteroid obstacles, and combat camera pan/zoom. Both use `WebGLRenderer` + AgX tone mapping and a half-float `EffectComposer` with `UnrealBloomPass` and `OutputPass`.
 
 Ships and planets are procedural by default. `src/data/assets.json` maps hulls and biomes to optional Meshy `.glb` files under `public/assets/models/`. The loader resolves those paths against `import.meta.env.BASE_URL` so GitHub Pages hosting under `/SPACEFORCE/` still finds them. `GLTFLoader` swaps them in when the file exists.
 

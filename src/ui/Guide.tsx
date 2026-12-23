@@ -12,7 +12,7 @@ export function Guide({ onClose }: Props) {
         <p>Colony sliders always total 100%. Industry builds the queue, Tech fills research, Eco grows people, Ship and Def feed production.</p>
         <p>Select a fleet in the system panel, then click a destination star inside the gold fuel ring.</p>
         <p>Colony ships found worlds. Destroyers and larger hulls can bombard and invade.</p>
-        <p>When hostile fleets share a star, tactical combat begins: select a ship, click a cell to move, click an enemy to fire, then End Combat Turn.</p>
+        <p>When hostile fleets share a star, tactical combat begins on a 22×14 arena: tap a tile to move, tap an enemy for telemetry, fire mounts, then DONE. Drag to pan, pinch or scroll to zoom, and use FIT or CENTER to reframe.</p>
         <p>Research is split across Computers, Construction, Force Fields, Planetology, Propulsion, and Weapons.</p>
         <p>Galactic News Network broadcasts random events, first contact, wars, monster sightings, and vault news. Review them in News Log.</p>
         <p>Each star holds several orbital bodies. Use the Orbital Switcher to inspect worlds, gas giants, and asteroid belts, then colonize any habitable world.</p>

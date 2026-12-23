@@ -20,8 +20,8 @@ export const MONSTERS: MonsterDef[] = [
     hp: 128,
     shields: 36,
     damage: 16,
-    range: 4,
-    move: 2,
+    range: 12,
+    move: 5,
     desc: 'Vault warden of gold lattice and a burning core. Defeat it to claim the Ancient Vault.',
   },
   {
@@ -31,8 +31,8 @@ export const MONSTERS: MonsterDef[] = [
     hp: 54,
     shields: 18,
     damage: 11,
-    range: 3,
-    move: 3,
+    range: 8,
+    move: 8,
     desc: 'A living prism swarm that knifes toward colonies in hard vacuum.',
   },
   {
@@ -42,8 +42,8 @@ export const MONSTERS: MonsterDef[] = [
     hp: 86,
     shields: 22,
     damage: 14,
-    range: 4,
-    move: 2,
+    range: 11,
+    move: 5,
     desc: 'A deep-space hunter of plated hide and luminous tentacles.',
   },
 ]

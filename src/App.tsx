@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isMuted, isMusicMuted, playSfx, setMuted, setMusicMode, setMusicMuted, unlockAudio } from './audio/sfx'
 import {
   BLITZ_P1,
@@ -35,7 +35,7 @@ import { saveLocalReplay } from './net/local'
 import { connectRoom } from './net/socket'
 import { AssaultHUD } from './ui/AssaultHUD'
 import { ColonySurfaceModal } from './ui/ColonySurfaceModal'
-import { CombatCanvas } from './ui/CombatCanvas'
+import { CombatCanvas, type CombatCanvasHandle } from './ui/CombatCanvas'
 import { CombatHUD } from './ui/CombatHUD'
 import { DiplomacyModal } from './ui/DiplomacyModal'
 import { DraftScreen } from './ui/DraftScreen'
@@ -115,6 +115,7 @@ export default function App() {
   const [now, setNow] = useState(() => Date.now())
   const [focusStarId, setFocusStarId] = useState<string | null>(null)
   const [focusNonce, setFocusNonce] = useState(0)
+  const combatViewRef = useRef<CombatCanvasHandle | null>(null)
 
   const closePanels = () => {
     setActivePanel(null)
@@ -416,6 +417,7 @@ export default function App() {
     <div className="app">
       {showTactical && game ? (
         <CombatCanvas
+          ref={combatViewRef}
           game={game}
           combat={showCombat ? game.combat : null}
           assault={showAssault ? game.assault : null}
@@ -544,6 +546,8 @@ export default function App() {
             state={game}
             dispatch={dispatch}
             onDismiss={() => setGame(dismissCombat(game))}
+            onFit={() => combatViewRef.current?.fitArena()}
+            onCenter={() => combatViewRef.current?.centerActive()}
           />
         ) : null}
         {guide ? <Guide onClose={() => setGuide(false)} /> : null}

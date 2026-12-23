@@ -1,11 +1,135 @@
-import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, INVADER_EMPIRE_ID, INVADER_UNITS, MONSTER_BY_ID, MONSTER_EMPIRE_ID } from '../data'
-import type { ComponentId } from '../data'
+import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, HULL_BY_ID, INVADER_EMPIRE_ID, INVADER_UNITS, MONSTER_BY_ID, MONSTER_EMPIRE_ID } from '../data'
+import type { ComponentId, HullId } from '../data'
 import { grantCrisisVictory } from './invaders'
 import { grantVaultReward } from './monsters'
 import { Rng } from './rng'
 import { admiralBonus, designStats, empireById, logLine, starById } from './query'
 import { techEffects } from './techEffects'
-import type { CombatFx, CombatMount, CombatShip, CombatState, Fleet, GameState } from './types'
+import type { CombatFx, CombatMount, CombatObstacle, CombatShip, CombatState, Fleet, GameState } from './types'
+
+export const COMBAT_WIDTH = 22
+export const COMBAT_HEIGHT = 14
+const ATTACKER_COLS = [1, 2, 3]
+const DEFENDER_COLS = [18, 19, 20]
+const ORBITAL_COL = 21
+const TRACTOR_RANGE = COMPONENT_BY_ID.tractorBeam.range ?? 7
+
+function hashStar(starId: string): number {
+  let h = 2166136261
+  for (let i = 0; i < starId.length; i += 1) {
+    h ^= starId.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+function tacticalMoveFor(hullId: HullId, driveSpeed: number, admiralSpeed: number): number {
+  const hull = HULL_BY_ID[hullId]
+  const driveBonus = driveSpeed >= 1.6 ? 1 : 0
+  const admiralBonus = admiralSpeed > 0 ? 1 : 0
+  return Math.max(2, Math.min(hull.tacticalMoveMax, hull.tacticalMove + driveBonus + admiralBonus))
+}
+
+function formationRows(height: number): number[] {
+  const mid = Math.floor((height - 1) / 2)
+  const rows = [mid]
+  for (let d = 1; rows.length < height; d += 1) {
+    if (mid - d >= 0) rows.push(mid - d)
+    if (mid + d < height) rows.push(mid + d)
+  }
+  return rows
+}
+
+function formationSlot(index: number, cols: number[], height: number): { x: number; y: number } {
+  const rows = formationRows(height)
+  const col = cols[Math.min(cols.length - 1, Math.floor(index / height))]!
+  const y = rows[index % height]!
+  return { x: col, y }
+}
+
+function cellKey(x: number, y: number) {
+  return `${x},${y}`
+}
+
+function blockedByObstacle(combat: CombatState, x: number, y: number) {
+  return (combat.obstacles ?? []).some((o) => o.x === x && o.y === y)
+}
+
+function inBounds(combat: CombatState, x: number, y: number) {
+  return x >= 0 && y >= 0 && x < combat.width && y < combat.height
+}
+
+function neighbors(x: number, y: number): { x: number; y: number }[] {
+  return [
+    { x: x + 1, y },
+    { x: x - 1, y },
+    { x, y: y + 1 },
+    { x, y: y - 1 },
+  ]
+}
+
+export function combatPathCost(combat: CombatState, fromX: number, fromY: number, toX: number, toY: number, ignoreId?: string): number {
+  if (fromX === toX && fromY === toY) return 0
+  if (!inBounds(combat, toX, toY) || blockedByObstacle(combat, toX, toY) || occupied(combat, toX, toY, ignoreId)) return Infinity
+  const seen = new Set<string>([cellKey(fromX, fromY)])
+  const queue: { x: number; y: number; d: number }[] = [{ x: fromX, y: fromY, d: 0 }]
+  while (queue.length) {
+    const cur = queue.shift()!
+    for (const next of neighbors(cur.x, cur.y)) {
+      if (!inBounds(combat, next.x, next.y)) continue
+      const key = cellKey(next.x, next.y)
+      if (seen.has(key)) continue
+      if (blockedByObstacle(combat, next.x, next.y)) continue
+      if (!(next.x === toX && next.y === toY) && occupied(combat, next.x, next.y, ignoreId)) continue
+      if (next.x === toX && next.y === toY) return cur.d + 1
+      seen.add(key)
+      queue.push({ x: next.x, y: next.y, d: cur.d + 1 })
+    }
+  }
+  return Infinity
+}
+
+export function combatReachable(combat: CombatState, ship: CombatShip): { x: number; y: number }[] {
+  const cells: { x: number; y: number }[] = []
+  if (ship.moveLeft <= 0 || ship.immobilized) return cells
+  const seen = new Set<string>([cellKey(ship.x, ship.y)])
+  const queue: { x: number; y: number; d: number }[] = [{ x: ship.x, y: ship.y, d: 0 }]
+  while (queue.length) {
+    const cur = queue.shift()!
+    for (const next of neighbors(cur.x, cur.y)) {
+      if (!inBounds(combat, next.x, next.y)) continue
+      const key = cellKey(next.x, next.y)
+      if (seen.has(key)) continue
+      if (blockedByObstacle(combat, next.x, next.y) || occupied(combat, next.x, next.y, ship.id)) continue
+      const dist = cur.d + 1
+      if (dist > ship.moveLeft) continue
+      seen.add(key)
+      cells.push(next)
+      queue.push({ x: next.x, y: next.y, d: dist })
+    }
+  }
+  return cells
+}
+
+function placeAsteroids(starId: string, taken: Set<string>): CombatObstacle[] {
+  const rng = hashStar(starId)
+  const count = 3 + (rng % 3)
+  const obstacles: CombatObstacle[] = []
+  let cursor = rng
+  let guard = 0
+  while (obstacles.length < count && guard < 80) {
+    guard += 1
+    cursor = Math.imul(cursor ^ (cursor >>> 13), 1274126177) >>> 0
+    const x = 6 + (cursor % 10)
+    cursor = Math.imul(cursor ^ (cursor >>> 11), 1597334677) >>> 0
+    const y = 2 + (cursor % 10)
+    const key = cellKey(x, y)
+    if (taken.has(key)) continue
+    taken.add(key)
+    obstacles.push({ x, y })
+  }
+  return obstacles
+}
 
 function mountsFromWeapons(ids: ComponentId[], fallbackDamage: number, fallbackRange: number): CombatMount[] {
   const weapons = ids.length > 0 ? ids : (['laser'] as ComponentId[])
@@ -73,7 +197,7 @@ function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, 
     const def = INVADER_UNITS[kind]
     return npcCombatShip(fleet, ship, x, y, def, kind === 'rift' ? 4 : 2)
   }
-  if (kind !== 'ship' && kind !== 'starbase') {
+  if (kind !== 'ship' && kind !== 'starbase' && kind !== 'missileBase') {
     const def = MONSTER_BY_ID[kind]
     return npcCombatShip(fleet, ship, x, y, def, kind === 'guardian' ? 3 : 1)
   }
@@ -81,13 +205,15 @@ function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, 
   const design = empire.designs.find((d) => d.id === ship.designId)
   const stats = design
     ? designStats(design, empire)
-    : { hp: ship.maxHp, shields: 4, damage: 4, range: 3, speed: 2, armor: 0, cloak: false, repair: 0, tractor: false }
+    : { hp: ship.maxHp, shields: 4, damage: 4, range: 8, speed: 2, armor: 0, cloak: false, repair: 0, tractor: false }
   const fx = techEffects(empire)
   const admiral = admiralBonus(state, fleet)
   const weapon = design?.weapons[0] ?? 'laser'
   const cloak = Boolean(stats.cloak)
-  const move = Math.max(2, Math.round(stats.speed * (1 + admiral.speed)))
+  const drive = design ? COMPONENT_BY_ID[design.drive] : undefined
+  const move = tacticalMoveFor(ship.hullId, drive?.speed ?? 1, admiral.speed)
   const mounts = mountsFromWeapons(design?.weapons ?? [weapon], stats.damage, stats.range)
+  const range = mounts.reduce((max, m) => Math.max(max, m.range), stats.range)
   return {
     id: `cbt-${ship.id}`,
     shipId: ship.id,
@@ -102,7 +228,7 @@ function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, 
     shields: stats.shields,
     maxShields: stats.shields,
     damage: stats.damage * (empire.factionId === 'varkhul' ? 1.25 : 1) * (1 + admiral.attack),
-    range: stats.range,
+    range,
     move,
     moveLeft: move,
     weapon,
@@ -123,44 +249,69 @@ function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, 
   }
 }
 
-function starbaseShip(state: GameState, starId: string, empireId: string, index: number): CombatShip | null {
-  const colony = state.colonies.find((c) => c.starId === starId && c.empireId === empireId)
-  if (!colony?.buildings.includes('starbase')) return null
-  const empire = empireById(state, empireId)
-  const shields = 18 + (empire.techs.includes('shields2') ? 8 : 0)
+function orbitalShip(
+  colonyId: string,
+  empireId: string,
+  index: number,
+  kind: 'starbase' | 'missileBase',
+  y: number,
+  techs: string[],
+): CombatShip {
+  const starbase = kind === 'starbase'
+  const shields = starbase ? 18 + (techs.includes('shields2') ? 8 : 0) : 8
+  const mounts = starbase
+    ? mountsFromWeapons(['fusionLance', 'missileRack'], 10, 9)
+    : mountsFromWeapons(['missileRack'], 6, 16)
   return {
-    id: `cbt-base-${colony.id}-${index}`,
-    shipId: `base-${colony.id}`,
+    id: `cbt-${kind}-${colonyId}-${index}`,
+    shipId: `${kind}-${colonyId}-${index}`,
     empireId,
-    hullId: 'battleship',
-    unitKind: 'starbase',
-    name: 'Star Base',
-    x: 7,
-    y: Math.min(5, 2 + index),
-    hp: 48,
-    maxHp: 48,
+    hullId: starbase ? 'battleship' : 'destroyer',
+    unitKind: kind,
+    name: starbase ? 'Star Base' : 'Missile Base',
+    x: ORBITAL_COL,
+    y,
+    hp: starbase ? 48 : 22,
+    maxHp: starbase ? 48 : 22,
     shields,
     maxShields: shields,
-    damage: 10,
-    range: 4,
+    damage: starbase ? 10 : 6,
+    range: mounts.reduce((max, m) => Math.max(max, m.range), 8),
     move: 0,
     moveLeft: 0,
-    weapon: 'fusionLance',
-    mounts: mountsFromWeapons(['fusionLance', 'missileRack'], 10, 4),
+    weapon: starbase ? 'fusionLance' : 'missileRack',
+    mounts,
     accuracy: 0.8,
     ecm: 0.02,
-    armor: 3,
+    armor: starbase ? 3 : 1,
     initiative: 6,
     moved: true,
     fired: false,
     acted: false,
     cloaked: false,
     cloakReady: false,
-    repair: 2,
+    repair: starbase ? 2 : 0,
     tractor: false,
     immobilized: true,
     firstStrike: false,
   }
+}
+
+function orbitalDefenders(state: GameState, starId: string, empireId: string): CombatShip[] {
+  const colony = state.colonies.find((c) => c.starId === starId && c.empireId === empireId)
+  if (!colony) return []
+  const empire = empireById(state, empireId)
+  const ships: CombatShip[] = []
+  const mid = Math.floor((COMBAT_HEIGHT - 1) / 2)
+  if (colony.buildings.includes('starbase')) {
+    ships.push(orbitalShip(colony.id, empireId, 0, 'starbase', mid, empire.techs))
+  }
+  const missiles = colony.buildings.filter((b) => b === 'missile').length
+  for (let i = 0; i < missiles; i += 1) {
+    const y = Math.max(0, Math.min(COMBAT_HEIGHT - 1, mid + (i % 2 === 0 ? -(i + 1) : i)))
+    ships.push(orbitalShip(colony.id, empireId, i, 'missileBase', y, empire.techs))
+  }
+  return ships
 }
 
 function living(combat: CombatState, empireId?: string) {
@@ -168,7 +319,7 @@ function living(combat: CombatState, empireId?: string) {
 }
 
 function occupied(combat: CombatState, x: number, y: number, ignore?: string) {
-  return combat.ships.some((s) => s.hp > 0 && s.x === x && s.y === y && s.id !== ignore)
+  return combat.ships.some((s) => s.hp > 0 && s.x === x && s.y === y && s.id !== ignore) || blockedByObstacle(combat, x, y)
 }
 
 function pushFx(combat: CombatState, fx: Omit<CombatFx, 'seq'>) {
@@ -176,10 +327,11 @@ function pushFx(combat: CombatState, fx: Omit<CombatFx, 'seq'>) {
   combat.lastFx = { ...fx, seq: combat.fxSeq }
 }
 
-export function combatHitChance(ship: CombatShip, target: CombatShip): number {
+export function combatHitChance(ship: CombatShip, target: CombatShip, dist = 1, range = ship.range): number {
   const cloakPenalty = target.cloaked ? 0.28 : 0
   const firstStrike = ship.firstStrike && !ship.fired ? 0.12 : 0
-  return Math.max(0.22, Math.min(0.95, ship.accuracy + firstStrike - target.ecm - cloakPenalty))
+  const falloff = range > 1 ? Math.max(0, (dist - 1) / range) * 0.32 : 0
+  return Math.max(0.18, Math.min(0.95, ship.accuracy + firstStrike - target.ecm - cloakPenalty - falloff))
 }
 
 export function combatExpectedDamage(ship: CombatShip, target: CombatShip, mount?: CombatMount): number {
@@ -254,29 +406,47 @@ export function startCombat(state: GameState, starId: string, attackerId: string
   const atkFleets = state.fleets.filter((f) => f.starId === starId && f.empireId === attackerId)
   const defFleets = state.fleets.filter((f) => f.starId === starId && f.empireId === defenderId)
   const ships: CombatShip[] = []
-  let row = 0
-  for (const fleet of atkFleets) {
-    fleet.ships.forEach((_, i) => {
-      ships.push(combatShipFromFleet(state, fleet, i, 1, Math.min(5, row)))
-      row += 1
-    })
+  const taken = new Set<string>()
+  const placeFleet = (fleets: Fleet[], cols: number[]) => {
+    let index = 0
+    for (const fleet of fleets) {
+      fleet.ships.forEach((_, i) => {
+        let slot = formationSlot(index, cols, COMBAT_HEIGHT)
+        let guard = 0
+        while (taken.has(cellKey(slot.x, slot.y)) && guard < 40) {
+          index += 1
+          slot = formationSlot(index, cols, COMBAT_HEIGHT)
+          guard += 1
+        }
+        taken.add(cellKey(slot.x, slot.y))
+        ships.push(combatShipFromFleet(state, fleet, i, slot.x, slot.y))
+        index += 1
+      })
+    }
   }
-  row = 0
-  for (const fleet of defFleets) {
-    fleet.ships.forEach((_, i) => {
-      ships.push(combatShipFromFleet(state, fleet, i, 6, Math.min(5, row)))
-      row += 1
-    })
+  placeFleet(atkFleets, ATTACKER_COLS)
+  placeFleet(defFleets, DEFENDER_COLS)
+  for (const orbital of orbitalDefenders(state, starId, defenderId)) {
+    if (taken.has(cellKey(orbital.x, orbital.y))) {
+      for (let y = 0; y < COMBAT_HEIGHT; y += 1) {
+        if (!taken.has(cellKey(ORBITAL_COL, y))) {
+          orbital.y = y
+          break
+        }
+      }
+    }
+    taken.add(cellKey(orbital.x, orbital.y))
+    ships.push(orbital)
   }
-  const base = starbaseShip(state, starId, defenderId, 0)
-  if (base && !ships.some((s) => s.x === base.x && s.y === base.y)) ships.push(base)
+  const obstacles = placeAsteroids(starId, taken)
   const playerInvolved = attackerId === state.playerEmpireId || defenderId === state.playerEmpireId
   const combat: CombatState = {
     starId,
     attackerEmpireId: attackerId,
     defenderEmpireId: defenderId,
-    width: 8,
-    height: 6,
+    width: COMBAT_WIDTH,
+    height: COMBAT_HEIGHT,
+    obstacles,
     ships,
     activeEmpireId: attackerId,
     selectedShipId: ships.find((s) => s.empireId === state.playerEmpireId)?.id ?? ships[0]?.id ?? null,
@@ -317,8 +487,8 @@ export function combatMove(state: GameState, shipId: string, x: number, y: numbe
     combat.log.unshift(`${ship.name} cannot maneuver.`)
     return
   }
-  if (x < 0 || y < 0 || x >= combat.width || y >= combat.height) return
-  const dist = Math.abs(ship.x - x) + Math.abs(ship.y - y)
+  if (!inBounds(combat, x, y)) return
+  const dist = combatPathCost(combat, ship.x, ship.y, x, y, ship.id)
   if (dist === 0 || dist > ship.moveLeft) return
   if (occupied(combat, x, y, ship.id)) return
   ship.x = x
@@ -334,7 +504,7 @@ function fireMount(state: GameState, ship: CombatShip, target: CombatShip, mount
   const dist = Math.abs(ship.x - target.x) + Math.abs(ship.y - target.y)
   if (dist > mount.range) return
   const rng = new Rng(state.rngState)
-  const hitChance = combatHitChance(ship, target)
+  const hitChance = combatHitChance(ship, target, dist, mount.range)
   const hit = rng.chance(hitChance)
   state.rngState = rng.state
   mount.fired = true
@@ -383,7 +553,7 @@ function fireMount(state: GameState, ship: CombatShip, target: CombatShip, mount
   }
   dmg = Math.max(1, dmg - target.armor)
   target.hp -= dmg
-  const weapon = ship.unitKind === 'ship' || ship.unitKind === 'starbase' ? mount.name : 'bio-plasma'
+  const weapon = ship.unitKind === 'ship' || ship.unitKind === 'starbase' || ship.unitKind === 'missileBase' ? mount.name : 'bio-plasma'
   combat.log.unshift(`${ship.name} hit ${target.name} with ${weapon} for ${dmg.toFixed(0)}.`)
   const killed = target.hp <= 0
   if (killed) {
@@ -445,7 +615,7 @@ export function combatSpecial(state: GameState, shipId: string, targetId?: strin
     const target = combat.ships.find((s) => s.id === targetId)
     if (!target || target.empireId === ship.empireId || target.hp <= 0) return
     const dist = Math.abs(ship.x - target.x) + Math.abs(ship.y - target.y)
-    if (dist > Math.max(2, ship.range)) return
+    if (dist > TRACTOR_RANGE) return
     target.immobilized = true
     target.moveLeft = 0
     combat.log.unshift(`${ship.name} locked ${target.name} in a tractor beam.`)
@@ -491,7 +661,7 @@ function checkCombatEnd(state: GameState) {
 function applyCombatResults(state: GameState) {
   const combat = state.combat
   if (!combat || !combat.winnerEmpireId) return
-  const survivors = new Set(combat.ships.filter((s) => s.hp > 0 && s.unitKind !== 'starbase').map((s) => s.shipId))
+  const survivors = new Set(combat.ships.filter((s) => s.hp > 0 && s.unitKind !== 'starbase' && s.unitKind !== 'missileBase').map((s) => s.shipId))
   const hpByShip = new Map(combat.ships.map((s) => [s.shipId, s.hp]))
   for (const fleet of state.fleets) {
     if (fleet.starId !== combat.starId) continue
@@ -554,20 +724,28 @@ function runAiShip(state: GameState, shipId: string) {
   if (!target) return
   const dist = Math.abs(ship.x - target.x) + Math.abs(ship.y - target.y)
   if (dist > ship.range && ship.moveLeft > 0) {
-    const steps = Math.min(ship.moveLeft, dist - Math.max(1, ship.range - 1))
-    let nx = ship.x
-    let ny = ship.y
-    for (let i = 0; i < steps; i += 1) {
-      if (nx !== target.x) nx += Math.sign(target.x - nx)
-      else if (ny !== target.y) ny += Math.sign(target.y - ny)
+    const options = combatReachable(combat, ship)
+    let best: { x: number; y: number } | null = null
+    let bestScore = Infinity
+    for (const cell of options) {
+      let remain = Infinity
+      for (const adj of neighbors(target.x, target.y)) {
+        remain = Math.min(remain, combatPathCost(combat, cell.x, cell.y, adj.x, adj.y, ship.id))
+      }
+      const manhattan = Math.abs(cell.x - target.x) + Math.abs(cell.y - target.y)
+      const inRangeBonus = manhattan <= ship.range ? -40 : 0
+      const score = (Number.isFinite(remain) ? remain : manhattan + 20) + inRangeBonus
+      if (score < bestScore) {
+        bestScore = score
+        best = cell
+      }
     }
-    if (!occupied(combat, nx, ny, ship.id)) combatMove(state, ship.id, nx, ny)
-    else {
-      const altX = ship.x + Math.sign(target.x - ship.x)
-      if (!occupied(combat, altX, ship.y, ship.id)) combatMove(state, ship.id, altX, ship.y)
-    }
+    if (best) combatMove(state, ship.id, best.x, best.y)
   }
-  combatFireAll(state, ship.id, target.id)
+  const after = state.combat?.ships.find((s) => s.id === shipId)
+  const liveTarget = state.combat?.ships.find((s) => s.id === target.id && s.hp > 0)
+    ?? state.combat?.ships.filter((s) => s.empireId !== ship.empireId && s.hp > 0).sort((a, b) => a.hp - b.hp)[0]
+  if (after && liveTarget) combatFireAll(state, after.id, liveTarget.id)
 }
 
 export function autoResolveCombat(state: GameState) {

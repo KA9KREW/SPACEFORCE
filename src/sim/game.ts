@@ -273,6 +273,7 @@ export function deserializeGame(raw: string): GameState {
     parsed.combat.round ??= 1
     parsed.combat.lastFx ??= null
     parsed.combat.fxSeq ??= 0
+    parsed.combat.obstacles ??= []
     parsed.combat.ships = parsed.combat.ships.map((ship) => ({
       ...ship,
       unitKind: ship.unitKind ?? 'ship',
