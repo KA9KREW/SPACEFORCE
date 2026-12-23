@@ -93,7 +93,7 @@ export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
         <p className="muted">Unscouted. Send a fleet to reveal this system.</p>
       )}
       {star.ancientVault && vaultLocked(state, star.id) ? (
-        <p className="gold-line">Ancient Guardian seals this vault until defeated in combat.</p>
+        <p className="gold-line">Orion Guardian seals this vault until defeated in combat.</p>
       ) : null}
       {star.riftPortal && state.crisis.portalAlive ? (
         <p className="gold-line">Invader Rift Portal active. Collapse it in tactical combat.</p>

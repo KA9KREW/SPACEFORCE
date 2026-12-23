@@ -1,13 +1,52 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { ASSETS, type BiomeId, type ChassisStyle, type HullId, type InvaderUnitKind, type MonsterKind } from '../data'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import {
+  ASSETS,
+  type BiomeId,
+  type ChassisStyle,
+  type FactionId,
+  type HullId,
+  type InvaderUnitKind,
+  type MonsterKind,
+  type OrbitalStationTier,
+} from '../data'
 import { createInvaderMesh, createRiftMesh } from './invaders'
 import { createMonsterMesh } from './monsters'
 import { createPlanetMesh } from './planets'
 import { createProceduralShip, HULL_SCALE, STARBASE_SCALE } from './ships'
 
 const loader = new GLTFLoader()
+loader.setMeshoptDecoder(MeshoptDecoder)
 const cache = new Map<string, THREE.Group | null>()
+
+const ALIEN_FLAGSHIP_FACTIONS = new Set(['aetheri', 'varkhul', 'kith', 'ferrum', 'lumen'])
+const STATION_SCALE: Record<OrbitalStationTier, number> = {
+  starbase: STARBASE_SCALE,
+  battlestation: 1.58,
+  starFortress: 1.82,
+}
+const SUPPORT_SCALE = {
+  troopTransport: 0.96,
+  freighter: 1.05,
+  strikeFighter: 0.48,
+} as const
+const MONSTER_SCALE: Record<MonsterKind, number> = {
+  guardian: 1.42,
+  shard: 1.12,
+  crystal: 1.18,
+  leviathan: 1.38,
+  dragon: 1.46,
+  eel: 1.28,
+  amoeba: 1.52,
+}
+const INVADER_SCALE: Record<InvaderUnitKind, number> = {
+  raider: 0.92,
+  invaderCruiser: 1.22,
+  dreadnought: 1.48,
+  invader: 1.48,
+  rift: 1.35,
+}
 
 export function resolvePublicUrl(path: string): string {
   if (/^https?:\/\//.test(path)) return path
@@ -58,6 +97,21 @@ function tuneMaterial(mat: THREE.Material) {
   std.needsUpdate = true
 }
 
+function boostEmissive(group: THREE.Group, color: string, intensity: number) {
+  group.traverse((obj) => {
+    const mesh = obj as THREE.Mesh
+    if (!mesh.isMesh || !mesh.material) return
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    for (const mat of mats) {
+      const std = mat as THREE.MeshStandardMaterial
+      if (!('emissive' in std)) continue
+      std.emissive = new THREE.Color(color)
+      std.emissiveIntensity = Math.max(std.emissiveIntensity ?? 0, intensity)
+      std.needsUpdate = true
+    }
+  })
+}
+
 function glowMat(color: string, intensity = 2.4) {
   return new THREE.MeshStandardMaterial({
     color,
@@ -104,8 +158,9 @@ function addFactionAccents(group: THREE.Group, factionColor: string, hullScale: 
   void hullScale
 }
 
-function normalizeLoadedHull(loaded: THREE.Group, yaw: number, scale: number): THREE.Group {
+function normalizeLoadedHull(loaded: THREE.Group, yaw: number, scale: number, pitch = 0): THREE.Group {
   const inner = cloneWithMaterials(loaded)
+  inner.rotation.x = pitch
   inner.rotation.y = yaw
   inner.updateMatrixWorld(true)
   const box = new THREE.Box3().setFromObject(inner)
@@ -123,65 +178,164 @@ function normalizeLoadedHull(loaded: THREE.Group, yaw: number, scale: number): T
   return wrapper
 }
 
-function shipAssetPath(hullId: HullId): string | undefined {
+function shipAssetPath(hullId: HullId, factionId?: string): string | undefined {
+  if (factionId && ALIEN_FLAGSHIP_FACTIONS.has(factionId)) {
+    const pack = (ASSETS.factionShips as Record<string, { cruiser: string; titan: string }>)[factionId]
+    if (pack) {
+      if (hullId === 'cruiser') return pack.cruiser
+      if (hullId === 'battleship' || hullId === 'titan' || hullId === 'doomstar') return pack.titan
+    }
+  }
   const ships = ASSETS.ships as Record<string, string>
   return ships[hullId]
 }
 
-function shipYaw(hullId: string): number {
-  const yaws = ASSETS.shipYaw as Record<string, number>
-  return yaws[hullId] ?? Math.PI / 2
+function shipYawKey(hullId: HullId, factionId?: string): string {
+  if (factionId && ALIEN_FLAGSHIP_FACTIONS.has(factionId)) {
+    if (hullId === 'cruiser') return `${factionId}-cruiser`
+    if (hullId === 'battleship' || hullId === 'titan' || hullId === 'doomstar') return `${factionId}-titan`
+  }
+  return hullId
 }
 
-export async function loadShipMesh(hullId: HullId, factionColor: string, chassisStyle: ChassisStyle = 0): Promise<THREE.Group> {
+function shipYaw(key: string): number {
+  const yaws = ASSETS.shipYaw as Record<string, number>
+  return yaws[key] ?? Math.PI / 2
+}
+
+function shipPitch(key: string): number {
+  const pitches = (ASSETS as { shipPitch?: Record<string, number> }).shipPitch ?? {}
+  return pitches[key] ?? 0
+}
+
+async function attachStrikeFighters(group: THREE.Group, factionColor: string) {
+  const path = (ASSETS.support as Record<string, string>).strikeFighter
+  if (!path) return
+  const loaded = await tryLoad(path)
+  if (!loaded) return
+  const offsets = [
+    { x: 0.18, y: 0.22, z: 0.42 },
+    { x: 0.18, y: 0.22, z: -0.42 },
+  ]
+  for (const offset of offsets) {
+    const fighter = normalizeLoadedHull(loaded, shipYaw('strikeFighter'), SUPPORT_SCALE.strikeFighter, shipPitch('strikeFighter'))
+    fighter.position.set(offset.x, offset.y, offset.z)
+    fighter.userData.escort = true
+    addFactionAccents(fighter, factionColor, SUPPORT_SCALE.strikeFighter, -0.28)
+    group.add(fighter)
+  }
+}
+
+export async function loadShipMesh(
+  hullId: HullId,
+  factionColor: string,
+  chassisStyle: ChassisStyle = 0,
+  factionId?: FactionId | string,
+): Promise<THREE.Group> {
   if (chassisStyle !== 0) return createProceduralShip(hullId, factionColor, chassisStyle)
-  const path = shipAssetPath(hullId)
+  const path = shipAssetPath(hullId, factionId)
   if (path) {
     const loaded = await tryLoad(path)
     if (loaded) {
       const scale = HULL_SCALE[hullId] ?? 1
-      const group = normalizeLoadedHull(loaded, shipYaw(hullId), scale)
+      const yawKey = shipYawKey(hullId, factionId)
+      const group = normalizeLoadedHull(loaded, shipYaw(yawKey), scale, shipPitch(yawKey))
       group.updateMatrixWorld(true)
       const rearX = new THREE.Box3().setFromObject(group).min.x / (group.scale.x || 1) - 0.05
       addFactionAccents(group, factionColor, scale, rearX)
       group.userData.hullId = hullId
       group.userData.chassisStyle = 0
+      group.userData.factionId = factionId
+      if (hullId === 'battleship' || hullId === 'titan' || hullId === 'doomstar') {
+        await attachStrikeFighters(group, factionColor)
+      }
       return group
     }
   }
   return createProceduralShip(hullId, factionColor, chassisStyle)
 }
 
-export async function loadStarbaseMesh(factionColor: string): Promise<THREE.Group> {
-  const path = (ASSETS.ships as Record<string, string>).starbase
+export async function loadStarbaseMesh(factionColor: string, tier: OrbitalStationTier = 'starbase'): Promise<THREE.Group> {
+  const support = ASSETS.support as Record<string, string>
+  const ships = ASSETS.ships as Record<string, string>
+  const path = tier === 'starFortress' ? support.starFortress : tier === 'battlestation' ? support.battlestation : ships.starbase
+  const yawKey = tier === 'starbase' ? 'starbase' : tier
   if (path) {
     const loaded = await tryLoad(path)
     if (loaded) {
-      const group = normalizeLoadedHull(loaded, shipYaw('starbase'), STARBASE_SCALE)
-      addFactionAccents(group, factionColor, STARBASE_SCALE, -0.2)
-      group.userData.hullId = 'starbase'
+      const scale = STATION_SCALE[tier]
+      const group = normalizeLoadedHull(loaded, shipYaw(yawKey), scale, shipPitch(yawKey))
+      addFactionAccents(group, factionColor, scale, -0.2)
+      group.userData.hullId = tier
+      await attachStrikeFighters(group, factionColor)
       return group
     }
   }
   return createProceduralShip('battleship', factionColor, 3)
 }
 
-export async function loadMonsterMesh(kind: MonsterKind): Promise<THREE.Group> {
-  const path = ASSETS.monsters[kind]
+export async function loadSupportMesh(
+  kind: 'troopTransport' | 'freighter' | 'strikeFighter',
+  factionColor: string,
+): Promise<THREE.Group> {
+  const path = (ASSETS.support as Record<string, string>)[kind]
   if (path) {
     const loaded = await tryLoad(path)
-    if (loaded) return loaded.clone(true)
+    if (loaded) {
+      const scale = SUPPORT_SCALE[kind]
+      const group = normalizeLoadedHull(loaded, shipYaw(kind), scale, shipPitch(kind))
+      const rearX = -0.42
+      addFactionAccents(group, factionColor, scale, rearX)
+      group.userData.hullId = kind
+      return group
+    }
   }
-  return createMonsterMesh(kind)
+  return createProceduralShip(kind === 'strikeFighter' ? 'scout' : 'colony', factionColor, 0)
+}
+
+export async function loadMonsterMesh(kind: MonsterKind): Promise<THREE.Group> {
+  const path = (ASSETS.monsters as Record<string, string>)[kind]
+  if (path) {
+    const loaded = await tryLoad(path)
+    if (loaded) {
+      const defColor = kind === 'guardian' ? '#f4c56a' : kind === 'amoeba' ? '#5dff8a' : kind === 'dragon' || kind === 'leviathan' ? '#ff8a4d' : '#7ef0ff'
+      const group = normalizeLoadedHull(loaded, shipYaw(kind), MONSTER_SCALE[kind] ?? 1.2, shipPitch(kind))
+      boostEmissive(group, defColor, kind === 'guardian' ? 0.85 : 0.55)
+      const core = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.12, 0),
+        glowMat(defColor, 3.6),
+      )
+      group.add(core)
+      group.userData.core = core
+      group.userData.monster = true
+      return group
+    }
+  }
+  return createMonsterMesh(kind === 'crystal' || kind === 'shard' ? 'shard' : kind === 'guardian' ? 'guardian' : 'leviathan')
 }
 
 export async function loadInvaderMesh(kind: InvaderUnitKind): Promise<THREE.Group> {
-  const path = ASSETS.invaders[kind]
+  if (kind === 'rift') {
+    const path = ASSETS.invaders.rift
+    if (path) {
+      const loaded = await tryLoad(path)
+      if (loaded) return loaded.clone(true)
+    }
+    return createRiftMesh()
+  }
+  const path = (ASSETS.invaders as Record<string, string>)[kind] ?? ASSETS.invaders.invader
   if (path) {
     const loaded = await tryLoad(path)
-    if (loaded) return loaded.clone(true)
+    if (loaded) {
+      const yawKey = kind === 'invader' ? 'dreadnought' : kind
+      const group = normalizeLoadedHull(loaded, shipYaw(yawKey), INVADER_SCALE[kind] ?? 1.2, shipPitch(yawKey))
+      boostEmissive(group, '#ff4dff', 0.62)
+      addFactionAccents(group, '#ff4dff', INVADER_SCALE[kind] ?? 1.2, -0.46)
+      group.userData.invader = true
+      return group
+    }
   }
-  return kind === 'rift' ? createRiftMesh() : createInvaderMesh()
+  return createInvaderMesh()
 }
 
 export async function loadPlanetMesh(biome: BiomeId, radius: number, rings: boolean, seed: number): Promise<THREE.Group> {

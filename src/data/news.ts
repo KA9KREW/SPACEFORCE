@@ -53,7 +53,7 @@ export const MILESTONES: Record<MilestoneId, MilestoneDef> = {
     id: 'vaultConquered',
     title: 'Ancient Vault Conquered',
     ticker: 'GNN · RELIQUARY DESK · GUARDIAN SILENCED',
-    body: 'The Ancient Guardian at the vault star has gone dark. Paradise-grade worlds and relic science are open.',
+    body: 'The Orion Guardian at the vault star has gone dark. Paradise-grade worlds and relic science are open.',
     impact: 'Colonize the vault world and keep the Aether Reliquary research bonus.',
   },
   councilCalled: {

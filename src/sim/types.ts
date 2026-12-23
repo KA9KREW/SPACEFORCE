@@ -25,7 +25,7 @@ export type Difficulty = 'easy' | 'normal' | 'hard'
 export type SliderKey = 'ship' | 'def' | 'ind' | 'eco' | 'tech'
 export type GamePhase = 'galaxy' | 'combat' | 'assault' | 'victory' | 'defeat' | 'council' | 'crisis'
 export type TreatyKind = 'trade' | 'nap' | 'war' | 'peace'
-export type UnitKind = 'ship' | 'starbase' | 'missileBase' | MonsterKind | InvaderUnitKind
+export type UnitKind = 'ship' | 'starbase' | 'battlestation' | 'starFortress' | 'missileBase' | MonsterKind | InvaderUnitKind
 export type EmpireKind = FactionId | 'remnant' | 'guardian' | 'monster' | 'invader'
 
 export type Sliders = Record<SliderKey, number>

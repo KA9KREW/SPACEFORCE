@@ -85,9 +85,9 @@ export function placeAncientVault(state: GameState, playerStar: Star) {
   }
   state.ancientVaultStarId = vault.id
   if (!state.empires.some((e) => e.id === GUARDIAN_EMPIRE_ID)) {
-    state.empires.push(monsterEmpire(GUARDIAN_EMPIRE_ID, 'Ancient Guardian', GUARDIAN_COLOR, 'guardian'))
+    state.empires.push(monsterEmpire(GUARDIAN_EMPIRE_ID, 'Orion Guardian', GUARDIAN_COLOR, 'guardian'))
   }
-  spawnMonsterFleet(state, GUARDIAN_EMPIRE_ID, vault, 'guardian', 'Ancient Guardian')
+  spawnMonsterFleet(state, GUARDIAN_EMPIRE_ID, vault, 'guardian', 'Orion Guardian')
 }
 
 export function ensureMonsterEmpire(state: GameState) {
@@ -135,8 +135,10 @@ export function spawnRoamingMonster(state: GameState, kind: MonsterKind) {
 }
 
 export function tickMonsters(state: GameState) {
-  if (state.turn === 12 && state.monstersSpawned < 1) spawnRoamingMonster(state, 'shard')
-  if (state.turn === 18 && state.monstersSpawned < 2) spawnRoamingMonster(state, 'leviathan')
+  if (state.turn === 12 && state.monstersSpawned < 1) spawnRoamingMonster(state, 'crystal')
+  if (state.turn === 18 && state.monstersSpawned < 2) spawnRoamingMonster(state, 'dragon')
+  if (state.turn === 24 && state.monstersSpawned < 3) spawnRoamingMonster(state, 'eel')
+  if (state.turn === 30 && state.monstersSpawned < 4) spawnRoamingMonster(state, 'amoeba')
 
   for (const fleet of state.fleets) {
     if (fleet.empireId !== MONSTER_EMPIRE_ID) continue
@@ -170,7 +172,7 @@ export function grantVaultReward(state: GameState) {
   const guardian = state.empires.find((e) => e.id === GUARDIAN_EMPIRE_ID)
   if (guardian) guardian.alive = false
   pushMilestone(state, 'vaultConquered')
-  logLine(state, 'The Ancient Guardian is destroyed. Aether Vault is open.')
+  logLine(state, 'The Orion Guardian is destroyed. Aether Vault is open.')
 }
 
 export function vaultLocked(state: GameState, starId: string) {

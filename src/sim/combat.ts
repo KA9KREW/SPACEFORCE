@@ -1,4 +1,4 @@
-import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, HULL_BY_ID, INVADER_EMPIRE_ID, INVADER_UNITS, MONSTER_BY_ID, MONSTER_EMPIRE_ID, isBeamWeapon, isMissileWeapon } from '../data'
+import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, HULL_BY_ID, INVADER_EMPIRE_ID, INVADER_UNITS, MONSTER_BY_ID, MONSTER_EMPIRE_ID, isBeamWeapon, isInvaderUnitKind, isMissileWeapon, isMonsterKind, isOrbitalStationKind, orbitalStationTier } from '../data'
 import type { ComponentId, HullId } from '../data'
 import { bankCombatStats, designBanks, normalizeDesign } from './design'
 import { grantCrisisVictory } from './invaders'
@@ -244,13 +244,14 @@ function npcCombatShip(
 function combatShipFromFleet(state: GameState, fleet: Fleet, shipIndex: number, x: number, y: number): CombatShip {
   const ship = fleet.ships[shipIndex]!
   const kind = ship.unitKind ?? 'ship'
-  if (kind === 'invader' || kind === 'rift') {
+  if (isInvaderUnitKind(kind)) {
     const def = INVADER_UNITS[kind]
-    return npcCombatShip(fleet, ship, x, y, def, kind === 'rift' ? 4 : 2)
+    const armor = kind === 'rift' ? 4 : kind === 'raider' ? 1 : kind === 'invaderCruiser' ? 2 : 3
+    return npcCombatShip(fleet, ship, x, y, def, armor)
   }
-  if (kind !== 'ship' && kind !== 'starbase' && kind !== 'missileBase') {
+  if (isMonsterKind(kind)) {
     const def = MONSTER_BY_ID[kind]
-    return npcCombatShip(fleet, ship, x, y, def, kind === 'guardian' ? 3 : 1)
+    return npcCombatShip(fleet, ship, x, y, def, kind === 'guardian' || kind === 'amoeba' ? 3 : 1)
   }
   const empire = empireById(state, fleet.empireId)
   const design = empire.designs.find((d) => d.id === ship.designId)
@@ -305,45 +306,48 @@ function orbitalShip(
   colonyId: string,
   empireId: string,
   index: number,
-  kind: 'starbase' | 'missileBase',
+  kind: 'starbase' | 'battlestation' | 'starFortress' | 'missileBase',
   y: number,
   techs: string[],
 ): CombatShip {
-  const starbase = kind === 'starbase'
-  const shields = starbase ? 18 + (techs.includes('shields2') ? 8 : 0) : 8
-  const mounts = starbase
-    ? mountsFromWeapons(['fusionLance', 'missileRack'], 10, 9)
+  const station = isOrbitalStationKind(kind)
+  const fortress = kind === 'starFortress'
+  const battle = kind === 'battlestation'
+  const shields = station ? (fortress ? 34 : battle ? 26 : 18) + (techs.includes('shields2') ? 8 : 0) : 8
+  const mounts = station
+    ? mountsFromWeapons(['fusionLance', 'missileRack'], fortress ? 16 : battle ? 13 : 10, fortress ? 12 : battle ? 10 : 9)
     : mountsFromWeapons(['missileRack'], 6, 16)
+  const hp = fortress ? 92 : battle ? 68 : station ? 48 : 22
   return {
     id: `cbt-${kind}-${colonyId}-${index}`,
     shipId: `${kind}-${colonyId}-${index}`,
     empireId,
-    hullId: starbase ? 'battleship' : 'destroyer',
-    chassisStyle: starbase ? 3 : 0,
+    hullId: fortress ? 'titan' : station ? 'battleship' : 'destroyer',
+    chassisStyle: station ? 3 : 0,
     unitKind: kind,
-    name: starbase ? 'Star Base' : 'Missile Base',
+    name: fortress ? 'Star Fortress' : battle ? 'Battle Station' : station ? 'Star Base' : 'Missile Base',
     x: ORBITAL_COL,
     y,
-    hp: starbase ? 48 : 22,
-    maxHp: starbase ? 48 : 22,
+    hp,
+    maxHp: hp,
     shields,
     maxShields: shields,
-    damage: starbase ? 10 : 6,
+    damage: fortress ? 16 : battle ? 13 : station ? 10 : 6,
     range: mounts.reduce((max, m) => Math.max(max, m.range), 8),
     move: 0,
     moveLeft: 0,
-    weapon: starbase ? 'fusionLance' : 'missileRack',
+    weapon: station ? 'fusionLance' : 'missileRack',
     mounts,
     accuracy: 0.8,
     ecm: 0.02,
-    armor: starbase ? 3 : 1,
+    armor: fortress ? 6 : battle ? 4 : station ? 3 : 1,
     initiative: 6,
     moved: true,
     fired: false,
     acted: false,
     cloaked: false,
     cloakReady: false,
-    repair: starbase ? 2 : 0,
+    repair: fortress ? 4 : battle ? 3 : station ? 2 : 0,
     tractor: false,
     immobilized: true,
     firstStrike: false,
@@ -356,8 +360,9 @@ function orbitalDefenders(state: GameState, starId: string, empireId: string): C
   const empire = empireById(state, empireId)
   const ships: CombatShip[] = []
   const mid = Math.floor((COMBAT_HEIGHT - 1) / 2)
-  if (colony.buildings.includes('starbase')) {
-    ships.push(orbitalShip(colony.id, empireId, 0, 'starbase', mid, empire.techs))
+  const station = orbitalStationTier(colony.buildings)
+  if (station) {
+    ships.push(orbitalShip(colony.id, empireId, 0, station, mid, empire.techs))
   }
   const missiles = colony.buildings.filter((b) => b === 'missile').length
   for (let i = 0; i < missiles; i += 1) {
@@ -621,7 +626,7 @@ function fireMount(state: GameState, ship: CombatShip, target: CombatShip, mount
     })
     return
   }
-  const weapon = ship.unitKind === 'ship' || ship.unitKind === 'starbase' || ship.unitKind === 'missileBase' ? mount.name : 'bio-plasma'
+  const weapon = ship.unitKind === 'ship' || isOrbitalStationKind(ship.unitKind) || ship.unitKind === 'missileBase' ? mount.name : 'bio-plasma'
   combat.log.unshift(`${ship.name} hit ${target.name} with ${weapon} ×${hits} for ${total.toFixed(0)}.`)
   const killed = target.hp <= 0
   if (killed) {
@@ -729,7 +734,7 @@ function checkCombatEnd(state: GameState) {
 function applyCombatResults(state: GameState) {
   const combat = state.combat
   if (!combat || !combat.winnerEmpireId) return
-  const survivors = new Set(combat.ships.filter((s) => s.hp > 0 && s.unitKind !== 'starbase' && s.unitKind !== 'missileBase').map((s) => s.shipId))
+  const survivors = new Set(combat.ships.filter((s) => s.hp > 0 && !isOrbitalStationKind(s.unitKind) && s.unitKind !== 'missileBase').map((s) => s.shipId))
   const hpByShip = new Map(combat.ships.map((s) => [s.shipId, s.hp]))
   for (const fleet of state.fleets) {
     if (fleet.starId !== combat.starId) continue

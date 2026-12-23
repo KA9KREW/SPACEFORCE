@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { BUILDING_BY_ID, type BuildingId } from '../data'
+import { BUILDING_BY_ID, orbitalStationTier, type BuildingId } from '../data'
 import { colonyBiomeUrl, colonySpriteUrl } from './colonyAssets'
 
 type SpriteSlot = {
@@ -51,6 +51,19 @@ export function ColonySurfaceView({ biome, buildings, pop, interactive = true }:
     })
     for (const zone of ZONES) {
       if (zone.buildingId === 'colonyBase') continue
+      if (zone.buildingId === 'starbase') {
+        const station = orbitalStationTier(buildings)
+        if (!station) continue
+        next.push({
+          id: `${station}-0`,
+          buildingId: station,
+          x: zone.x,
+          y: zone.y,
+          scale: station === 'starFortress' ? 0.92 : station === 'battlestation' ? 0.82 : zone.scale,
+          label: BUILDING_BY_ID[station]?.name ?? station,
+        })
+        continue
+      }
       const have = buildings.filter((b) => b === zone.buildingId).length
       if (have <= 0) continue
       const copies = zone.buildingId === 'factory' || zone.buildingId === 'missile' || zone.buildingId === 'lab' || zone.buildingId === 'hydroponic' || zone.buildingId === 'robotic' ? have : 1

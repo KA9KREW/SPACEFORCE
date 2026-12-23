@@ -16,7 +16,7 @@ export function beginAssault(state: GameState, fleetId: string, planetId: string
   )
   if (enemyFleet) return
   const missileBases = colony.buildings.filter((b) => b === 'missile').length
-  const starBases = colony.buildings.filter((b) => b === 'starbase').length
+  const starBases = colony.buildings.includes('starFortress') ? 3 : colony.buildings.includes('battlestation') ? 2 : colony.buildings.filter((b) => b === 'starbase').length
   const marineGarrison = colony.buildings.includes('marineBarracks') ? 12 : 0
   const planetaryShield = colony.buildings.includes('planetaryShield')
     ? empireById(state, colony.empireId).techs.includes('citadelField')

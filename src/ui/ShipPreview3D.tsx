@@ -1,14 +1,15 @@
 import { useEffect, useRef } from 'react'
-import type { ChassisStyle, HullId } from '../data'
+import type { ChassisStyle, FactionId, HullId } from '../data'
 import { createShipPreview } from '../render/shipPreview'
 
 type Props = {
   hullId: HullId
   chassisStyle: ChassisStyle
   factionColor: string
+  factionId?: FactionId | string
 }
 
-export function ShipPreview3D({ hullId, chassisStyle, factionColor }: Props) {
+export function ShipPreview3D({ hullId, chassisStyle, factionColor, factionId }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const previewRef = useRef<ReturnType<typeof createShipPreview> | null>(null)
 
@@ -27,8 +28,8 @@ export function ShipPreview3D({ hullId, chassisStyle, factionColor }: Props) {
   }, [])
 
   useEffect(() => {
-    void previewRef.current?.show(hullId, chassisStyle, factionColor)
-  }, [hullId, chassisStyle, factionColor])
+    void previewRef.current?.show(hullId, chassisStyle, factionColor, factionId)
+  }, [hullId, chassisStyle, factionColor, factionId])
 
   return <canvas ref={canvasRef} className="ship-preview" />
 }

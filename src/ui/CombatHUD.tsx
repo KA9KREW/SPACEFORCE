@@ -36,7 +36,7 @@ export function CombatHUD({ state, dispatch, onDismiss, onFit, onCenter }: Props
               style={{ borderColor: empire?.color ?? '#7ef0ff' }}
               title={ship.name}
             >
-              {ship.unitKind === 'starbase' ? 'SB' : ship.unitKind === 'missileBase' ? 'MB' : ship.name.slice(0, 3)}
+              {ship.unitKind === 'starFortress' ? 'SF' : ship.unitKind === 'battlestation' ? 'BS' : ship.unitKind === 'starbase' ? 'SB' : ship.unitKind === 'missileBase' ? 'MB' : ship.name.slice(0, 3)}
             </span>
           )
         })}

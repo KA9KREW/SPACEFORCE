@@ -32,12 +32,12 @@ Pass 5 adds `src/sim/blitz.ts` (mirrored 1v1 galaxy, draft, simultaneous turns, 
 
 `src/render/galaxyView.ts` owns the strategic WebGL scene. `combatView.ts` owns the 22×14 tactical grid, asteroid obstacles, and combat camera pan/zoom. Both use `WebGLRenderer` + AgX tone mapping and a half-float `EffectComposer` with `UnrealBloomPass` and `OutputPass`.
 
-Ships and planets are procedural by default. `src/data/assets.json` maps the eight MOO2 hulls plus `starbase` to Meshy `.glb` files under `public/models/`, and biome planetscapes to painted `.webp` files under `public/assets/biomes/`. The loader resolves those paths against `import.meta.env.BASE_URL` so GitHub Pages hosting under `/SPACEFORCE/` still finds them. Look 1 loads the Meshy hull; Looks 2–4 keep the procedural chassis silhouettes. Missing files fall back to procedural meshes.
+Ships and planets are procedural by default. `src/data/assets.json` maps the eight MOO2 hulls plus `starbase` to Meshy `.glb` files under `public/models/`, faction-unique cruisers and titans plus monsters, invaders, orbital stations, transports, freighters, and strike fighters under `public/assets/models/`, orbital colony-sky sprites under `public/assets/colony/sprites/`, and biome planetscapes to painted `.webp` files under `public/assets/biomes/`. The loader resolves those paths against `import.meta.env.BASE_URL` so GitHub Pages hosting under `/SPACEFORCE/` still finds them. Look 1 loads the Meshy hull; Looks 2–4 keep the procedural chassis silhouettes. Alien factions use their cruiser mesh for Cruisers and their titan mesh for Battleships, Titans, and Doom Stars. Missing files fall back to procedural meshes.
 
 ## Meshy / gltf-transform workflow
 
 1. Export a `.glb` from Meshy.
-2. Place hull files in `public/models/` (`scout.glb`, `doomStar.glb`, `starbase.glb`, …) using `KHR_mesh_quantization` + `EXT_texture_webp`.
+2. Place hull files in `public/models/` (`scout.glb`, `doomStar.glb`, `starbase.glb`, …) and extra Meshy packs in `public/assets/models/`, optimized with `gltf-transform` (`meshopt` + WebP when KTX2 tools are unavailable).
 3. Confirm the path in `src/data/assets.json`.
 4. Reload. Missing files keep the composite fallback mesh.
 

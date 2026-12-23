@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { ChassisStyle, HullId } from '../data'
+import type { ChassisStyle, FactionId, HullId } from '../data'
 import { loadShipMesh } from './assets'
 import { createPostStack, createRenderer, type PostStack } from './postfx'
 import { applyPbrLighting } from './lighting'
@@ -7,7 +7,7 @@ import { createStarfield, tickStarfield } from './starfield'
 import { tickShip } from './ships'
 
 export type ShipPreviewHandle = {
-  show: (hullId: HullId, chassisStyle: ChassisStyle, factionColor: string) => Promise<void>
+  show: (hullId: HullId, chassisStyle: ChassisStyle, factionColor: string, factionId?: FactionId | string) => Promise<void>
   resize: () => void
   dispose: () => void
 }
@@ -80,9 +80,9 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
   raf = requestAnimationFrame(frame)
 
   return {
-    async show(hullId, chassisStyle, factionColor) {
+    async show(hullId, chassisStyle, factionColor, factionId) {
       const mine = ++token
-      const mesh = await loadShipMesh(hullId, factionColor, chassisStyle)
+      const mesh = await loadShipMesh(hullId, factionColor, chassisStyle, factionId)
       if (mine !== token) return
       if (ship) scene.remove(ship)
       ship = mesh

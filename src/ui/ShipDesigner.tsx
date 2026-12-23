@@ -128,7 +128,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
         <ModalHead title="Ship Designer" onClose={onClose} />
         <div className="design-layout">
           <div className="design-preview-pane">
-            <ShipPreview3D hullId={hullId} chassisStyle={chassisStyle} factionColor={empire.color} />
+            <ShipPreview3D hullId={hullId} chassisStyle={chassisStyle} factionColor={empire.color} factionId={empire.factionId} />
             <div className="look-row">
               <button className="btn" onClick={() => setChassisStyle(((chassisStyle + 3) % 4) as ChassisStyle)} aria-label="Previous look">&lt;</button>
               <span className="look-label">Look {chassisStyle + 1}/4 · {CHASSIS_STYLES[chassisStyle]?.short}</span>

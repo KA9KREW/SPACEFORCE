@@ -70,6 +70,8 @@ export function canBuild(state: GameState, colony: Colony, buildingId: BuildingI
       return `Requires ${TECH_BY_ID[def.requiredTech]?.name ?? def.requiredTech}`
     }
   }
+  if (buildingId === 'battlestation' && !colony.buildings.includes('starbase')) return 'Requires Star Base'
+  if (buildingId === 'starFortress' && !colony.buildings.includes('battlestation')) return 'Requires Battle Station'
   if (buildingId === 'colonyBase') {
     const star = starById(state, colony.starId)
     const open = star.planets.some((planet) => {

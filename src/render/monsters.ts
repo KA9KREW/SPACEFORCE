@@ -130,7 +130,7 @@ export function createLeviathanMesh(): THREE.Group {
 
 export function createMonsterMesh(kind: MonsterKind): THREE.Group {
   if (kind === 'guardian') return createGuardianMesh()
-  if (kind === 'shard') return createShardMesh()
+  if (kind === 'shard' || kind === 'crystal') return createShardMesh()
   return createLeviathanMesh()
 }
 

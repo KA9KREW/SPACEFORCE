@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { COMBAT_HEIGHT, COMBAT_WIDTH, combatReachable, type AssaultState, type CombatState, type GameState } from '../sim'
-import { loadInvaderMesh, loadMonsterMesh, loadPlanetMesh, loadShipMesh, loadStarbaseMesh } from './assets'
+import { isInvaderUnitKind, isMonsterKind, isOrbitalStationKind } from '../data'
+import { loadInvaderMesh, loadMonsterMesh, loadPlanetMesh, loadShipMesh, loadStarbaseMesh, loadSupportMesh } from './assets'
 import { applyPbrLighting } from './lighting'
 import { tickInvader } from './invaders'
 import { tickMonster } from './monsters'
@@ -262,14 +263,14 @@ export function createCombatView(
       if (ship.hp <= 0) continue
       const empire = game.empires.find((e) => e.id === ship.empireId)
       const mesh =
-        ship.unitKind === 'invader' || ship.unitKind === 'rift'
+        isInvaderUnitKind(ship.unitKind)
           ? await loadInvaderMesh(ship.unitKind)
-          : ship.unitKind === 'starbase'
-            ? await loadStarbaseMesh(empire?.color ?? '#fff')
-            : ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'missileBase'
-              ? await loadMonsterMesh(ship.unitKind as 'guardian' | 'shard' | 'leviathan')
-              : await loadShipMesh(ship.hullId, empire?.color ?? '#fff', ship.chassisStyle ?? 0)
-      const sceneScale = ship.unitKind === 'rift' ? 1.28 : ship.unitKind === 'starbase' ? 1.68 : ship.unitKind === 'missileBase' ? 1.41 : ship.unitKind && ship.unitKind !== 'ship' ? 1.18 : 1.95
+          : isOrbitalStationKind(ship.unitKind)
+            ? await loadStarbaseMesh(empire?.color ?? '#fff', ship.unitKind)
+            : isMonsterKind(ship.unitKind)
+              ? await loadMonsterMesh(ship.unitKind)
+              : await loadShipMesh(ship.hullId, empire?.color ?? '#fff', ship.chassisStyle ?? 0, empire?.factionId)
+      const sceneScale = ship.unitKind === 'rift' ? 1.28 : isOrbitalStationKind(ship.unitKind) ? 1.68 : ship.unitKind === 'missileBase' ? 1.41 : isMonsterKind(ship.unitKind) || isInvaderUnitKind(ship.unitKind) ? 1.18 : 1.95
       mesh.scale.multiplyScalar(sceneScale)
       const scale = mesh.scale.x
       mesh.userData.baseScale = scale
@@ -278,8 +279,8 @@ export function createCombatView(
       mesh.userData.tz = ship.y
       mesh.userData.baseY = 0.42
       mesh.userData.active = ship.id === combat?.activeShipId
-      mesh.userData.monster = Boolean(ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'starbase' && ship.unitKind !== 'missileBase' && ship.unitKind !== 'invader' && ship.unitKind !== 'rift')
-      mesh.userData.invader = ship.unitKind === 'invader' || ship.unitKind === 'rift'
+      mesh.userData.monster = isMonsterKind(ship.unitKind)
+      mesh.userData.invader = isInvaderUnitKind(ship.unitKind)
       mesh.userData.cloaked = Boolean(ship.cloaked)
       mesh.rotation.y = ship.empireId === attackerId ? Math.PI / 2 : -Math.PI / 2
       mesh.userData.shipId = ship.id
@@ -297,6 +298,17 @@ export function createCombatView(
       }
       units.add(mesh)
       pickables.push(mesh)
+    }
+    if (assault) {
+      const empire = game.empires.find((e) => e.id === assault?.attackerEmpireId)
+      for (let i = 0; i < 2; i += 1) {
+        const transport = await loadSupportMesh('troopTransport', empire?.color ?? '#fff')
+        transport.scale.multiplyScalar(1.35)
+        transport.position.set(0.35, 0.42, 3.1 + i * 1.5)
+        transport.rotation.y = Math.PI / 2
+        transport.userData.baseY = 0.42
+        units.add(transport)
+      }
     }
   }
 
@@ -375,7 +387,9 @@ export function createCombatView(
     while (defenses.children.length) defenses.remove(defenses.children[0]!)
     defenses.userData.perimeter = false
     const missiles = colony?.buildings.filter((b) => b === 'missile').length ?? assault?.missileBases ?? 0
-    const bases = colony?.buildings.filter((b) => b === 'starbase').length ?? assault?.starBases ?? 0
+    const bases = colony
+      ? (colony.buildings.includes('starFortress') || colony.buildings.includes('battlestation') || colony.buildings.includes('starbase') ? 1 : 0)
+      : assault?.starBases ?? 0
     for (let i = 0; i < missiles + Math.max(1, bases); i += 1) {
       const turret = new THREE.Group()
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.28), new THREE.MeshStandardMaterial({ color: 0x8aa0b8, metalness: 0.6, roughness: 0.3 }))
