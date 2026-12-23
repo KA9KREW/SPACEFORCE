@@ -264,6 +264,7 @@ function emptyBlitzState(seed: number, p1: FactionId): GameState {
     colonistTransits: [],
     pendingTechCutscene: null,
     techCutsceneQueue: [],
+    pendingStellarCinema: null,
   }
 }
 

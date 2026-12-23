@@ -33,7 +33,8 @@ import {
 import { loadIdentity } from './net/identity'
 import { saveLocalReplay } from './net/local'
 import { connectRoom } from './net/socket'
-import { cinemaDemoKind, createAssaultCinemaDemo } from './ui/assaultCinemaModel'
+import { cinemaDemoKind, createAssaultCinemaDemo, createStellarCinemaDemo, stellarCinemaDemoRequested } from './ui/assaultCinemaModel'
+import { StellarConverterCinema } from './ui/StellarConverterCinema'
 import { ColonyFoundingCutscene } from './ui/ColonyFoundingCutscene'
 import { EndingOverlay } from './ui/EndingOverlay'
 import { PlanetaryAssaultCinema } from './ui/PlanetaryAssaultCinema'
@@ -94,8 +95,11 @@ function readSave(): GameState | null {
 
 export default function App() {
   const [demoCinema, setDemoCinema] = useState(() => cinemaDemoKind())
-  const [screen, setScreen] = useState<Screen>(demoCinema ? 'game' : 'menu')
-  const [game, setGame] = useState<GameState | null>(() => (demoCinema ? createAssaultCinemaDemo() : null))
+  const [stellarDemo] = useState(() => stellarCinemaDemoRequested())
+  const [screen, setScreen] = useState<Screen>(demoCinema || stellarDemo ? 'game' : 'menu')
+  const [game, setGame] = useState<GameState | null>(() =>
+    stellarDemo ? createStellarCinemaDemo() : demoCinema ? createAssaultCinemaDemo() : null,
+  )
   const [menuPreview] = useState(() =>
     createGame({
       seed: 42,
@@ -160,6 +164,7 @@ export default function App() {
       else playSfx('laser')
     }
     if (command.type === 'assaultBombard' || command.type === 'combatBombard') playSfx('bombard')
+    if (command.type === 'fireStellarConverter') playSfx('stellarCharge')
     if (command.type === 'assaultInvade' || command.type === 'combatInvade') playSfx('missile')
     if (command.type === 'newsChoice' || command.type === 'dismissNews') playSfx('click')
     if (blitz && game && actingEmpire) {
@@ -737,6 +742,12 @@ export default function App() {
         ) : null}
         {screen === 'game' && founding ? (
           <ColonyFoundingCutscene planetName={founding.planetName} biome={founding.biome} onSkip={() => setFounding(null)} />
+        ) : null}
+        {screen === 'game' && game?.pendingStellarCinema ? (
+          <StellarConverterCinema
+            cinema={game.pendingStellarCinema}
+            onSkip={() => dispatch({ type: 'dismissStellarCinema' })}
+          />
         ) : null}
         {screen === 'game' && game && (game.phase === 'victory' || game.phase === 'defeat' || game.phase === 'council' || game.phase === 'crisis') ? (
           <EndingOverlay

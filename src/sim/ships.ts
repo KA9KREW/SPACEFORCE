@@ -67,6 +67,9 @@ export function designLegal(state: GameState, empireId: string, design: ShipDesi
   if (stats.spaceUsed - stats.space > 0.05) return 'Not enough hull space'
   if (next.hullId === 'colony' && !next.specials.includes('colonyModule')) return 'Colony ships need a Colony Module'
   if (next.hullId === 'outpost' && !next.specials.includes('outpostModule')) return 'Outpost ships need an Outpost Module'
+  if (next.weapons.includes('stellarConverter') && next.hullId !== 'titan' && next.hullId !== 'doomstar') {
+    return 'Stellar Converter mounts only on Titans and Doom Stars'
+  }
   return null
 }
 

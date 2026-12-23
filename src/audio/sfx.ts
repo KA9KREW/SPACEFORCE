@@ -15,6 +15,9 @@ type SfxName =
   | 'research'
   | 'spyTheft'
   | 'salvage'
+  | 'stellarCharge'
+  | 'stellarFire'
+  | 'stellarBoom'
 
 let ctx: AudioContext | null = null
 let muted = false
@@ -173,6 +176,21 @@ export function playSfx(name: SfxName) {
       window.setTimeout(() => tone(247, 0.22, 'triangle', 0.06), 70)
       window.setTimeout(() => tone(330, 0.28, 'sine', 0.07), 150)
       noiseBurst(0.16, 0.05, 240)
+      break
+    case 'stellarCharge':
+      tone(110, 1.6, 'sawtooth', 0.05, 420)
+      tone(220, 1.8, 'sine', 0.04, 880)
+      window.setTimeout(() => tone(660, 0.4, 'triangle', 0.05, 1320), 900)
+      break
+    case 'stellarFire':
+      tone(180, 0.55, 'sawtooth', 0.08, 60)
+      tone(980, 0.35, 'square', 0.05, 220)
+      noiseBurst(0.28, 0.1, 500)
+      break
+    case 'stellarBoom':
+      noiseBurst(0.7, 0.24, 80)
+      tone(70, 0.6, 'triangle', 0.1, 32)
+      tone(140, 0.4, 'sawtooth', 0.06, 40)
       break
     default:
       break

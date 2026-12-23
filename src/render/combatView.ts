@@ -3,6 +3,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { COMBAT_HEIGHT, COMBAT_WIDTH, combatReachable, type AssaultState, type CombatState, type GameState } from '../sim'
 import { isInvaderUnitKind, isMonsterKind, isOrbitalStationKind } from '../data'
 import { loadInvaderMesh, loadMonsterMesh, loadPlanetMesh, loadShipMesh, loadStarbaseMesh, loadSupportMesh } from './assets'
+import { flashPlanetShield } from './planetMesh'
+import {
+  spawnBombardSalvo,
+  spawnDefenseCounterfire,
+  spawnShieldRipple as spawnSharedShieldRipple,
+  spawnWeaponFx,
+  specFromFx,
+  type CombatVfx,
+} from './weaponFx'
 import { applyPbrLighting } from './lighting'
 import { tickInvader } from './invaders'
 import { tickMonster } from './monsters'
@@ -35,7 +44,7 @@ export type CombatViewHandle = {
   dispose: () => void
 }
 
-type Vfx = { mesh: THREE.Object3D; life: number; vel?: THREE.Vector3 }
+type Vfx = CombatVfx
 
 export function createCombatView(
   canvas: HTMLCanvasElement,
@@ -312,68 +321,36 @@ export function createCombatView(
     }
   }
 
-  function spawnBeam(from: THREE.Vector3, to: THREE.Vector3, color: number) {
-    const geo = new THREE.BufferGeometry().setFromPoints([from, to])
-    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 }))
-    fx.add(line)
-    vfx.push({ mesh: line, life: 0.32 })
-    const glow = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.045, 0.045, from.distanceTo(to), 6),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55 }),
-    )
-    glow.position.copy(from).lerp(to, 0.5)
-    glow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize())
-    fx.add(glow)
-    vfx.push({ mesh: glow, life: 0.28 })
-    const flash = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    )
-    flash.position.copy(to)
-    fx.add(flash)
-    vfx.push({ mesh: flash, life: 0.22 })
-  }
-
-  function spawnMissile(from: THREE.Vector3, to: THREE.Vector3) {
-    const bolt = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffc56a }),
-    )
-    bolt.position.copy(from)
-    fx.add(bolt)
-    const vel = to.clone().sub(from).multiplyScalar(2.4)
-    vfx.push({ mesh: bolt, life: 0.5, vel })
-    const trail = new THREE.Mesh(
-      new THREE.SphereGeometry(0.04, 6, 6),
-      new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0.7 }),
-    )
-    trail.position.copy(from)
-    fx.add(trail)
-    vfx.push({ mesh: trail, life: 0.42, vel: vel.clone().multiplyScalar(0.82) })
+  const fxHost = {
+    add: (obj: THREE.Object3D) => fx.add(obj),
+    push: (item: CombatVfx) => vfx.push(item),
   }
 
   function spawnShieldRipple(at: THREE.Vector3) {
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.18, 0.34, 18),
-      new THREE.MeshBasicMaterial({ color: 0x7ef0ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
-    )
-    ring.position.copy(at)
-    ring.rotation.x = -Math.PI / 2
-    fx.add(ring)
-    vfx.push({ mesh: ring, life: 0.4 })
+    spawnSharedShieldRipple(fxHost, at)
   }
 
+  let planetKey = ''
   function ensurePlanet(game: GameState, starId: string) {
     const star = game.stars.find((s) => s.id === starId)
     const colony = game.colonies.find((c) => c.starId === starId)
     const world = colony ? star?.planets.find((p) => p.id === colony.planetId) : star?.planets[0]
     if (!world) return
-    if (!planet) {
-      void loadPlanetMesh(world.biome, 2.2, world.rings || true, 3).then((mesh) => {
-          planet = mesh
-          mesh.scale.setScalar(0.78)
-          mesh.position.copy(planetPos)
-          scene.add(mesh)
+    const shielded = Boolean(colony?.buildings.includes('planetaryShield') || (assault?.planetaryShield ?? 0) > 0)
+    const nextKey = `${world.id}:${world.biome}:${colony ? 1 : 0}:${shielded ? 1 : 0}`
+    if (!planet || planetKey !== nextKey) {
+      if (planet) scene.remove(planet)
+      planet = null
+      planetKey = nextKey
+      void loadPlanetMesh(world.biome, 2.2, world.rings || world.biome === 'gas', 3, {
+        colonized: Boolean(colony),
+        shielded,
+      }).then((mesh) => {
+        if (planetKey !== nextKey) return
+        planet = mesh
+          mesh.scale.setScalar(0.72)
+        mesh.position.copy(planetPos)
+        scene.add(mesh)
       })
     }
     if (star?.riftPortal && !rift) {
@@ -551,6 +528,7 @@ export function createCombatView(
       const item = vfx[i]!
       item.life -= 0.016
       if (item.vel) item.mesh.position.addScaledVector(item.vel, 0.016)
+      item.update?.(0.016, item)
       if (item.life <= 0) {
         fx.remove(item.mesh)
         vfx.splice(i, 1)
@@ -593,8 +571,7 @@ export function createCombatView(
         if (fromShip && toShip) {
           const from = new THREE.Vector3(fromShip.x, 0.5, fromShip.y)
           const to = new THREE.Vector3(toShip.x, 0.5, toShip.y)
-          if (fxEvent.missile) spawnMissile(from, to)
-          else spawnBeam(from, to, fxEvent.kind === 'miss' ? 0x88a0b8 : fxEvent.kind === 'kill' ? 0xff8844 : 0x7ef0ff)
+          spawnWeaponFx(fxHost, from, to, specFromFx(fxEvent))
           if (fxEvent.kind === 'shield') spawnShieldRipple(to)
           if (fxEvent.kind === 'kill' || fxEvent.kind === 'hit') {
             const burst = new THREE.Points(
@@ -657,8 +634,10 @@ export function createCombatView(
     },
     playBombard() {
       const from = new THREE.Vector3(2.2, 0.6, 6.5)
-      spawnBeam(from, planetPos, 0xff8844)
-      spawnMissile(from, planetPos)
+      const missileBases = [...defenses.children].filter((c) => c.userData.turret).length
+      spawnBombardSalvo(fxHost, from, planetPos, Math.max(1, missileBases), 1)
+      if (planet) flashPlanetShield(planet)
+      spawnSharedShieldRipple(fxHost, planetPos, true)
       const flare = new THREE.Mesh(
         new THREE.SphereGeometry(0.7, 12, 10),
         new THREE.MeshBasicMaterial({ color: 0xffcc88, transparent: true, opacity: 0.7 }),
@@ -666,9 +645,8 @@ export function createCombatView(
       flare.position.copy(planetPos)
       fx.add(flare)
       vfx.push({ mesh: flare, life: 0.45 })
-      for (const turret of defenses.children) {
-        if (turret.userData.turret) spawnMissile(turret.position.clone(), from)
-      }
+      const turrets = defenses.children.filter((c) => c.userData.turret).map((c) => c.position.clone())
+      spawnDefenseCounterfire(fxHost, turrets, from, 1, turrets.length)
     },
     fitArena,
     centerActive,

@@ -97,6 +97,22 @@
     "gas": "assets/models/planets/gas.glb",
     "asteroid": "assets/models/planets/asteroid.glb"
   },
+  "planetMaps": {
+    "terran": "assets/planets/terran.webp",
+    "ocean": "assets/planets/ocean.webp",
+    "arid": "assets/planets/arid.webp",
+    "tundra": "assets/planets/tundra.webp",
+    "barren": "assets/planets/barren.webp",
+    "toxic": "assets/planets/toxic.webp",
+    "radiated": "assets/planets/desert.webp",
+    "inferno": "assets/planets/volcanic.webp",
+    "gas": "assets/planets/gasGiant.webp",
+    "asteroid": "assets/planets/barren.webp",
+    "clouds": "assets/planets/clouds.webp",
+    "desert": "assets/planets/desert.webp",
+    "volcanic": "assets/planets/volcanic.webp",
+    "gasGiant": "assets/planets/gasGiant.webp"
+  },
   "biomes": {
     "terran": "assets/biomes/terran.webp",
     "gaia": "assets/biomes/gaia.webp",

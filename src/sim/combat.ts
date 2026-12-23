@@ -1,4 +1,4 @@
-import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, HULL_BY_ID, INVADER_EMPIRE_ID, INVADER_UNITS, MONSTER_BY_ID, MONSTER_EMPIRE_ID, isBeamWeapon, isInvaderUnitKind, isMissileWeapon, isMonsterKind, isOrbitalStationKind, orbitalStationTier } from '../data'
+import { COMPONENT_BY_ID, GUARDIAN_EMPIRE_ID, HULL_BY_ID, INVADER_EMPIRE_ID, INVADER_UNITS, MONSTER_BY_ID, MONSTER_EMPIRE_ID, isBeamWeapon, isInvaderUnitKind, isMissileWeapon, isMonsterKind, isOrbitalStationKind, missileTechTier, orbitalStationTier } from '../data'
 import type { ComponentId, HullId } from '../data'
 import { bankCombatStats, designBanks, normalizeDesign } from './design'
 import { grantCrisisVictory } from './invaders'
@@ -315,8 +315,20 @@ function orbitalShip(
   const battle = kind === 'battlestation'
   const shields = station ? (fortress ? 34 : battle ? 26 : 18) + (techs.includes('shields2') ? 8 : 0) : 8
   const mounts = station
-    ? mountsFromWeapons(['fusionLance', 'missileRack'], fortress ? 16 : battle ? 13 : 10, fortress ? 12 : battle ? 10 : 9)
+    ? mountsFromWeapons(
+        fortress ? ['fusionLance', 'missileRack', 'fighterBay'] : battle ? ['fusionLance', 'missileRack'] : ['fusionLance', 'missileRack'],
+        fortress ? 16 : battle ? 13 : 10,
+        fortress ? 12 : battle ? 10 : 9,
+      )
     : mountsFromWeapons(['missileRack'], 6, 16)
+  if (!station) {
+    const rack = mounts[0]
+    if (rack) {
+      rack.count = 2 + missileTechTier(techs)
+      rack.shots = rack.count
+      rack.name = `Missile Base ×${rack.count}`
+    }
+  }
   const hp = fortress ? 92 : battle ? 68 : station ? 48 : 22
   return {
     id: `cbt-${kind}-${colonyId}-${index}`,
@@ -602,6 +614,15 @@ function fireMount(state: GameState, ship: CombatShip, target: CombatShip, mount
   if (ship.tractor && hits > 0) {
     combat.log.unshift(`${ship.name} locked ${target.name} in a tractor beam.`)
   }
+  const attacker = empireById(state, ship.empireId)
+  const fxMeta = {
+    missile: mount.missile,
+    weaponId: mount.id,
+    mountCount: mount.count,
+    shots: mount.shots,
+    missileTier: missileTechTier(attacker.techs),
+    fromKind: ship.unitKind,
+  }
   if (hits === 0) {
     combat.log.unshift(`${ship.name} missed ${target.name} with ${mount.name}.`)
     pushFx(combat, {
@@ -609,8 +630,8 @@ function fireMount(state: GameState, ship: CombatShip, target: CombatShip, mount
       fromId: ship.id,
       toId: target.id,
       damage: 0,
-      missile: mount.missile,
       label: 'MISS',
+      ...fxMeta,
     })
     return
   }
@@ -621,8 +642,8 @@ function fireMount(state: GameState, ship: CombatShip, target: CombatShip, mount
       fromId: ship.id,
       toId: target.id,
       damage: 0,
-      missile: mount.missile,
       label: 'SHIELD!',
+      ...fxMeta,
     })
     return
   }
@@ -638,8 +659,8 @@ function fireMount(state: GameState, ship: CombatShip, target: CombatShip, mount
     fromId: ship.id,
     toId: target.id,
     damage: total,
-    missile: mount.missile,
     label: killed ? `-${total.toFixed(0)}` : shieldedAny ? 'SHIELD!' : `-${total.toFixed(0)}`,
+    ...fxMeta,
   })
   checkCombatEnd(state)
 }

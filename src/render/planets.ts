@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BIOME_DEFS, type BiomeId } from '../data'
+import { tickAaaPlanet } from './planetMesh'
 
 function hex(color: string) {
   return new THREE.Color(color)
@@ -218,6 +219,10 @@ export function createAsteroidBelt(radius: number, seed = 1): THREE.Group {
 }
 
 export function tickPlanet(group: THREE.Group, dt: number) {
+  if (group.userData.aaa) {
+    tickAaaPlanet(group, dt)
+    return
+  }
   const body = group.userData.body as THREE.Mesh | undefined
   const clouds = group.userData.clouds as THREE.Mesh | undefined
   if (body) body.rotation.y += dt * 0.12
