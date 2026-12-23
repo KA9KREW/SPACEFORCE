@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { playSfx } from '../audio/sfx'
-import type { Command, GameState } from '../sim'
+import { fleetCanStellarConvert, type Command, type GameState } from '../sim'
 import { biomeBackdropUrl } from './biomeBackdrop'
 import { ColonySurfaceView } from './ColonySurfaceView'
 import { drawAssaultCinema, preloadArmySprites, type CinemaPhase } from './assaultCinemaDraw'
@@ -48,6 +48,8 @@ export function PlanetaryAssaultCinema({ state, dispatch, demo = null }: Props) 
   const autoInvade = useRef(demo === 'invade')
   const demoRef = useRef(demo)
   const view = useMemo(() => (assault ? readAssaultCinema(state, startPop) : null), [state, assault, startPop])
+  const assaultFleet = assault ? state.fleets.find((f) => f.id === assault.attackerFleetId) : undefined
+  const canStellar = Boolean(assaultFleet && fleetCanStellarConvert(state, assaultFleet))
 
   useEffect(() => {
     viewRef.current = view
@@ -359,6 +361,15 @@ export function PlanetaryAssaultCinema({ state, dispatch, demo = null }: Props) 
               <button className="btn danger" disabled={!canAct || view.attackerTroops <= 0} onClick={launchInvasion}>
                 LAUNCH INVASION
               </button>
+              {canStellar ? (
+                <button
+                  className="btn gold"
+                  disabled={!canAct}
+                  onClick={() => dispatch({ type: 'fireStellarConverter', fleetId: assault?.attackerFleetId, planetId: assault?.planetId })}
+                >
+                  STELLAR CONVERTER
+                </button>
+              ) : null}
             </>
           ) : (
             <button

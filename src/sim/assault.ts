@@ -1,4 +1,5 @@
 import { enqueueTechCutscene, grantEmpireTech } from './cutscenes'
+import { fireStellarConverter, fleetCanStellarConvert } from './stellar'
 import { colonyById, empireById, fleetById, logLine, planetById, starById } from './query'
 import { availableTechs } from './research'
 import { Rng } from './rng'
@@ -205,6 +206,12 @@ export function assaultLeave(state: GameState) {
 }
 
 function autoAssault(state: GameState) {
+  const assault = state.assault
+  const fleet = assault ? state.fleets.find((f) => f.id === assault.attackerFleetId) : undefined
+  if (fleet && fleetCanStellarConvert(state, fleet)) {
+    fireStellarConverter(state, fleet.id, assault?.planetId)
+    return
+  }
   assaultBombard(state)
   assaultInvade(state)
   state.assault = null

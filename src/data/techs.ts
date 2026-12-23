@@ -68,6 +68,10 @@ export const TECHS: TechDef[] = [
   { id: 'fusionLance', name: 'Fusion Lance', field: 'weapons', tier: 3, cost: 135, requires: ['plasma'], desc: 'Unlocks fusion beam lances and stronger bombardment.' },
   { id: 'antimatterTorp', name: 'Antimatter Torpedo', field: 'weapons', tier: 4, cost: 185, requires: ['fusionLance'], desc: 'Unlocks antimatter torpedoes.' },
   { id: 'stellarBombard', name: 'Stellar Bombard', field: 'weapons', tier: 5, cost: 240, requires: ['antimatterTorp'], desc: 'Unlocks nova batteries and heavy orbital strikes.' },
+  { id: 'massDriver', name: 'Mass Driver', field: 'weapons', tier: 2, cost: 90, requires: ['missiles'], desc: 'Unlocks kinetic gauss batteries.' },
+  { id: 'fighterBay', name: 'Fighter Bay', field: 'weapons', tier: 3, cost: 135, requires: ['plasma'], desc: 'Unlocks carrier fighter wings and planetary interceptors.' },
+  { id: 'phasor', name: 'Phasor', field: 'weapons', tier: 4, cost: 185, requires: ['fusionLance'], desc: 'Unlocks graviton-disruptor phasor beams.' },
+  { id: 'stellarConverter', name: 'Stellar Converter', field: 'weapons', tier: 6, cost: 340, requires: ['stellarBombard', 'doomStar'], desc: 'Unlocks the Stellar Converter. Doom Stars and Titans can reduce a world to an asteroid belt.' },
 ]
 
 export const TECH_BY_ID: Record<string, TechDef> = Object.fromEntries(TECHS.map((t) => [t.id, t]))

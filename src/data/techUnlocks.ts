@@ -28,6 +28,7 @@ const PASSIVE_UNLOCKS: Record<string, string[]> = {
   jumpCorridor: ['Maximum fuel range', 'Peak warp velocity'],
   fusionLance: ['Stronger orbital bombardment'],
   stellarBombard: ['Heavy orbital strikes'],
+  stellarConverter: ['Planet-killer beam', 'Worlds become asteroid belts'],
   [ANCIENT_RELIC_TECH]: ['+25% research', 'Combat computer bonus'],
 }
 

@@ -212,6 +212,11 @@ export type CombatFx = {
   damage: number
   missile: boolean
   label: string
+  weaponId?: ComponentId
+  mountCount?: number
+  shots?: number
+  missileTier?: number
+  fromKind?: UnitKind
 }
 
 export type CombatShip = {
@@ -368,6 +373,16 @@ export type CrisisState = {
 export type TechCutsceneKind = 'research' | 'spy_theft' | 'spy_breach' | 'invasion_salvage'
 export type TechCutsceneStatus = 'undetected' | 'framed' | 'breach'
 
+export type StellarCinema = {
+  planetId: string
+  planetName: string
+  starId: string
+  biome: BiomeId
+  shielded: boolean
+  attackerName: string
+  hullId: HullId
+}
+
 export type TechCutscene = {
   id: string
   kind: TechCutsceneKind
@@ -424,6 +439,7 @@ export type GameState = {
   colonistTransits: ColonistTransit[]
   pendingTechCutscene: TechCutscene | null
   techCutsceneQueue: TechCutscene[]
+  pendingStellarCinema: StellarCinema | null
 }
 
 export type Command =
@@ -465,6 +481,8 @@ export type Command =
   | { type: 'combatAutoResolve' }
   | { type: 'combatBombard' }
   | { type: 'combatInvade' }
+  | { type: 'fireStellarConverter'; fleetId?: string; planetId?: string }
+  | { type: 'dismissStellarCinema' }
   | { type: 'diplomacy'; empireId: string; action: 'trade' | 'nap' | 'war' | 'peace' }
   | { type: 'councilVote' }
   | { type: 'dismissNews' }

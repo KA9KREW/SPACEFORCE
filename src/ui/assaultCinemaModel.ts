@@ -164,12 +164,37 @@ export function readAssaultCinema(state: GameState, startPop: number): AssaultCi
   }
 }
 
+export function createStellarCinemaDemo(): GameState {
+  const raw = createAssaultCinemaDemo()
+  const assault = raw.assault
+  const planet = raw.stars.flatMap((s) => s.planets).find((p) => p.id === assault?.planetId)
+  const attacker = raw.empires.find((e) => e.id === raw.playerEmpireId)
+  if (!planet || !attacker) return raw
+  raw.pendingStellarCinema = {
+    planetId: planet.id,
+    planetName: planet.name,
+    starId: planet.starId,
+    biome: planet.biome === 'gas' || planet.biome === 'asteroid' ? 'terran' : planet.biome,
+    shielded: true,
+    attackerName: attacker.name,
+    hullId: 'doomstar',
+  }
+  raw.assault = null
+  raw.phase = 'galaxy'
+  return raw
+}
+
 export function cinemaDemoKind(): AssaultCinemaKind | null {
   if (typeof window === 'undefined') return null
   const value = new URLSearchParams(window.location.search).get('cinema')
   if (value === 'invade' || value === 'invasion') return 'invade'
   if (value === 'bombard' || value === 'assault' || value === '1') return 'bombard'
   return null
+}
+
+export function stellarCinemaDemoRequested(): boolean {
+  if (typeof window === 'undefined') return false
+  return new URLSearchParams(window.location.search).get('cinema') === 'stellar'
 }
 
 export function createAssaultCinemaDemo(): GameState {

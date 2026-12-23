@@ -7,6 +7,10 @@ export type ComponentId =
   | 'fusionLance'
   | 'antimatterTorp'
   | 'novaBattery'
+  | 'massDriver'
+  | 'phasor'
+  | 'fighterBay'
+  | 'stellarConverter'
   | 'shield1'
   | 'shield2'
   | 'shield3'
@@ -45,6 +49,8 @@ export type ComponentDef = {
   bombard?: number
   beam?: boolean
   missile?: boolean
+  fighter?: boolean
+  planetKiller?: boolean
   desc: string
 }
 
@@ -88,6 +94,10 @@ export const COMPONENTS: ComponentDef[] = [
   { id: 'fusionLance', name: 'Fusion Lance', kind: 'weapon', cost: 24, space: 12, requiredTech: 'fusionLance', damage: 12, range: 9, bombard: 6, beam: true, desc: 'Coherent fusion beam with real siege bite.' },
   { id: 'antimatterTorp', name: 'Antimatter Torpedo', kind: 'weapon', cost: 30, space: 14, requiredTech: 'antimatterTorp', damage: 15, range: 18, bombard: 7, missile: true, desc: 'Long-cycle warhead. Brutal against hulls.' },
   { id: 'novaBattery', name: 'Nova Battery', kind: 'weapon', cost: 38, space: 18, requiredTech: 'stellarBombard', damage: 18, range: 13, bombard: 10, beam: true, desc: 'Capital siege gun. Colony armor melts.' },
+  { id: 'massDriver', name: 'Mass Driver', kind: 'weapon', cost: 16, space: 9, requiredTech: 'massDriver', damage: 8, range: 11, bombard: 4, desc: 'Kinetic gauss battery. Rapid incandescent slugs.' },
+  { id: 'phasor', name: 'Phasor', kind: 'weapon', cost: 28, space: 13, requiredTech: 'phasor', damage: 13, range: 10, bombard: 6, beam: true, desc: 'Crackling graviton-disruptor beam.' },
+  { id: 'fighterBay', name: 'Fighter Bay', kind: 'weapon', cost: 26, space: 16, requiredTech: 'fighterBay', damage: 10, range: 14, bombard: 3, fighter: true, desc: 'Carrier wing. Swarming interceptors with micro-lasers.' },
+  { id: 'stellarConverter', name: 'Stellar Converter', kind: 'weapon', cost: 120, space: 80, requiredTech: 'stellarConverter', damage: 8, range: 6, bombard: 40, beam: true, planetKiller: true, desc: 'Doom Star / Titan planet-killer. Reduces a world to an asteroid belt.' },
   { id: 'shield1', name: 'Deflector I', kind: 'shield', cost: 10, space: 8, requiredTech: null, shield: 8, desc: 'Basic bubble. Regenerates between volleys.' },
   { id: 'shield2', name: 'Deflector II', kind: 'shield', cost: 20, space: 14, requiredTech: 'shields2', shield: 16, desc: 'Layered field for line ships.' },
   { id: 'shield3', name: 'Deflector III', kind: 'shield', cost: 32, space: 22, requiredTech: 'shields3', shield: 26, desc: 'Capital screen with deep reserve.' },
@@ -152,4 +162,57 @@ export function isBeamWeapon(id: ComponentId): boolean {
 
 export function isMissileWeapon(id: ComponentId): boolean {
   return Boolean(COMPONENT_BY_ID[id]?.missile)
+}
+
+export function isFighterWeapon(id: ComponentId): boolean {
+  return Boolean(COMPONENT_BY_ID[id]?.fighter)
+}
+
+export function isPlanetKiller(id: ComponentId): boolean {
+  return Boolean(COMPONENT_BY_ID[id]?.planetKiller)
+}
+
+export type WeaponFxKind =
+  | 'laser'
+  | 'fusion'
+  | 'phasor'
+  | 'kinetic'
+  | 'plasma'
+  | 'missile'
+  | 'torpedo'
+  | 'fighter'
+  | 'stellar'
+  | 'bio'
+
+export function weaponFxKind(id: ComponentId | string | undefined): WeaponFxKind {
+  switch (id) {
+    case 'laser':
+      return 'laser'
+    case 'fusionLance':
+      return 'fusion'
+    case 'phasor':
+      return 'phasor'
+    case 'massDriver':
+      return 'kinetic'
+    case 'plasma':
+    case 'novaBattery':
+      return 'plasma'
+    case 'missileRack':
+      return 'missile'
+    case 'antimatterTorp':
+      return 'torpedo'
+    case 'fighterBay':
+      return 'fighter'
+    case 'stellarConverter':
+      return 'stellar'
+    default:
+      return 'bio'
+  }
+}
+
+export function missileTechTier(techs: readonly string[]): number {
+  if (techs.includes('stellarBombard') || techs.includes('stellarConverter')) return 3
+  if (techs.includes('antimatterTorp') || techs.includes('phasor')) return 2
+  if (techs.includes('plasma') || techs.includes('fusionLance') || techs.includes('massDriver')) return 1
+  return 0
 }

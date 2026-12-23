@@ -1,5 +1,5 @@
 import { COMPONENT_BY_ID } from '../data'
-import { combatExpectedDamage, combatHitChance, type Command, type GameState } from '../sim'
+import { combatExpectedDamage, combatHitChance, fleetCanStellarConvert, type Command, type GameState } from '../sim'
 
 type Props = {
   state: GameState
@@ -21,6 +21,12 @@ export function CombatHUD({ state, dispatch, onDismiss, onFit, onCenter }: Props
   const expected = active && target ? combatExpectedDamage(active, target) : 0
   const specialLabel = active?.cloakReady ? (active.cloaked ? 'CLOAK ON' : 'CLOAK') : active?.tractor ? 'TRACTOR' : active?.repair ? 'REPAIR' : 'SPECIAL'
   const logLine = combat.log[0]
+  const playerFleet = state.fleets.find((f) => f.empireId === state.playerEmpireId && f.starId === combat.starId)
+  const canStellar = Boolean(
+    playerFleet &&
+      fleetCanStellarConvert(state, playerFleet) &&
+      state.colonies.some((c) => c.starId === combat.starId && c.empireId !== state.playerEmpireId),
+  )
 
   return (
     <div className="combat-hud moo-combat">
@@ -115,6 +121,11 @@ export function CombatHUD({ state, dispatch, onDismiss, onFit, onCenter }: Props
               <button className="btn" onClick={() => dispatch({ type: 'combatAutoResolve' })}>AUTO</button>
               <button className="btn" onClick={onFit}>FIT</button>
               <button className="btn" onClick={onCenter}>CENTER</button>
+              {canStellar ? (
+                <button className="btn gold" onClick={() => dispatch({ type: 'fireStellarConverter', fleetId: playerFleet?.id })}>
+                  STELLAR CONVERTER
+                </button>
+              ) : null}
               <button className="btn danger" onClick={() => dispatch({ type: 'combatRetreat' })}>RETREAT</button>
             </>
           )}

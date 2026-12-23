@@ -25,6 +25,7 @@ import { applyNewsChoice } from './events'
 import { setCounterIntel, setSpyNetwork } from './espionage'
 import { assignAdmiral, assignGovernor, dismissLeader, emptyCrisis, emptyEspionage, hireLeader, makeLeaderPool } from './leaders'
 import { dismissTechCutscene, skipTechCutscenes } from './cutscenes'
+import { dismissStellarCinema, fireStellarConverter } from './stellar'
 import { dismissNews } from './news'
 import { dismissSummary } from './summary'
 import { cloneState } from './ids'
@@ -162,6 +163,12 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'combatInvade':
       combatInvade(next)
       break
+    case 'fireStellarConverter':
+      fireStellarConverter(next, command.fleetId, command.planetId)
+      break
+    case 'dismissStellarCinema':
+      dismissStellarCinema(next)
+      break
     case 'diplomacy':
       applyDiplomacy(next, command.empireId, command.action)
       break
@@ -286,6 +293,7 @@ export function deserializeGame(raw: string): GameState {
   parsed.colonistTransits ??= []
   parsed.pendingTechCutscene ??= null
   parsed.techCutsceneQueue ??= []
+  parsed.pendingStellarCinema ??= null
   for (const star of parsed.stars) {
     star.ancientVault ??= false
     star.riftPortal ??= false

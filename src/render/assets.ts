@@ -13,7 +13,8 @@ import {
 } from '../data'
 import { createInvaderMesh, createRiftMesh } from './invaders'
 import { createMonsterMesh } from './monsters'
-import { createPlanetMesh } from './planets'
+import { createAaaPlanetMesh, type PlanetMeshOptions } from './planetMesh'
+import { createAsteroidBelt, createPlanetMesh } from './planets'
 import { createProceduralShip, HULL_SCALE, STARBASE_SCALE } from './ships'
 
 const loader = new GLTFLoader()
@@ -338,15 +339,33 @@ export async function loadInvaderMesh(kind: InvaderUnitKind): Promise<THREE.Grou
   return createInvaderMesh()
 }
 
-export async function loadPlanetMesh(biome: BiomeId, radius: number, rings: boolean, seed: number): Promise<THREE.Group> {
-  const path = ASSETS.planets[biome]
-  if (path) {
-    const loaded = await tryLoad(path)
-    if (loaded) {
-      const clone = loaded.clone(true)
-      clone.scale.setScalar(radius)
-      return clone
+export async function loadPlanetMesh(
+  biome: BiomeId,
+  radius: number,
+  rings: boolean,
+  seed: number,
+  opts?: Pick<PlanetMeshOptions, 'colonized' | 'shielded'>,
+): Promise<THREE.Group> {
+  if (biome === 'asteroid') return createAsteroidBelt(radius, seed)
+  try {
+    return await createAaaPlanetMesh({
+      biome,
+      radius,
+      rings,
+      seed,
+      colonized: opts?.colonized,
+      shielded: opts?.shielded,
+    })
+  } catch {
+    const path = ASSETS.planets[biome]
+    if (path) {
+      const loaded = await tryLoad(path)
+      if (loaded) {
+        const clone = loaded.clone(true)
+        clone.scale.setScalar(radius)
+        return clone
+      }
     }
+    return createPlanetMesh(biome, radius, rings, seed)
   }
-  return createPlanetMesh(biome, radius, rings, seed)
 }

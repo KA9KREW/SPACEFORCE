@@ -337,6 +337,7 @@ export function generateGame(options: NewGameOptions): GameState {
     colonistTransits: [],
     pendingTechCutscene: null,
     techCutsceneQueue: [],
+    pendingStellarCinema: null,
   }
 
   for (const star of stars) star.planets = makePlanets(rng, star, false)
