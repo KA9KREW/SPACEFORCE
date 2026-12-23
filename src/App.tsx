@@ -196,7 +196,7 @@ export default function App() {
           />
         ) : null}
         {screen === 'setup' ? <NewGame onBack={() => setScreen('menu')} onStart={start} /> : null}
-        {screen === 'game' && game && game.phase !== 'combat' && game.phase !== 'assault' ? (
+        {screen === 'game' && game && game.phase !== 'combat' && game.phase !== 'assault' && !game.combat ? (
           <HUD
             state={game}
             dispatch={dispatch}

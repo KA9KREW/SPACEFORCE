@@ -109,12 +109,12 @@ function applyChoice(state: GameState, eventId: string, choiceId: string) {
 export function tickEvents(state: GameState) {
   if (state.pendingNews?.choices.length && !state.pendingNews.resolved) return
   const rng = new Rng(state.rngState)
-  if (state.turn < 3 || !rng.chance(0.28)) {
+  if (state.turn < 4 || !rng.chance(0.28)) {
     state.rngState = rng.state
     return
   }
   const eligible = GAME_EVENTS.filter((event) => {
-    if (state.turn < event.minTurn) return false
+    if (state.turn < event.minTurn + 1) return false
     if (event.once && state.firedEvents.includes(event.id)) return false
     if (event.id === 'mineralStrike') {
       return playerColonies(state).some((c) => {
