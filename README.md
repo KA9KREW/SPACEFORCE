@@ -11,6 +11,8 @@ npm run dev
 
 ```bash
 npx tsc --noEmit -p tsconfig.app.json
+npm run verify:pass5
+npx tsc --noEmit -p worker/tsconfig.json
 npm run build
 ```
 
@@ -24,6 +26,7 @@ npm run build
 - Special systems: Cloaking Device, Battle Pods, Automated Repair Unit, and Tractor Beam.
 - Espionage and Leaders are on the top bar. GNN broadcasts events, spy results, and crisis news.
 - Save / Load uses browser localStorage and migrates older campaigns onto multi-body systems.
+- PvP / Ranked: Daily Seed Solo Ladder, Hotseat / AI Blitz, faction Draft/Ban, and YouTube Caster replays. Live Glicko-2 matchmaking needs the Cloudflare Worker in `CLOUDFLARE_DEPLOY.md`.
 
 See `ARCHITECTURE.md` for lane boundaries and the Meshy `.glb` pipeline.
 

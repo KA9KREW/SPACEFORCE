@@ -31,6 +31,12 @@ const SLIDER_LABEL: Record<SliderKey, string> = {
 
 type Tab = 'colony' | 'fleets' | 'buildings'
 
+function orbitLabel(body: { kind: string; name: string }, index: number): string {
+  if (body.kind === 'belt') return 'Belt'
+  if (body.kind === 'gas') return 'Gas'
+  return ['I', 'II', 'III', 'IV', 'V'][index] ?? String(index + 1)
+}
+
 export function ColonyPanel({ state, dispatch, onClose }: Props) {
   const [tab, setTab] = useState<Tab>('colony')
   const star = state.stars.find((s) => s.id === state.selectedStarId)
@@ -43,31 +49,33 @@ export function ColonyPanel({ state, dispatch, onClose }: Props) {
   const owner = colony ? state.empires.find((e) => e.id === colony.empireId) : undefined
   const player = state.empires.find((e) => e.id === state.playerEmpireId)
   const kindLabel = planet?.kind === 'belt' ? 'Asteroid Belt' : planet?.kind === 'gas' ? 'Gas Giant' : 'World'
+  const selectedFleet = playerFleets.find((f) => f.id === state.selectedFleetId) ?? playerFleets[0]
+  const output = colony ? colonyOutput(state, colony) : null
 
   return (
-    <aside className="panel open">
-      <div className="panel-head">
+    <aside className="panel open system-drawer">
+      <div className="panel-head drawer-top">
         <h3>{known ? star.name : 'Unknown Star'}</h3>
+        {known ? (
+          <div className="orbit-switch">
+            {star.planets.map((body, index) => {
+              const held = state.colonies.find((c) => c.planetId === body.id)
+              return (
+                <button
+                  key={body.id}
+                  className={`btn orbit-btn ${planet?.id === body.id ? 'primary' : ''}`}
+                  onClick={() => dispatch({ type: 'selectPlanet', planetId: body.id })}
+                >
+                  {orbitLabel(body, index)}
+                  {held ? ' ●' : ''}
+                </button>
+              )
+            })}
+          </div>
+        ) : null}
         <button className="btn icon-btn" onClick={onClose} aria-label="Close system">×</button>
       </div>
-      <div className="muted">Class {star.spectral} · {star.planets.length} orbital bodies</div>
-      {known ? (
-        <div className="orbit-switch">
-          {star.planets.map((body) => {
-            const held = state.colonies.find((c) => c.planetId === body.id)
-            return (
-              <button
-                key={body.id}
-                className={`btn orbit-btn ${planet?.id === body.id ? 'primary' : ''}`}
-                onClick={() => dispatch({ type: 'selectPlanet', planetId: body.id })}
-              >
-                {body.kind === 'belt' ? 'Belt' : body.kind === 'gas' ? 'Gas' : body.name.split(' ').slice(-1)[0]}
-                {held ? ' ●' : ''}
-              </button>
-            )
-          })}
-        </div>
-      ) : null}
+      <div className="muted orbit-meta">Class {star.spectral} · {star.planets.length} orbital bodies</div>
       {planet && known ? <PlanetPreview biome={planet.biome} rings={planet.rings} seed={star.x + star.y + planet.orbit} /> : null}
       {known && planet ? (
         <p className="planet-line">
@@ -95,30 +103,50 @@ export function ColonyPanel({ state, dispatch, onClose }: Props) {
       <div className="panel-body">
         {tab === 'colony' && colony && colony.empireId === state.playerEmpireId ? (
           <>
-            <div className="muted">Population {colony.pop.toFixed(1)} / {colony.maxPop}</div>
-            <div className="muted">
-              Output I{colonyOutput(state, colony).industry.toFixed(1)} · R{colonyOutput(state, colony).research.toFixed(1)}
+            <div className="colony-stats">
+              <span>Pop {colony.pop.toFixed(1)}/{colony.maxPop}</span>
+              <span>Fac {colony.factories.toFixed(1)}</span>
+              <span>{planet ? BIOME_DEFS[planet.biome].name : ''}</span>
+              {output ? <span>I{output.industry.toFixed(1)} R{output.research.toFixed(1)}</span> : null}
+              <label className="ship-build">
+                Build Ship
+                <select
+                  defaultValue=""
+                  onChange={(e) => {
+                    if (!e.target.value) return
+                    dispatch({ type: 'queueShip', colonyId: colony.id, designId: e.target.value })
+                    e.target.value = ''
+                  }}
+                >
+                  <option value="">Select design</option>
+                  {player?.designs.map((d) => (
+                    <option key={d.id} value={d.id}>{d.name}</option>
+                  ))}
+                </select>
+              </label>
             </div>
-            {colony.governorId ? <p className="gold-line">Governor assigned</p> : null}
-            {colony.plagueTurns > 0 ? <p className="gold-line">Plague active · {colony.plagueTurns} turns</p> : null}
+            {colony.governorId ? <p className="gold-line compact-hide">Governor assigned</p> : null}
+            {colony.plagueTurns > 0 ? <p className="gold-line">Plague · {colony.plagueTurns}t</p> : null}
             {player?.techs.includes('terraforming') && planet && BIOME_DEFS[planet.biome].terraformTo ? (
-              <button className="btn gold" onClick={() => dispatch({ type: 'terraform', colonyId: colony.id })}>
+              <button className="btn gold compact-hide" onClick={() => dispatch({ type: 'terraform', colonyId: colony.id })}>
                 Terraform ({BIOME_DEFS[planet.biome].name}) · 25 treasury
               </button>
             ) : null}
-            {SLIDER_KEYS.map((key) => (
-              <label key={key} className="slider">
-                <span>{SLIDER_LABEL[key]}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={colony.sliders[key]}
-                  onChange={(e) => dispatch({ type: 'setSlider', colonyId: colony.id, key, value: Number(e.target.value) })}
-                />
-                <span>{colony.sliders[key]}</span>
-              </label>
-            ))}
+            <div className="slider-stack">
+              {SLIDER_KEYS.map((key) => (
+                <label key={key} className="slider">
+                  <span>{SLIDER_LABEL[key]}</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={colony.sliders[key]}
+                    onChange={(e) => dispatch({ type: 'setSlider', colonyId: colony.id, key, value: Number(e.target.value) })}
+                  />
+                  <span>{colony.sliders[key]}</span>
+                </label>
+              ))}
+            </div>
           </>
         ) : null}
         {tab === 'colony' && colony && colony.empireId !== state.playerEmpireId ? (
@@ -132,7 +160,7 @@ export function ColonyPanel({ state, dispatch, onClose }: Props) {
 
         {tab === 'buildings' && colony && colony.empireId === state.playerEmpireId ? (
           <>
-            <div className="list">
+            <div className="build-grid">
               {BUILDINGS.map((b) => {
                 const reason = canBuild(state, colony, b.id)
                 return (
@@ -147,9 +175,8 @@ export function ColonyPanel({ state, dispatch, onClose }: Props) {
                 )
               })}
             </div>
-            <h3>Queue</h3>
-            <div className="list">
-              {colony.queue.length === 0 ? <div className="muted">Empty</div> : null}
+            <div className="list queue-list">
+              {colony.queue.length === 0 ? <div className="muted">Queue empty</div> : null}
               {colony.queue.map((item, index) => (
                 <div className="chip" key={`${item.kind}-${index}`}>
                   <span>
@@ -159,27 +186,20 @@ export function ColonyPanel({ state, dispatch, onClose }: Props) {
                 </div>
               ))}
             </div>
-            <h3>Shipyard</h3>
-            <div className="list">
-              {player?.designs.map((d) => (
-                <button key={d.id} className="btn" onClick={() => dispatch({ type: 'queueShip', colonyId: colony.id, designId: d.id })}>
-                  Build {d.name}
-                </button>
-              ))}
-            </div>
           </>
         ) : null}
 
         {tab === 'fleets' ? (
           <>
-            <div className="list">
+            <div className="list fleet-list">
               {fleets.length === 0 ? <div className="muted">No fleets in system</div> : null}
               {fleets.map((fleet) => {
                 const empire = state.empires.find((e) => e.id === fleet.empireId)
+                const selected = state.selectedFleetId === fleet.id
                 return (
                   <button
                     key={fleet.id}
-                    className="btn"
+                    className={`btn fleet-row ${selected ? 'primary' : ''}`}
                     onClick={() => dispatch({ type: 'selectFleet', fleetId: fleet.id })}
                   >
                     {empire?.name}: {fleet.ships.map((s) => (s.unitKind !== 'ship' ? s.unitKind : s.hullId)).join(', ')}
@@ -189,63 +209,77 @@ export function ColonyPanel({ state, dispatch, onClose }: Props) {
                 )
               })}
             </div>
-            {playerFleets[0] && planet && planet.kind === 'world' && !planet.colonyId ? (
-              <button
-                className="btn gold"
-                disabled={!player || !biomeColonizable(planet.biome, player.techs) || vaultLocked(state, star.id)}
-                onClick={() => dispatch({ type: 'colonize', fleetId: playerFleets[0]!.id, planetId: planet.id })}
-              >
-                Colonize {planet.name}
-              </button>
-            ) : null}
-            {playerFleets[0] && colony && colony.empireId !== state.playerEmpireId ? (
-              <button className="btn danger" onClick={() => dispatch({ type: 'beginAssault', fleetId: playerFleets[0]!.id, planetId: colony.planetId })}>
-                Planetary Assault
-              </button>
-            ) : null}
-            {playerFleets[0] && canRefitAt(state, playerFleets[0].id) === null ? (
-              <div className="list">
-                <h3>Orbital Refit</h3>
-                {player?.designs.map((d) => (
-                  <button
-                    key={d.id}
-                    className="btn gold"
-                    onClick={() => dispatch({ type: 'refitFleet', fleetId: playerFleets[0]!.id, designId: d.id })}
-                  >
-                    Refit {d.hullId}s to {d.name}
-                  </button>
+            {selectedFleet ? (
+              <div className="ship-select-list">
+                {selectedFleet.ships.map((ship) => (
+                  <div key={ship.id} className="chip ship-row">
+                    <span>{ship.hullId}</span>
+                    <span>{ship.hp}/{ship.maxHp}</span>
+                  </div>
                 ))}
               </div>
             ) : null}
+            <div className="fleet-actions">
+              {playerFleets[0] && planet && planet.kind === 'world' && !planet.colonyId ? (
+                <button
+                  className="btn gold"
+                  disabled={!player || !biomeColonizable(planet.biome, player.techs) || vaultLocked(state, star.id)}
+                  onClick={() => dispatch({ type: 'colonize', fleetId: playerFleets[0]!.id, planetId: planet.id })}
+                >
+                  Colonize {planet.name}
+                </button>
+              ) : null}
+              {playerFleets[0] && colony && colony.empireId !== state.playerEmpireId ? (
+                <button className="btn danger" onClick={() => dispatch({ type: 'beginAssault', fleetId: playerFleets[0]!.id, planetId: colony.planetId })}>
+                  Planetary Assault
+                </button>
+              ) : null}
+              {selectedFleet && canRefitAt(state, selectedFleet.id) === null ? (
+                <select
+                  className="refit-select"
+                  defaultValue=""
+                  onChange={(e) => {
+                    if (!e.target.value) return
+                    dispatch({ type: 'refitFleet', fleetId: selectedFleet.id, designId: e.target.value })
+                    e.target.value = ''
+                  }}
+                >
+                  <option value="">Refit selected fleet</option>
+                  {player?.designs.map((d) => (
+                    <option key={d.id} value={d.id}>Refit to {d.name}</option>
+                  ))}
+                </select>
+              ) : null}
+            </div>
             {state.selectedFleetId ? (
-              <>
-                <p className="muted">Fleet selected. Click a destination or plot a course.</p>
-                <div className="list">
-                  {state.stars
-                    .filter((s) => {
-                      const fleet = state.fleets.find((f) => f.id === state.selectedFleetId)
-                      if (!fleet?.starId || s.id === fleet.starId) return false
-                      const from = state.stars.find((x) => x.id === fleet.starId)
-                      return Boolean(from && dist(from, s) <= fleetFuel(state, fleet) + 0.01)
-                    })
-                    .sort((a, b) => {
-                      const fleet = state.fleets.find((f) => f.id === state.selectedFleetId)
-                      const from = state.stars.find((x) => x.id === fleet?.starId)
-                      if (!from) return 0
-                      return dist(from, a) - dist(from, b)
-                    })
-                    .map((s) => (
-                      <button
-                        key={s.id}
-                        className="btn"
-                        onClick={() => dispatch({ type: 'moveFleet', fleetId: state.selectedFleetId!, starId: s.id })}
-                      >
-                        Plot course: {s.name}
-                      </button>
-                    ))}
-                </div>
-              </>
-            ) : null}
+              <div className="list dest-list">
+                {state.stars
+                  .filter((s) => {
+                    const fleet = state.fleets.find((f) => f.id === state.selectedFleetId)
+                    if (!fleet?.starId || s.id === fleet.starId) return false
+                    const from = state.stars.find((x) => x.id === fleet.starId)
+                    return Boolean(from && dist(from, s) <= fleetFuel(state, fleet) + 0.01)
+                  })
+                  .sort((a, b) => {
+                    const fleet = state.fleets.find((f) => f.id === state.selectedFleetId)
+                    const from = state.stars.find((x) => x.id === fleet?.starId)
+                    if (!from) return 0
+                    return dist(from, a) - dist(from, b)
+                  })
+                  .slice(0, 6)
+                  .map((s) => (
+                    <button
+                      key={s.id}
+                      className="btn"
+                      onClick={() => dispatch({ type: 'moveFleet', fleetId: state.selectedFleetId!, starId: s.id })}
+                    >
+                      Send: {s.name}
+                    </button>
+                  ))}
+              </div>
+            ) : (
+              <p className="muted">Select a fleet, then send it or tap a destination star.</p>
+            )}
           </>
         ) : null}
       </div>

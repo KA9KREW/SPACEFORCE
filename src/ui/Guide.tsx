@@ -19,6 +19,7 @@ export function Guide({ onClose }: Props) {
         <p>Espionage funds counter-intel and spy networks. Leaders hire admirals and governors. Special ship systems unlock on the tech tree, and Orbital Refit upgrades hulls at a shipyard.</p>
         <p>Aether Vault is sealed by the Ancient Guardian. Mid-game, Crystalline Shards and Void Leviathans hunt colonies. Later, Rift Invaders can open a dimensional portal.</p>
         <p>End Turn advances research, production, fleets, events, spies, monsters, invaders, and rival empires.</p>
+        <p>PvP / Ranked opens Blitz: Draft/Ban, simultaneous turns, Daily Seed ladder, and YouTube Caster replays with Fog-of-War views.</p>
         <button className="btn primary" onClick={onClose}>Close</button>
       </div>
     </div>

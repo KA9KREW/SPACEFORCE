@@ -1,0 +1,29 @@
+name = "spaceforce-pvp"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[durable_objects.bindings]]
+name = "MATCH_ROOM"
+class_name = "MatchRoom"
+
+[[durable_objects.bindings]]
+name = "MATCHMAKER"
+class_name = "Matchmaker"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MatchRoom", "Matchmaker"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "spaceforce"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "REPLAYS"
+bucket_name = "spaceforce-replays"
+
+[vars]
+ALLOWED_ORIGIN = "*"
