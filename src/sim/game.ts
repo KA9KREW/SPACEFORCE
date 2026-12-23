@@ -29,7 +29,7 @@ import { dismissNews } from './news'
 import { dismissSummary } from './summary'
 import { cloneState } from './ids'
 import { endTurn } from './turn'
-import { bonusesFromTraits, FACTION_BY_ID } from '../data'
+import { bonusesFromTraits, FACTION_BY_ID, factionPortraitId, isSpeciesPortraitId } from '../data'
 import type { Command, GameState, NewGameOptions, Planet, Ship } from './types'
 
 export function createGame(options: NewGameOptions): GameState {
@@ -271,6 +271,11 @@ export function deserializeGame(raw: string): GameState {
   parsed.espionage.counterIntel ??= 1
   parsed.leaders ??= makeLeaderPool()
   parsed.options.crisisEnabled ??= true
+  if (parsed.options.customRace) {
+    parsed.options.customRace.portraitId = isSpeciesPortraitId(parsed.options.customRace.portraitId)
+      ? parsed.options.customRace.portraitId
+      : 'custom'
+  }
   parsed.crisis ??= emptyCrisis(parsed.options.crisisEnabled)
   parsed.outposts ??= []
   parsed.pendingColonizeStarId ??= null
@@ -303,6 +308,10 @@ export function deserializeGame(raw: string): GameState {
       else if (empire.factionId in FACTION_BY_ID) empire.bonuses = { ...FACTION_BY_ID[empire.factionId as keyof typeof FACTION_BY_ID].bonuses }
       else empire.bonuses = { growth: 1, industry: 1, research: 1, combat: 1, diplomacy: 1, food: 1 }
     }
+    empire.portraitId = factionPortraitId(
+      empire.factionId,
+      empire.portraitId ?? (empire.factionId === 'custom' ? parsed.options.customRace?.portraitId : undefined),
+    )
   }
   for (const fleet of parsed.fleets) {
     fleet.ships = fleet.ships.map(hydrateShip)

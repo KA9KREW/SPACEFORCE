@@ -97,6 +97,7 @@ function makeBlitzEmpire(id: string, factionId: FactionId, isPlayer: boolean): E
     traitIds: [],
     bonuses: { ...faction.bonuses },
     freighters: { total: 5, inUse: 0 },
+    portraitId: faction.portraitId,
   }
 }
 

@@ -31,6 +31,7 @@ function monsterEmpire(id: string, name: string, color: string, factionId: Empir
     traitIds: [],
     bonuses: { growth: 1, industry: 1, research: 1, combat: 1, diplomacy: 1, food: 1 },
     freighters: { total: 0, inUse: 0 },
+    portraitId: 'custom',
   }
 }
 

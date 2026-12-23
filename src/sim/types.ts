@@ -7,6 +7,7 @@ import type {
   ComputerId,
   FactionId,
   GravityId,
+  SpeciesPortraitId,
   HullId,
   InvaderUnitKind,
   MonsterKind,
@@ -34,6 +35,7 @@ export type CustomRaceOptions = {
   name: string
   color: string
   traitIds: TraitId[]
+  portraitId: SpeciesPortraitId
 }
 
 export type NewGameOptions = {
@@ -154,6 +156,7 @@ export type Empire = {
   traitIds: TraitId[]
   bonuses: RaceBonuses
   freighters: FreighterPool
+  portraitId?: SpeciesPortraitId
 }
 
 export type FreighterPool = {
