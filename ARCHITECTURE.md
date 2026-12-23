@@ -1,0 +1,47 @@
+# SpaceForce architecture
+
+SpaceForce is a Vite + React + Three.js 4X slice. Keep the four source lanes isolated so Cursor edits stay local.
+
+## Lanes
+
+| Lane | Path | May import | Must not import |
+| --- | --- | --- | --- |
+| Data | `src/data/` | nothing from sim/render/ui | React, Three.js |
+| Sim | `src/sim/` | `src/data/` | React, Three.js, DOM |
+| Render | `src/render/` | `src/data/`, `src/sim/` types | React UI state |
+| UI | `src/ui/`, `src/App.tsx` | all of the above | direct WebGL calls |
+
+`src/sim` is a pure, serializable reducer: `createGame` + `applyCommand`. RNG is mulberry32 with `rngState` stored on `GameState`. Saves are JSON in `localStorage`.
+
+## Turn loop
+
+1. Player issues commands (sliders, queues, fleet orders, research, designs).
+2. `endTurn` ticks player colonies/research, runs AI, moves fleets, then checks combat and assault.
+3. If the player is in a fight, `phase` becomes `combat` or `assault` until resolved.
+
+## Rendering
+
+`src/render/galaxyView.ts` owns the strategic WebGL scene. `combatView.ts` owns the tactical grid. Both use `WebGLRenderer` + AgX tone mapping and a half-float `EffectComposer` with `UnrealBloomPass` and `OutputPass`.
+
+Ships and planets are procedural by default. `src/data/assets.json` maps hulls and biomes to optional Meshy `.glb` files under `public/assets/models/`. `GLTFLoader` swaps them in when the file exists.
+
+## Meshy / gltf-transform workflow
+
+1. Export a `.glb` from Meshy.
+2. Optimize:
+
+```bash
+npx gltf-transform optimize in.glb public/assets/models/ships/destroyer.glb --compress meshopt --texture-compress ktx2
+```
+
+3. Confirm the path in `src/data/assets.json`.
+4. Reload. Missing files keep the composite fallback mesh.
+
+Do not commit raw multi-hundred-megabyte source meshes.
+
+## Cursor tips
+
+- Change balance in `src/data/*`, not in UI components.
+- Add rules in `src/sim/*` and cover them with commands.
+- Keep shaders and VFX in `src/render/*`.
+- UI should dispatch `Command` objects and read `GameState`.

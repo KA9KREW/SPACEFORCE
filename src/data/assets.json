@@ -1,0 +1,20 @@
+{
+  "ships": {
+    "scout": "/assets/models/ships/scout.glb",
+    "colony": "/assets/models/ships/colony.glb",
+    "destroyer": "/assets/models/ships/destroyer.glb",
+    "cruiser": "/assets/models/ships/cruiser.glb",
+    "battleship": "/assets/models/ships/battleship.glb"
+  },
+  "planets": {
+    "terran": "/assets/models/planets/terran.glb",
+    "ocean": "/assets/models/planets/ocean.glb",
+    "arid": "/assets/models/planets/arid.glb",
+    "tundra": "/assets/models/planets/tundra.glb",
+    "barren": "/assets/models/planets/barren.glb",
+    "toxic": "/assets/models/planets/toxic.glb",
+    "radiated": "/assets/models/planets/radiated.glb",
+    "inferno": "/assets/models/planets/inferno.glb",
+    "gas": "/assets/models/planets/gas.glb"
+  }
+}
