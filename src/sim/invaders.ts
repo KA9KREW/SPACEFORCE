@@ -30,6 +30,7 @@ function invaderEmpire(): Empire {
     traitIds: [],
     bonuses: { growth: 1, industry: 1, research: 1, combat: 1.15, diplomacy: 0.4, food: 1 },
     freighters: { total: 0, inUse: 0 },
+    portraitId: 'custom',
   }
 }
 

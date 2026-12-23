@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BIOME_DEFS, BUILDINGS, BUILDING_BY_ID, SPECIAL_DEFS } from '../data'
+import { BIOME_DEFS, BUILDINGS, BUILDING_BY_ID, LEADER_BY_ID, SPECIAL_DEFS } from '../data'
 import {
   SLIDER_KEYS,
   biomeColonizable,
@@ -17,6 +17,8 @@ import {
   type SliderKey,
 } from '../sim'
 import { PlanetPreview } from './PlanetPreview'
+import { PortraitFrame } from './PortraitFrame'
+import { leaderPortraitUrl } from './portraits'
 
 type Props = {
   state: GameState
@@ -138,7 +140,17 @@ export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
                 </select>
               </label>
             </div>
-            {colony.governorId ? <p className="gold-line compact-hide">Governor assigned</p> : null}
+            {colony.governorId && LEADER_BY_ID[colony.governorId] ? (
+              <p className="gold-line compact-hide leader-mini">
+                <PortraitFrame
+                  src={leaderPortraitUrl(colony.governorId, LEADER_BY_ID[colony.governorId]!.portrait)}
+                  alt={LEADER_BY_ID[colony.governorId]!.name}
+                  accent={LEADER_BY_ID[colony.governorId]!.color}
+                  size="xs"
+                />
+                Gov {LEADER_BY_ID[colony.governorId]!.name}
+              </p>
+            ) : null}
             <button className="btn primary surface-open" onClick={onSurface}>
               Surface
             </button>
@@ -221,15 +233,19 @@ export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
               {fleets.map((fleet) => {
                 const empire = state.empires.find((e) => e.id === fleet.empireId)
                 const selected = state.selectedFleetId === fleet.id
+                const admiral = fleet.admiralId ? LEADER_BY_ID[fleet.admiralId] : undefined
                 return (
                   <button
                     key={fleet.id}
                     className={`btn fleet-row ${selected ? 'primary' : ''}`}
                     onClick={() => dispatch({ type: 'selectFleet', fleetId: fleet.id })}
                   >
+                    {admiral ? (
+                      <PortraitFrame src={leaderPortraitUrl(admiral.id, admiral.portrait)} alt={admiral.name} accent={admiral.color} size="xs" />
+                    ) : null}
                     {empire?.name}: {fleet.ships.map((s) => (s.unitKind !== 'ship' ? s.unitKind : s.hullId)).join(', ')}
                     {fleet.empireId === state.playerEmpireId ? ` · fuel ${fleetFuel(state, fleet).toFixed(0)}` : ''}
-                    {fleet.admiralId ? ' · Admiral' : ''}
+                    {admiral ? ` · ${admiral.name}` : ''}
                   </button>
                 )
               })}

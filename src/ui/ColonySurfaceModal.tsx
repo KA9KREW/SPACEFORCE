@@ -1,5 +1,7 @@
 import { BIOME_DEFS, BUILDINGS, BUILDING_BY_ID, LEADER_BY_ID, SPECIAL_DEFS } from '../data'
 import { ColonySurfaceView } from './ColonySurfaceView'
+import { PortraitFrame } from './PortraitFrame'
+import { leaderPortraitUrl } from './portraits'
 import {
   SLIDER_KEYS,
   canBuild,
@@ -54,10 +56,16 @@ export function ColonySurfaceModal({ state, dispatch, onClose }: Props) {
       <div className="colony-surface" onClick={(e) => e.stopPropagation()}>
         <div className="surface-head">
           <button className="btn icon-btn" onClick={() => switchColony(-1)} aria-label="Previous colony">‹</button>
-          <div>
+          <div className="surface-head-copy">
             <h2>{planet?.name ?? 'Colony'}</h2>
             <div className="muted">{star?.name} · {planet ? BIOME_DEFS[planet.biome].name : ''}</div>
           </div>
+          {governor ? (
+            <span className="leader-mini surface-gov" title={governor.name}>
+              <PortraitFrame src={leaderPortraitUrl(governor.id, governor.portrait)} alt={governor.name} accent={governor.color} size="xs" />
+              <span className="surface-gov-name">{governor.name}</span>
+            </span>
+          ) : null}
           <button className="btn icon-btn" onClick={() => switchColony(1)} aria-label="Next colony">›</button>
           <button className="btn icon-btn" onClick={onClose} aria-label="Close surface">×</button>
         </div>
@@ -76,7 +84,14 @@ export function ColonySurfaceModal({ state, dispatch, onClose }: Props) {
               <span>Pop {colony.pop.toFixed(1)}/{colony.maxPop}</span>
               <span>Prod {output.industry.toFixed(1)}</span>
               <span>Res {output.research.toFixed(1)}</span>
-              <span className="gov-badge">{governor ? `Gov ${governor.name}` : 'Gov —'}</span>
+              <span className="gov-badge">
+                {governor ? (
+                  <span className="leader-mini">
+                    <PortraitFrame src={leaderPortraitUrl(governor.id, governor.portrait)} alt={governor.name} accent={governor.color} size="xs" />
+                    Gov {governor.name}
+                  </span>
+                ) : 'Gov —'}
+              </span>
             </div>
           </section>
           <section className="surface-controls">

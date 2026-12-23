@@ -7,6 +7,7 @@ export type LeaderDef = {
   title: string
   badge: string
   color: string
+  portrait: string
   hireCost: number
   upkeep: number
   attack: number
@@ -26,6 +27,7 @@ export const LEADERS: LeaderDef[] = [
     title: 'Lance Admiral',
     badge: 'MV',
     color: '#ff6b7a',
+    portrait: 'assets/portraits/leaders/mira-voss.webp',
     hireCost: 55,
     upkeep: 3,
     attack: 0.18,
@@ -43,6 +45,7 @@ export const LEADERS: LeaderDef[] = [
     title: 'Shield Captain',
     badge: 'KD',
     color: '#7ef0ff',
+    portrait: 'assets/portraits/leaders/kael-durn.webp',
     hireCost: 50,
     upkeep: 3,
     attack: 0.05,
@@ -60,6 +63,7 @@ export const LEADERS: LeaderDef[] = [
     title: 'Drift Marshal',
     badge: 'SV',
     color: '#f4c56a',
+    portrait: 'assets/portraits/leaders/soren-vale.webp',
     hireCost: 48,
     upkeep: 2,
     attack: 0.04,
@@ -77,6 +81,7 @@ export const LEADERS: LeaderDef[] = [
     title: 'Fleet Warden',
     badge: 'RS',
     color: '#b388ff',
+    portrait: 'assets/portraits/leaders/rhea-solenne.webp',
     hireCost: 62,
     upkeep: 4,
     attack: 0.12,
@@ -94,6 +99,7 @@ export const LEADERS: LeaderDef[] = [
     title: 'Pursuit Ace',
     badge: 'IK',
     color: '#5dff8a',
+    portrait: 'assets/portraits/leaders/irix-kade.webp',
     hireCost: 52,
     upkeep: 3,
     attack: 0.14,
@@ -111,6 +117,7 @@ export const LEADERS: LeaderDef[] = [
     title: 'Forge Prefect',
     badge: 'LC',
     color: '#ff9a3c',
+    portrait: 'assets/portraits/leaders/liora-chen.webp',
     hireCost: 50,
     upkeep: 3,
     attack: 0,
@@ -128,6 +135,7 @@ export const LEADERS: LeaderDef[] = [
     title: 'Archive Consul',
     badge: 'TR',
     color: '#9ad4ff',
+    portrait: 'assets/portraits/leaders/tomas-rhee.webp',
     hireCost: 52,
     upkeep: 3,
     attack: 0,
@@ -145,6 +153,7 @@ export const LEADERS: LeaderDef[] = [
     title: 'Garden Steward',
     badge: 'NO',
     color: '#5dff8a',
+    portrait: 'assets/portraits/leaders/nia-okonkwo.webp',
     hireCost: 46,
     upkeep: 2,
     attack: 0,
@@ -162,6 +171,7 @@ export const LEADERS: LeaderDef[] = [
     title: 'Harbor Magistrate',
     badge: 'PO',
     color: '#c0c8ff',
+    portrait: 'assets/portraits/leaders/pavel-orin.webp',
     hireCost: 58,
     upkeep: 3,
     attack: 0,
@@ -179,6 +189,7 @@ export const LEADERS: LeaderDef[] = [
     title: 'Helix Curator',
     badge: 'YM',
     color: '#ff7ad9',
+    portrait: 'assets/portraits/leaders/ysolde-marr.webp',
     hireCost: 54,
     upkeep: 3,
     attack: 0,
@@ -192,3 +203,7 @@ export const LEADERS: LeaderDef[] = [
 ]
 
 export const LEADER_BY_ID: Record<string, LeaderDef> = Object.fromEntries(LEADERS.map((l) => [l.id, l]))
+
+export function leaderPortraitPath(leaderId: string): string {
+  return LEADER_BY_ID[leaderId]?.portrait ?? `assets/portraits/leaders/${leaderId}.webp`
+}

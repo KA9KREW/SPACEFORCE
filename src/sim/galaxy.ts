@@ -2,6 +2,8 @@ import {
   BIOME_DEFS,
   FACTION_BY_ID,
   FACTIONS,
+  factionPortraitId,
+  isSpeciesPortraitId,
   PLANET_SIZES,
   REMNANT_COLOR,
   REMNANT_EMPIRE_ID,
@@ -178,6 +180,7 @@ function makeEmpire(
       traitIds: [],
       bonuses: defaultBonuses(),
       freighters: defaultFreighters(),
+      portraitId: 'custom',
     }
   }
   if (factionId === 'custom' && isPlayer && options.customRace) {
@@ -198,6 +201,7 @@ function makeEmpire(
       traitIds: [...race.traitIds],
       bonuses: bonusesFromTraits(race.traitIds),
       freighters: defaultFreighters(),
+      portraitId: isSpeciesPortraitId(race.portraitId) ? race.portraitId : 'custom',
     }
   }
   const faction = FACTION_BY_ID[factionId === 'custom' ? 'terran' : factionId]
@@ -217,6 +221,7 @@ function makeEmpire(
     traitIds: [],
     bonuses: { ...faction.bonuses },
     freighters: defaultFreighters(),
+    portraitId: factionPortraitId(faction.id),
   }
 }
 

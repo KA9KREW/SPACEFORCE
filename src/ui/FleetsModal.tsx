@@ -1,6 +1,8 @@
 import { LEADER_BY_ID } from '../data'
 import type { Command, GameState } from '../sim'
 import { ModalHead } from './ModalHead'
+import { PortraitFrame } from './PortraitFrame'
+import { leaderPortraitUrl } from './portraits'
 
 type Props = {
   state: GameState
@@ -37,7 +39,14 @@ export function FleetsModal({ state, dispatch, onClose, onLocate }: Props) {
                     <td>{fleet.ships.map((s) => s.hullId).join(', ')}</td>
                     <td>{fleet.eta > 0 ? `→ ${star?.name ?? 'cruise'}` : star?.name ?? 'Deep space'}</td>
                     <td>{fleet.eta > 0 ? `${fleet.eta}t` : '—'}</td>
-                    <td>{admiral?.name ?? '—'}</td>
+                    <td>
+                      {admiral ? (
+                        <span className="leader-mini">
+                          <PortraitFrame src={leaderPortraitUrl(admiral.id, admiral.portrait)} alt={admiral.name} accent={admiral.color} size="xs" />
+                          <span>{admiral.name}</span>
+                        </span>
+                      ) : '—'}
+                    </td>
                     <td>
                       <button
                         className="btn"
