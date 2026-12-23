@@ -224,6 +224,34 @@ select, input[type="number"] {
 .diplo-card {
   border: 1px solid var(--line); padding: 10px; display: grid; gap: 8px;
 }
+.orbit-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.orbit-btn { min-height: 44px; padding: 6px 8px; font-size: 12px; }
+.custom-race { display: grid; gap: 10px; margin: 10px 0; }
+.trait-grid, .special-grid, .leader-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.trait-btn, .special-grid .btn { text-align: left; text-transform: none; letter-spacing: 0.02em; }
+.swatch-btn {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; min-height: 28px; padding: 0;
+}
+.swatch-btn.active { border-color: #fff; }
+.leader-card {
+  border: 1px solid var(--line); padding: 10px; display: grid; grid-template-columns: 48px 1fr; gap: 10px;
+}
+.leader-badge {
+  width: 48px; height: 48px; border-radius: 10px; display: grid; place-items: center;
+  font-family: Orbitron, sans-serif; color: #031018; font-weight: 700;
+}
+.install-prompt {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex; justify-content: space-between; gap: 12px; align-items: center;
+  padding: 12px 14px;
+  background: rgba(8, 14, 28, 0.94);
+  border: 1px solid var(--cyan);
+}
+.install-prompt p { margin: 4px 0 0; }
 .guide { line-height: 1.45; }
 .banner {
   position: absolute; top: 86px; left: 50%; transform: translateX(-50%);
@@ -231,7 +259,7 @@ select, input[type="number"] {
   font-family: Orbitron, sans-serif;
 }
 @media (max-width: 900px) {
-  .faction-grid, .tech-grid, .design-grid, .tech-fields, .gnn-stage { grid-template-columns: 1fr 1fr; }
+  .faction-grid, .tech-grid, .design-grid, .tech-fields, .gnn-stage, .trait-grid, .special-grid, .leader-grid { grid-template-columns: 1fr 1fr; }
   .hud-top {
     top: max(6px, env(safe-area-inset-top));
     left: max(6px, env(safe-area-inset-left));
@@ -255,6 +283,7 @@ select, input[type="number"] {
   .panel.collapsed .planet-line,
   .panel.collapsed .gold-line,
   .panel.collapsed .tabs,
+  .panel.collapsed .orbit-switch,
   .panel.collapsed .panel-body { display: none; }
   .log { display: none; }
   .menu-card, .setup { width: min(520px, 94vw); max-height: 92dvh; overflow: auto; }
@@ -272,6 +301,7 @@ select, input[type="number"] {
 }
 
 @media (max-width: 520px) {
-  .faction-grid, .tech-grid, .design-grid, .tech-fields, .gnn-stage { grid-template-columns: 1fr; }
+  .faction-grid, .tech-grid, .design-grid, .tech-fields, .gnn-stage, .trait-grid, .special-grid, .leader-grid { grid-template-columns: 1fr; }
+  .install-prompt { flex-direction: column; align-items: stretch; }
   .hud-top .btn { flex: 1 1 44%; }
 }

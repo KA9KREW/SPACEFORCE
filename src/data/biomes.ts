@@ -8,9 +8,12 @@ export const BIOMES = [
   'radiated',
   'inferno',
   'gas',
+  'asteroid',
 ] as const
 
 export type BiomeId = (typeof BIOMES)[number]
+
+export type PlanetKind = 'world' | 'gas' | 'belt'
 
 export type BiomeDef = {
   id: BiomeId
@@ -34,6 +37,7 @@ export const BIOME_DEFS: Record<BiomeId, BiomeDef> = {
   radiated: { id: 'radiated', name: 'Radiated', color: '#b85cff', atmosphere: '#e0a0ff', habitability: 0.3, food: 0.3, colonizable: true, colonizeTech: 'ecoRestoration', terraformTo: 'toxic' },
   inferno: { id: 'inferno', name: 'Inferno', color: '#c43b1d', atmosphere: '#ff8a4a', habitability: 0.2, food: 0.2, colonizable: true, colonizeTech: 'gaiaMandate', terraformTo: 'radiated' },
   gas: { id: 'gas', name: 'Gas Giant', color: '#d2a15a', atmosphere: '#f0d2a0', habitability: 0, food: 0, colonizable: false, colonizeTech: null, terraformTo: null },
+  asteroid: { id: 'asteroid', name: 'Asteroid Belt', color: '#9a8b78', atmosphere: '#c8b8a0', habitability: 0, food: 0, colonizable: false, colonizeTech: null, terraformTo: null },
 }
 
 export const SPECIALS = [
@@ -78,3 +82,5 @@ export const SIZE_MAX_POP: Record<PlanetSize, number> = {
   large: 14,
   huge: 18,
 }
+
+export const WORLD_BIOMES = BIOMES.filter((b) => b !== 'gas' && b !== 'asteroid')

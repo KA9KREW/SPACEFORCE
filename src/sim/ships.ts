@@ -1,6 +1,6 @@
 import { COMPONENT_BY_ID, HULL_BY_ID } from '../data'
 import type { ComponentId, HullId } from '../data'
-import { colonyById, designStats, empireById } from './query'
+import { colonyById, designStats, empireById, fleetById, logLine } from './query'
 import type { GameState, ShipDesign } from './types'
 
 export function starterDesigns(prefix: string): ShipDesign[] {
@@ -74,4 +74,53 @@ export function queueShip(state: GameState, colonyId: string, designId: string) 
 export function hullUnlocked(techs: string[], hullId: HullId): boolean {
   const hull = HULL_BY_ID[hullId]
   return !hull.requiredTech || techs.includes(hull.requiredTech)
+}
+
+export function canRefitAt(state: GameState, fleetId: string): string | null {
+  const fleet = fleetById(state, fleetId)
+  if (fleet.empireId !== state.playerEmpireId || !fleet.starId || fleet.eta > 0) return 'Fleet must be in orbit'
+  const colony = state.colonies.find((c) => c.starId === fleet.starId && c.empireId === state.playerEmpireId)
+  if (!colony) return 'Need a friendly colony'
+  if (!colony.buildings.includes('shipyard') && !colony.buildings.includes('starbase')) return 'Need a Shipyard or Star Base'
+  return null
+}
+
+export function refitFleet(state: GameState, fleetId: string, designId: string) {
+  const reason = canRefitAt(state, fleetId)
+  if (reason) {
+    logLine(state, reason)
+    return
+  }
+  const fleet = fleetById(state, fleetId)
+  const empire = empireById(state, fleet.empireId)
+  const design = empire.designs.find((d) => d.id === designId)
+  if (!design) return
+  const legal = designLegal(state, empire.id, design)
+  if (legal) {
+    logLine(state, legal)
+    return
+  }
+  let cost = 0
+  const targets = fleet.ships.filter((s) => s.unitKind === 'ship' && s.hullId === design.hullId && s.designId !== design.id)
+  if (targets.length === 0) {
+    logLine(state, 'No matching hulls to refit.')
+    return
+  }
+  for (const ship of targets) {
+    const old = empire.designs.find((d) => d.id === ship.designId)
+    const oldCost = old ? designStats(old, empire).cost : HULL_BY_ID[ship.hullId].cost
+    cost += Math.max(8, designStats(design, empire).cost - oldCost)
+  }
+  if (empire.treasury < cost) {
+    logLine(state, `Refit needs ${cost} treasury.`)
+    return
+  }
+  empire.treasury -= cost
+  const stats = designStats(design, empire)
+  for (const ship of targets) {
+    ship.designId = design.id
+    ship.maxHp = stats.hp
+    ship.hp = Math.min(ship.maxHp, Math.max(ship.hp, Math.round(ship.maxHp * 0.85)))
+  }
+  logLine(state, `Orbital refit upgraded ${targets.length} hulls to ${design.name} for ${cost}.`)
 }

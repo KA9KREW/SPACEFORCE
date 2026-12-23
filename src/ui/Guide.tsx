@@ -12,8 +12,10 @@ export function Guide({ onClose }: Props) {
         <p>When hostile fleets share a star, tactical combat begins: select a ship, click a cell to move, click an enemy to fire, then End Combat Turn.</p>
         <p>Research is split across Computers, Construction, Force Fields, Planetology, Propulsion, and Weapons.</p>
         <p>Galactic News Network broadcasts random events, first contact, wars, monster sightings, and vault news. Review them in News Log.</p>
-        <p>Aether Vault is sealed by the Ancient Guardian. Mid-game, Crystalline Shards and Void Leviathans hunt colonies.</p>
-        <p>End Turn advances research, production, fleets, events, monsters, and rival empires.</p>
+        <p>Each star holds several orbital bodies. Use the Orbital Switcher to inspect worlds, gas giants, and asteroid belts, then colonize any habitable world.</p>
+        <p>Espionage funds counter-intel and spy networks. Leaders hire admirals and governors. Special ship systems unlock on the tech tree, and Orbital Refit upgrades hulls at a shipyard.</p>
+        <p>Aether Vault is sealed by the Ancient Guardian. Mid-game, Crystalline Shards and Void Leviathans hunt colonies. Later, Rift Invaders can open a dimensional portal.</p>
+        <p>End Turn advances research, production, fleets, events, spies, monsters, invaders, and rival empires.</p>
         <button className="btn primary" onClick={onClose}>Close</button>
       </div>
     </div>

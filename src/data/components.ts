@@ -17,6 +17,10 @@ export type ComponentId =
   | 'drive5'
   | 'colonyModule'
   | 'assaultBay'
+  | 'cloak'
+  | 'battlePods'
+  | 'repairUnit'
+  | 'tractorBeam'
 
 export type ComponentDef = {
   id: ComponentId
@@ -51,6 +55,10 @@ export const COMPONENTS: ComponentDef[] = [
   { id: 'drive5', name: 'Subspace Drive', kind: 'drive', cost: 36, space: 2, requiredTech: 'subspaceDrive', speed: 2.9, fuel: 76, desc: 'Deep-range drive for late fleets.' },
   { id: 'colonyModule', name: 'Colony Module', kind: 'special', cost: 20, space: 1, requiredTech: null, desc: 'Habitat seed. Required to found a world.' },
   { id: 'assaultBay', name: 'Assault Bay', kind: 'special', cost: 12, space: 1, requiredTech: null, desc: 'Drop-pod racks for ground invasion.' },
+  { id: 'cloak', name: 'Cloaking Device', kind: 'special', cost: 22, space: 1, requiredTech: 'cloakField', desc: 'First-strike stealth. Enemy fire suffers until the cloak drops.' },
+  { id: 'battlePods', name: 'Battle Pods', kind: 'special', cost: 16, space: 1, requiredTech: 'battlePods', desc: 'External weapon racks. Adds two hull spaces for guns.' },
+  { id: 'repairUnit', name: 'Automated Repair Unit', kind: 'special', cost: 18, space: 1, requiredTech: 'autoRepair', desc: 'Regenerates hull plating each tactical combat turn.' },
+  { id: 'tractorBeam', name: 'Tractor Beam', kind: 'special', cost: 14, space: 1, requiredTech: 'tractorBeam', desc: 'Locks an enemy hull, cutting its next move.' },
 ]
 
 export const COMPONENT_BY_ID: Record<ComponentId, ComponentDef> = Object.fromEntries(

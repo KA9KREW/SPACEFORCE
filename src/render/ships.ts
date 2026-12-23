@@ -142,4 +142,17 @@ export function tickShip(group: THREE.Group, time: number) {
   if (plume) {
     plume.scale.setScalar(0.85 + Math.sin(time * 10) * 0.18)
   }
+  if (group.userData.cloaked) {
+    const shimmer = 0.28 + (Math.sin(time * 9) * 0.5 + 0.5) * 0.35
+    group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh
+      if (!mesh.isMesh || !mesh.material) return
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const mat of mats) {
+        const std = mat as THREE.MeshStandardMaterial
+        std.transparent = true
+        std.opacity = shimmer
+      }
+    })
+  }
 }

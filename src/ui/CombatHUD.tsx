@@ -18,11 +18,15 @@ export function CombatHUD({ state, dispatch, onDismiss, mode, onMode, onBombard,
   return (
     <div className="combat-hud">
       <div className="combat-stats">
-        <h3>Tactical Combat</h3>
+        <h3>{combat.riftBattle ? 'Rift Portal Assault' : 'Tactical Combat'}</h3>
         <div className="muted">Active: {state.empires.find((e) => e.id === combat.activeEmpireId)?.name}</div>
         {selected ? (
           <div>
-            {selected.name} · HP {selected.hp.toFixed(0)}/{selected.maxHp} · SH {selected.shields.toFixed(0)} · DMG {selected.damage} · RNG {selected.range} · ACC {(selected.accuracy * 100).toFixed(0)}%
+            {selected.name} · HP {selected.hp.toFixed(0)}/{selected.maxHp} · SH {selected.shields.toFixed(0)} · DMG {selected.damage.toFixed(0)} · RNG {selected.range} · ACC {(selected.accuracy * 100).toFixed(0)}%
+            {selected.cloaked ? ' · CLOAK' : ''}
+            {selected.repair ? ' · REPAIR' : ''}
+            {selected.tractor ? ' · TRACTOR' : ''}
+            {selected.immobilized ? ' · HELD' : ''}
           </div>
         ) : (
           <div>Select a ship</div>

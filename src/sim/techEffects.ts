@@ -43,7 +43,7 @@ export function techEffects(empire: Empire): TechEffects {
 }
 
 export function isHostileNpc(factionId: Empire['factionId']): boolean {
-  return factionId === 'remnant' || factionId === 'guardian' || factionId === 'monster'
+  return factionId === 'remnant' || factionId === 'guardian' || factionId === 'monster' || factionId === 'invader'
 }
 
 export function isNeutralMonster(factionId: Empire['factionId']): boolean {

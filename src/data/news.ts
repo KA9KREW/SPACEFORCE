@@ -5,6 +5,12 @@ export type MilestoneId =
   | 'monsterSighting'
   | 'vaultConquered'
   | 'councilCalled'
+  | 'spyBreakthrough'
+  | 'spyCaptured'
+  | 'riftOpened'
+  | 'riftRaid'
+  | 'crisisVictory'
+  | 'leaderHired'
 
 export type MilestoneDef = {
   id: MilestoneId
@@ -56,5 +62,47 @@ export const MILESTONES: Record<MilestoneId, MilestoneDef> = {
     ticker: 'GNN · COUNCIL DESK · VOTE IN SESSION',
     body: 'Delegates have been summoned. A majority can close the campaign by council acclaim.',
     impact: 'Council vote resolved. Check the result on the galactic board.',
+  },
+  spyBreakthrough: {
+    id: 'spyBreakthrough',
+    title: 'Espionage Breakthrough',
+    ticker: 'GNN · SHADOW DESK · NETWORK SUCCESS',
+    body: 'A funded spy network completed its assigned mission.',
+    impact: 'Check Espionage and the event log for stolen science, sabotage, or a diplomatic incident.',
+  },
+  spyCaptured: {
+    id: 'spyCaptured',
+    title: 'Spy Network Captured',
+    ticker: 'GNN · SHADOW DESK · AGENT BURNED',
+    body: 'Counter-intelligence rolled up a foreign network. Relations cooled.',
+    impact: 'Rebuild the network from the Espionage board if the mission still matters.',
+  },
+  riftOpened: {
+    id: 'riftOpened',
+    title: 'Dimensional Rift Opened',
+    ticker: 'GNN · CRISIS DESK · EXTRA-GALACTIC BREACH',
+    body: 'Survey nets confirmed a glowing wound in realspace. Rift Invaders are pouring through.',
+    impact: 'Raids will strike colonies until a fleet collapses the Invader Rift Portal in tactical combat.',
+  },
+  riftRaid: {
+    id: 'riftRaid',
+    title: 'Rift Invader Raid',
+    ticker: 'GNN · CRISIS DESK · DIMENSIONAL RAID',
+    body: 'Invader dreadnoughts translated in over an inhabited system.',
+    impact: 'Intercept the raid or the colony will burn.',
+  },
+  crisisVictory: {
+    id: 'crisisVictory',
+    title: 'Rift Collapsed',
+    ticker: 'GNN · CRISIS DESK · PORTAL SILENCED',
+    body: 'The Invader Rift Portal is gone. Extra-galactic drive signatures are fading.',
+    impact: 'Crisis Victory. The campaign can close on this triumph.',
+  },
+  leaderHired: {
+    id: 'leaderHired',
+    title: 'Leader Commissioned',
+    ticker: 'GNN · PERSONNEL DESK · NEW COMMISSION',
+    body: 'A fleet admiral or colony governor accepted a commission.',
+    impact: 'Assign leaders from the Leaders board to fleets or colonies.',
   },
 }

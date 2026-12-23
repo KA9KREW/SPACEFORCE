@@ -4,11 +4,12 @@ type Props = {
   state: GameState
   dispatch: (c: Command) => void
   onClose: () => void
+  onEspionage?: () => void
 }
 
-export function DiplomacyModal({ state, dispatch, onClose }: Props) {
+export function DiplomacyModal({ state, dispatch, onClose, onEspionage }: Props) {
   const others = state.empires.filter(
-    (e) => e.id !== state.playerEmpireId && e.factionId !== 'remnant' && e.factionId !== 'guardian' && e.factionId !== 'monster',
+    (e) => e.id !== state.playerEmpireId && e.factionId !== 'remnant' && e.factionId !== 'guardian' && e.factionId !== 'monster' && e.factionId !== 'invader',
   )
   return (
     <div className="modal-back" onClick={onClose}>
@@ -40,6 +41,7 @@ export function DiplomacyModal({ state, dispatch, onClose }: Props) {
         </div>
         <div className="row">
           <button className="btn gold" onClick={() => dispatch({ type: 'councilVote' })}>Call Council Vote</button>
+          {onEspionage ? <button className="btn" onClick={onEspionage}>Espionage</button> : null}
           <button className="btn" onClick={onClose}>Close</button>
         </div>
       </div>

@@ -7,7 +7,7 @@ import type { Empire, GameState } from './types'
 import { beginAssault } from './assault'
 
 export function runAiEmpire(state: GameState, empire: Empire) {
-  if (!empire.alive || empire.isPlayer || empire.factionId === 'remnant' || empire.factionId === 'guardian' || empire.factionId === 'monster') return
+  if (!empire.alive || empire.isPlayer || empire.factionId === 'remnant' || empire.factionId === 'guardian' || empire.factionId === 'monster' || empire.factionId === 'invader') return
   const difficulty = state.options.difficulty
   const colonies = state.colonies.filter((c) => c.empireId === empire.id)
   for (const colony of colonies) {
@@ -44,7 +44,7 @@ function moveAiFleets(state: GameState, empire: Empire) {
     const colonyShip = fleet.ships.find((s) => s.hullId === 'colony')
     if (colonyShip && fleet.starId) {
       const here = starById(state, fleet.starId)
-      const local = here.planets.find((p) => !p.colonyId && BIOME_DEFS[p.biome].colonizable && (!BIOME_DEFS[p.biome].colonizeTech || empire.techs.includes(BIOME_DEFS[p.biome].colonizeTech!)))
+      const local = here.planets.find((p) => p.kind !== 'gas' && p.kind !== 'belt' && !p.colonyId && BIOME_DEFS[p.biome].colonizable && (!BIOME_DEFS[p.biome].colonizeTech || empire.techs.includes(BIOME_DEFS[p.biome].colonizeTech!)))
       if (local) {
         aiColonize(state, fleet.id, local.id)
         continue
@@ -82,7 +82,7 @@ function nearestColonizable(state: GameState, empire: Empire, fromId: string, ra
   for (const star of state.stars) {
     if (!empire.knownStars.includes(star.id) && dist(from, star) > 24) continue
     if (state.colonies.some((c) => c.starId === star.id)) continue
-    if (!star.planets.some((p) => !p.colonyId && BIOME_DEFS[p.biome].colonizable && (!BIOME_DEFS[p.biome].colonizeTech || empire.techs.includes(BIOME_DEFS[p.biome].colonizeTech!)))) continue
+    if (!star.planets.some((p) => p.kind !== 'gas' && p.kind !== 'belt' && !p.colonyId && BIOME_DEFS[p.biome].colonizable && (!BIOME_DEFS[p.biome].colonizeTech || empire.techs.includes(BIOME_DEFS[p.biome].colonizeTech!)))) continue
     const d = dist(from, star)
     if (d > 0.1 && d < bestD) {
       bestD = d
@@ -128,7 +128,7 @@ export function runRemnants(state: GameState) {
 export function aiAssaultIfPresent(state: GameState) {
   for (const fleet of state.fleets) {
     if (fleet.empireId === state.playerEmpireId || !fleet.starId) continue
-    if (fleet.empireId === 'guardian' || fleet.empireId === 'monsters') continue
+    if (fleet.empireId === 'guardian' || fleet.empireId === 'monsters' || fleet.empireId === 'rift-invaders') continue
     const colony = state.colonies.find((c) => c.starId === fleet.starId && c.empireId !== fleet.empireId)
     if (!colony) continue
     const defenders = state.fleets.some((f) => f.starId === fleet.starId && f.empireId === colony.empireId)

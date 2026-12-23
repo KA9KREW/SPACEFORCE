@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { SPECTRAL_COLOR } from '../data'
 import { fleetFuel, starById } from '../sim'
 import type { GameState } from '../sim'
-import { loadMonsterMesh, loadShipMesh } from './assets'
+import { loadInvaderMesh, loadMonsterMesh, loadShipMesh } from './assets'
+import { tickInvader } from './invaders'
 import { tickMonster } from './monsters'
 import type { StarLabel } from './labels'
 import { createNebula, tickNebula } from './nebula'
@@ -94,7 +95,7 @@ export function createGalaxyView(
       const color = new THREE.Color(SPECTRAL_COLOR[star.spectral])
       const core = new THREE.Mesh(
         new THREE.SphereGeometry(star.ancientVault ? 0.86 : 0.62, 20, 16),
-        new THREE.MeshBasicMaterial({ color: star.ancientVault ? 0xf4c56a : color }),
+        new THREE.MeshBasicMaterial({ color: star.riftPortal ? 0xff4dff : star.ancientVault ? 0xf4c56a : color }),
       )
       const corona = new THREE.Mesh(
         new THREE.SphereGeometry(1.45, 16, 12),
@@ -116,14 +117,18 @@ export function createGalaxyView(
     for (const fleet of game.fleets) {
       const empire = game.empires.find((e) => e.id === fleet.empireId)
       const lead = fleet.ships[0]
-      const monster = lead?.unitKind && lead.unitKind !== 'ship' ? lead.unitKind : null
-      const mesh = monster
-        ? await loadMonsterMesh(monster)
-        : await loadShipMesh(lead?.hullId ?? 'scout', empire?.color ?? '#ffffff')
-      mesh.scale.setScalar(monster ? 1.7 : 1.35)
+      const invader = lead?.unitKind === 'invader' || lead?.unitKind === 'rift' ? lead.unitKind : null
+      const monster = !invader && lead?.unitKind && lead.unitKind !== 'ship' ? lead.unitKind : null
+      const mesh = invader
+        ? await loadInvaderMesh(invader)
+        : monster
+          ? await loadMonsterMesh(monster as 'guardian' | 'shard' | 'leviathan')
+          : await loadShipMesh(lead?.hullId ?? 'scout', empire?.color ?? '#ffffff')
+      mesh.scale.setScalar(invader || monster ? 1.7 : 1.35)
       mesh.position.set(fleet.x + 2.4, 1.6, fleet.y)
       mesh.userData.fleetId = fleet.id
       mesh.userData.monster = Boolean(monster)
+      mesh.userData.invader = Boolean(invader)
       mesh.userData.baseY = 1.6
       fleetRoot.add(mesh)
     }
@@ -263,7 +268,8 @@ export function createGalaxyView(
       node.group.children[1]!.scale.setScalar(1 + Math.sin(t * 1.6 + i) * 0.08)
     })
     fleetRoot.children.forEach((child) => {
-      if (child.userData.monster) tickMonster(child as THREE.Group, t)
+      if (child.userData.invader) tickInvader(child as THREE.Group, t)
+      else if (child.userData.monster) tickMonster(child as THREE.Group, t)
       else tickShip(child as THREE.Group, t)
     })
     emitLabels()

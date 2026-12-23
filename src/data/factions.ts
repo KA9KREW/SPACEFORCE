@@ -5,6 +5,7 @@ export type FactionId =
   | 'kith'
   | 'varkhul'
   | 'lumen'
+  | 'custom'
 
 export type FactionDef = {
   id: FactionId
@@ -94,9 +95,22 @@ export const FACTIONS: FactionDef[] = [
   },
 ]
 
-export const FACTION_BY_ID: Record<FactionId, FactionDef> = Object.fromEntries(
-  FACTIONS.map((f) => [f.id, f]),
-) as Record<FactionId, FactionDef>
+export const CUSTOM_FACTION: FactionDef = {
+  id: 'custom',
+  name: 'Custom Compact',
+  shortName: 'Custom',
+  archetype: 'Point-Buy Compact',
+  color: '#f4c56a',
+  accent: '#ffe2a8',
+  lore: 'A player-forged compact. Traits, colors, and a chosen name decide how this empire meets the stars.',
+  traits: ['Custom traits', 'Named empire', 'Chosen colors'],
+  bonuses: { growth: 1, industry: 1, research: 1, combat: 1, diplomacy: 1, food: 1 },
+}
+
+export const FACTION_BY_ID: Record<FactionId, FactionDef> = {
+  ...(Object.fromEntries(FACTIONS.map((f) => [f.id, f])) as Record<Exclude<FactionId, 'custom'>, FactionDef>),
+  custom: CUSTOM_FACTION,
+}
 
 export const REMNANT_EMPIRE_ID = 'remnant'
 export const REMNANT_COLOR = '#c9a227'

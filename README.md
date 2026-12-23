@@ -16,13 +16,14 @@ npm run build
 
 ## Play
 
-- New Game: pick a faction, galaxy size, opponents, and difficulty.
-- Click stars, drag colony sliders, queue buildings and ships, then End Turn.
+- New Game: pick a faction or build a Custom Faction, then choose galaxy size, opponents, difficulty, and the optional Rift Crisis.
+- Click stars, use the Orbital Switcher, drag colony sliders, queue buildings and ships, then End Turn.
 - Open Tech for the six research fields: Computers, Construction, Force Fields, Planetology, Propulsion, and Weapons.
-- Select a fleet and click a destination inside its fuel ring.
-- Hostile fleets, space monsters, or the Ancient Guardian at the same star open tactical combat.
-- GNN broadcasts interrupt with events and milestones. Review them later in News Log.
-- Save / Load uses browser localStorage and preserves research, news, vault, and monster state.
+- Select a fleet and click a destination inside its fuel ring. Refit hulls at a friendly shipyard or star base.
+- Hostile fleets, space monsters, the Ancient Guardian, or Rift Invaders at the same star open tactical combat.
+- Special systems: Cloaking Device, Battle Pods, Automated Repair Unit, and Tractor Beam.
+- Espionage and Leaders are on the top bar. GNN broadcasts events, spy results, and crisis news.
+- Save / Load uses browser localStorage and migrates older campaigns onto multi-body systems.
 
 See `ARCHITECTURE.md` for lane boundaries and the Meshy `.glb` pipeline.
 

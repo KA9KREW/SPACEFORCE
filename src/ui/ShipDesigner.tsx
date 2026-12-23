@@ -4,12 +4,15 @@ import { designLegal, designStats, hullUnlocked, type Command, type GameState, t
 
 type Props = { state: GameState; dispatch: (c: Command) => void; onClose: () => void }
 
+const SPECIAL_IDS: ComponentId[] = ['assaultBay', 'cloak', 'battlePods', 'repairUnit', 'tractorBeam']
+
 export function ShipDesigner({ state, dispatch, onClose }: Props) {
   const empire = state.empires.find((e) => e.id === state.playerEmpireId)!
   const [hullId, setHullId] = useState<HullId>('destroyer')
   const [weapon, setWeapon] = useState<ComponentId>('laser')
   const [shield, setShield] = useState<ComponentId | ''>('shield1')
   const [drive, setDrive] = useState<ComponentId>('drive1')
+  const [specials, setSpecials] = useState<ComponentId[]>(['assaultBay'])
   const design: ShipDesign = useMemo(
     () => ({
       id: `${empire.id}-custom-${hullId}`,
@@ -18,13 +21,17 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
       weapons: hullId === 'colony' ? [] : [weapon],
       shield: shield || null,
       drive,
-      specials: hullId === 'colony' ? ['colonyModule'] : hullId === 'scout' ? [] : ['assaultBay'],
+      specials: hullId === 'colony' ? ['colonyModule'] : specials,
     }),
-    [drive, empire.id, hullId, shield, weapon],
+    [drive, empire.id, hullId, shield, specials, weapon],
   )
   const stats = designStats(design, empire)
   const reason = designLegal(state, empire.id, design)
   const unlocked = (required: string | null) => !required || empire.techs.includes(required)
+
+  const toggleSpecial = (id: ComponentId) => {
+    setSpecials((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]))
+  }
 
   return (
     <div className="modal-back" onClick={onClose}>
@@ -61,7 +68,23 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
             </select>
           </label>
         </div>
-        <p>HP {stats.hp.toFixed(0)} · DMG {stats.damage} · Range {stats.range} · Fuel {stats.fuel.toFixed(0)} · Space {stats.spaceUsed}/{stats.space} · Cost {stats.cost}</p>
+        {hullId !== 'colony' ? (
+          <div className="special-grid">
+            <h3>Special Systems</h3>
+            {COMPONENTS.filter((c) => SPECIAL_IDS.includes(c.id)).map((c) => (
+              <button
+                key={c.id}
+                className={`btn ${specials.includes(c.id) ? 'primary' : ''}`}
+                disabled={!unlocked(c.requiredTech)}
+                onClick={() => toggleSpecial(c.id)}
+              >
+                {c.name}{!unlocked(c.requiredTech) ? ' · locked' : ''}
+                <div className="muted">{c.desc}</div>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <p>HP {stats.hp.toFixed(0)} · DMG {stats.damage.toFixed(1)} · Range {stats.range} · Fuel {stats.fuel.toFixed(0)} · Space {stats.spaceUsed}/{stats.space} · Cost {stats.cost}</p>
         {reason ? <p className="muted">{reason}</p> : null}
         <div className="row">
           <button className="btn primary" disabled={Boolean(reason)} onClick={() => dispatch({ type: 'saveDesign', design })}>Save Design</button>
@@ -70,7 +93,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
         <h3>Fleet Designs</h3>
         <div className="list">
           {empire.designs.map((d) => (
-            <div className="chip" key={d.id}>{d.name} · {d.hullId}</div>
+            <div className="chip" key={d.id}>{d.name} · {d.hullId} · {d.specials.join(', ') || 'no specials'}</div>
           ))}
         </div>
       </div>

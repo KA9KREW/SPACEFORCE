@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { isMuted, playSfx, setMuted, unlockAudio } from './audio/sfx'
+import { isMuted, isMusicMuted, playSfx, setMuted, setMusicMuted, unlockAudio } from './audio/sfx'
 import {
   SAVE_KEY,
   applyCommand,
@@ -15,9 +15,12 @@ import { AssaultHUD } from './ui/AssaultHUD'
 import { CombatCanvas } from './ui/CombatCanvas'
 import { CombatHUD } from './ui/CombatHUD'
 import { DiplomacyModal } from './ui/DiplomacyModal'
+import { EspionageModal } from './ui/EspionageModal'
 import { GalaxyCanvas } from './ui/GalaxyCanvas'
 import { Guide } from './ui/Guide'
 import { HUD } from './ui/HUD'
+import { InstallPrompt } from './ui/InstallPrompt'
+import { LeadersModal } from './ui/LeadersModal'
 import { MainMenu } from './ui/MainMenu'
 import { NewGame } from './ui/NewGame'
 import { NewsLog } from './ui/NewsLog'
@@ -50,6 +53,7 @@ export default function App() {
       playerFactionId: 'terran',
       opponentCount: 1,
       difficulty: 'normal',
+      crisisEnabled: true,
     }),
   )
   const [guide, setGuide] = useState(false)
@@ -58,19 +62,30 @@ export default function App() {
   const [designOpen, setDesignOpen] = useState(false)
   const [diploOpen, setDiploOpen] = useState(false)
   const [newsOpen, setNewsOpen] = useState(false)
+  const [spyOpen, setSpyOpen] = useState(false)
+  const [leadersOpen, setLeadersOpen] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [hasSave, setHasSave] = useState(() => Boolean(localStorage.getItem(SAVE_KEY)))
-  const [muted, setMutedState] = useState(false)
+  const [sfxMuted, setSfxMutedState] = useState(false)
+  const [musicMuted, setMusicMutedState] = useState(false)
   const [combatMode, setCombatMode] = useState<'move' | 'fire'>('move')
   const [bombardPulse, setBombardPulse] = useState(0)
   const [invadePulse, setInvadePulse] = useState(0)
 
   const dispatch = (command: Command) => {
     if (command.type === 'endTurn') playSfx('turn')
-    else if (command.type !== 'selectStar' && command.type !== 'selectFleet' && command.type !== 'combatSelect') playSfx('click')
+    else if (
+      command.type !== 'selectStar' &&
+      command.type !== 'selectPlanet' &&
+      command.type !== 'selectFleet' &&
+      command.type !== 'combatSelect'
+    ) {
+      playSfx('click')
+    }
     if (command.type === 'combatFire') {
       const foe = game?.combat?.ships.find((s) => s.empireId !== game.playerEmpireId && s.hp > 0)
       if (foe?.unitKind === 'guardian') playSfx('guardian')
+      else if (foe?.unitKind === 'invader' || foe?.unitKind === 'rift') playSfx('monster')
       else if (foe?.unitKind && foe.unitKind !== 'ship') playSfx('monster')
       else playSfx('laser')
     }
@@ -106,7 +121,12 @@ export default function App() {
   }
 
   useEffect(() => {
-    ;(window as unknown as { __sf?: GameState | null }).__sf = game
+    const api = window as unknown as {
+      __sf?: GameState | null
+      __sfDispatch?: (command: Command) => void
+    }
+    api.__sf = game
+    api.__sfDispatch = dispatch
   }, [game])
 
   useEffect(() => {
@@ -132,6 +152,8 @@ export default function App() {
         setDesignOpen(false)
         setDiploOpen(false)
         setNewsOpen(false)
+        setSpyOpen(false)
+        setLeadersOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -186,6 +208,7 @@ export default function App() {
 
       <div className="overlay">
         <RotateBanner />
+        <InstallPrompt />
         {screen === 'menu' ? (
           <MainMenu
             hasSave={hasSave}
@@ -200,17 +223,25 @@ export default function App() {
           <HUD
             state={game}
             dispatch={dispatch}
-            muted={muted}
             onMenu={() => setScreen('menu')}
             onSaveLoad={() => setSaveOpen(true)}
             onTech={() => setTechOpen(true)}
             onDesign={() => setDesignOpen(true)}
             onDiplo={() => setDiploOpen(true)}
             onNews={() => setNewsOpen(true)}
-            onMute={() => {
+            onEspionage={() => setSpyOpen(true)}
+            onLeaders={() => setLeadersOpen(true)}
+            sfxMuted={sfxMuted}
+            musicMuted={musicMuted}
+            onMuteSfx={() => {
               const next = !isMuted()
               setMuted(next)
-              setMutedState(next)
+              setSfxMutedState(next)
+            }}
+            onMuteMusic={() => {
+              const next = !isMusicMuted()
+              setMusicMuted(next)
+              setMusicMutedState(next)
             }}
           />
         ) : null}
@@ -257,7 +288,19 @@ export default function App() {
         ) : null}
         {techOpen && game ? <TechModal state={game} dispatch={dispatch} onClose={() => setTechOpen(false)} /> : null}
         {designOpen && game ? <ShipDesigner state={game} dispatch={dispatch} onClose={() => setDesignOpen(false)} /> : null}
-        {diploOpen && game ? <DiplomacyModal state={game} dispatch={dispatch} onClose={() => setDiploOpen(false)} /> : null}
+        {diploOpen && game ? (
+          <DiplomacyModal
+            state={game}
+            dispatch={dispatch}
+            onClose={() => setDiploOpen(false)}
+            onEspionage={() => {
+              setDiploOpen(false)
+              setSpyOpen(true)
+            }}
+          />
+        ) : null}
+        {spyOpen && game ? <EspionageModal state={game} dispatch={dispatch} onClose={() => setSpyOpen(false)} /> : null}
+        {leadersOpen && game ? <LeadersModal state={game} dispatch={dispatch} onClose={() => setLeadersOpen(false)} /> : null}
         {newsOpen && game ? <NewsLog state={game} onClose={() => setNewsOpen(false)} /> : null}
         {screen === 'game' && game?.pendingNews ? <NewsModal state={game} dispatch={dispatch} /> : null}
       </div>

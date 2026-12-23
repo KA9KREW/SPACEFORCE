@@ -57,6 +57,26 @@ export function makeBiomeTexture(biome: BiomeId, seed = 1): { map: THREE.CanvasT
     ctx.globalAlpha = 1
   }
 
+  if (biome === 'asteroid') {
+    ctx.fillStyle = '#1a1612'
+    ctx.fillRect(0, 0, 1024, 512)
+    for (let i = 0; i < 220; i += 1) {
+      const shade = 90 + Math.floor(rand(seed, i + 200) * 90)
+      ctx.fillStyle = `rgb(${shade},${shade - 12},${shade - 24})`
+      ctx.beginPath()
+      ctx.ellipse(
+        rand(seed, i) * 1024,
+        rand(seed, i + 17) * 512,
+        3 + rand(seed, i + 9) * 10,
+        2 + rand(seed, i + 11) * 7,
+        rand(seed, i + 4) * 2,
+        0,
+        Math.PI * 2,
+      )
+      ctx.fill()
+    }
+  }
+
   const map = new THREE.CanvasTexture(canvas)
   const spec = new THREE.CanvasTexture(specCanvas)
   map.colorSpace = THREE.SRGBColorSpace
@@ -100,6 +120,7 @@ function makeRingTexture() {
 }
 
 export function createPlanetMesh(biome: BiomeId, radius: number, rings: boolean, seed = 1): THREE.Group {
+  if (biome === 'asteroid') return createAsteroidBelt(radius, seed)
   const group = new THREE.Group()
   const def = BIOME_DEFS[biome]
   const maps = makeBiomeTexture(biome, seed)
@@ -173,6 +194,26 @@ export function createPlanetMesh(biome: BiomeId, radius: number, rings: boolean,
   }
   group.userData.body = body
   group.userData.clouds = clouds
+  return group
+}
+
+export function createAsteroidBelt(radius: number, seed = 1): THREE.Group {
+  const group = new THREE.Group()
+  const rock = new THREE.MeshStandardMaterial({ color: 0x9a8b78, roughness: 0.86, metalness: 0.12 })
+  for (let i = 0; i < 42; i += 1) {
+    const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06 + rand(seed, i) * 0.1, 0), rock)
+    const ang = (i / 42) * Math.PI * 2 + rand(seed, i + 3)
+    const dist = radius * (1.15 + rand(seed, i + 8) * 0.55)
+    mesh.position.set(Math.cos(ang) * dist, (rand(seed, i + 12) - 0.5) * 0.18, Math.sin(ang) * dist)
+    mesh.rotation.set(rand(seed, i) * 3, rand(seed, i + 2) * 3, rand(seed, i + 5) * 3)
+    group.add(mesh)
+  }
+  const core = new THREE.Mesh(
+    new THREE.SphereGeometry(radius * 0.22, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: 0.9 }),
+  )
+  group.add(core)
+  group.userData.body = core
   return group
 }
 

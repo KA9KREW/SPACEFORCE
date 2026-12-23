@@ -6,17 +6,36 @@ import { fullscreenSupported, isFullscreen, toggleFullscreen } from './fullscree
 type Props = {
   state: GameState
   dispatch: (c: Command) => void
-  muted: boolean
   onMenu: () => void
   onSaveLoad: () => void
   onTech: () => void
   onDesign: () => void
   onDiplo: () => void
   onNews: () => void
-  onMute: () => void
+  onEspionage: () => void
+  onLeaders: () => void
+  onMuteSfx: () => void
+  onMuteMusic: () => void
+  sfxMuted: boolean
+  musicMuted: boolean
 }
 
-export function HUD({ state, dispatch, muted, onMenu, onSaveLoad, onTech, onDesign, onDiplo, onNews, onMute }: Props) {
+export function HUD({
+  state,
+  dispatch,
+  onMenu,
+  onSaveLoad,
+  onTech,
+  onDesign,
+  onDiplo,
+  onNews,
+  onEspionage,
+  onLeaders,
+  onMuteSfx,
+  onMuteMusic,
+  sfxMuted,
+  musicMuted,
+}: Props) {
   const player = state.empires.find((e) => e.id === state.playerEmpireId)!
   const canFullscreen = fullscreenSupported()
   const [fullscreen, setFullscreen] = useState(() => isFullscreen())
@@ -43,8 +62,11 @@ export function HUD({ state, dispatch, muted, onMenu, onSaveLoad, onTech, onDesi
           <button className="btn" onClick={onTech}>Tech</button>
           <button className="btn" onClick={onDesign}>Designer</button>
           <button className="btn" onClick={onDiplo}>Diplomacy</button>
+          <button className="btn" onClick={onEspionage}>Espionage</button>
+          <button className="btn" onClick={onLeaders}>Leaders</button>
           <button className="btn" onClick={onNews}>News Log</button>
-          <button className="btn" onClick={onMute}>{muted ? 'Unmute' : 'Mute'}</button>
+          <button className="btn" onClick={onMuteSfx}>{sfxMuted ? 'SFX Off' : 'SFX On'}</button>
+          <button className="btn" onClick={onMuteMusic}>{musicMuted ? 'Music Off' : 'Music On'}</button>
           {canFullscreen ? (
             <button className="btn" onClick={() => void toggleFullscreen().then(() => setFullscreen(isFullscreen()))}>
               {fullscreen ? 'Exit Full' : 'Fullscreen'}
@@ -63,6 +85,7 @@ export function HUD({ state, dispatch, muted, onMenu, onSaveLoad, onTech, onDesi
       </div>
       {state.phase === 'victory' ? <div className="banner">Conquest Victory — rival empires have fallen</div> : null}
       {state.phase === 'council' ? <div className="banner">Galactic Council Victory</div> : null}
+      {state.phase === 'crisis' ? <div className="banner">Crisis Victory — the Invader Rift is collapsed</div> : null}
       {state.phase === 'defeat' ? <div className="banner">Defeat — the last colony is lost</div> : null}
     </>
   )
