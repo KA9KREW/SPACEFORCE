@@ -357,6 +357,9 @@ export function generateGame(options: NewGameOptions): GameState {
 
   rng.state = rng.state
   state.rngState = rng.state
+  for (const empire of state.empires) {
+    if (!empire.isPlayer && empire.factionId !== 'remnant') state.metEmpireIds.push(empire.id)
+  }
   state.log.push({ turn: 1, text: `Campaign begins in the ${options.galaxySize} galaxy.` })
   pushMilestone(state, 'campaignOpen')
   return state

@@ -22,7 +22,7 @@ function isIosSafari() {
   return iOS && webkit && !chrome
 }
 
-export function InstallPrompt() {
+export function InstallPrompt({ enabled = true }: { enabled?: boolean }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
   const [iosTip] = useState(() => typeof window !== 'undefined' && isIosSafari() && !isStandalone())
   const [hidden, setHidden] = useState(() => {
@@ -40,7 +40,7 @@ export function InstallPrompt() {
     return () => window.removeEventListener('beforeinstallprompt', onPrompt)
   }, [hidden])
 
-  if (hidden || (!deferred && !iosTip)) return null
+  if (!enabled || hidden || (!deferred && !iosTip)) return null
 
   const dismiss = () => {
     localStorage.setItem(DISMISS_KEY, '1')

@@ -86,7 +86,7 @@ button { cursor: pointer; }
 .btn.danger { border-color: #ff6b7a88; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-.setup { width: min(980px, 94vw); padding: 24px; }
+.setup { width: min(980px, 94vw); padding: 24px; max-height: 92dvh; overflow: auto; }
 .setup h2, .modal h2, .panel h3 { font-family: Orbitron, sans-serif; letter-spacing: 0.12em; margin: 0 0 12px; }
 .faction-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .faction {
@@ -244,7 +244,7 @@ select, input[type="number"] {
   position: absolute;
   left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
-  bottom: max(12px, env(safe-area-inset-bottom));
+  top: max(12px, env(safe-area-inset-top));
   z-index: 30;
   display: flex; justify-content: space-between; gap: 12px; align-items: center;
   padding: 12px 14px;
@@ -269,6 +269,11 @@ select, input[type="number"] {
   }
   .hud-top .row { width: 100%; }
   .hud-top .btn { flex: 1 1 30%; min-width: 96px; padding: 8px 8px; font-size: 12px; }
+  @media (max-height: 430px) {
+    .hud-top { padding: 6px 8px; gap: 6px; }
+    .hud-top .btn { min-height: 36px; padding: 4px 6px; }
+    .panel { max-height: min(46dvh, 280px); }
+  }
   .panel {
     top: auto; right: 0; left: 0; bottom: 0; width: 100%;
     max-height: min(52dvh, 460px);

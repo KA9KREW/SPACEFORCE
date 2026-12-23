@@ -208,7 +208,7 @@ export default function App() {
 
       <div className="overlay">
         <RotateBanner />
-        <InstallPrompt />
+        <InstallPrompt enabled={screen !== 'game'} />
         {screen === 'menu' ? (
           <MainMenu
             hasSave={hasSave}
@@ -302,7 +302,9 @@ export default function App() {
         {spyOpen && game ? <EspionageModal state={game} dispatch={dispatch} onClose={() => setSpyOpen(false)} /> : null}
         {leadersOpen && game ? <LeadersModal state={game} dispatch={dispatch} onClose={() => setLeadersOpen(false)} /> : null}
         {newsOpen && game ? <NewsLog state={game} onClose={() => setNewsOpen(false)} /> : null}
-        {screen === 'game' && game?.pendingNews ? <NewsModal state={game} dispatch={dispatch} /> : null}
+        {screen === 'game' && game?.pendingNews && game.phase !== 'combat' && game.phase !== 'assault' ? (
+          <NewsModal state={game} dispatch={dispatch} />
+        ) : null}
       </div>
     </div>
   )

@@ -70,7 +70,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
         </div>
         {hullId !== 'colony' ? (
           <div className="special-grid">
-            <h3>Special Systems</h3>
+            <h3 style={{ gridColumn: '1 / -1' }}>Special Systems</h3>
             {COMPONENTS.filter((c) => SPECIAL_IDS.includes(c.id)).map((c) => (
               <button
                 key={c.id}

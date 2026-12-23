@@ -1,6 +1,5 @@
 import { LEADER_BY_ID, LEADERS } from '../data'
 import { colonyById, empireById, fleetById, logLine } from './query'
-import { pushMilestone } from './news'
 import type { CrisisState, EspionageState, GameState, HiredLeader } from './types'
 
 export function emptyEspionage(): EspionageState {
@@ -43,11 +42,6 @@ export function hireLeader(state: GameState, leaderId: string) {
   player.treasury -= def.hireCost
   slot.hired = true
   logLine(state, `${def.name} accepted a commission as ${def.title}.`)
-  pushMilestone(state, 'leaderHired', {
-    onceKey: `leader-${leaderId}-${state.turn}`,
-    body: `${def.name} joined the ${player.name} as ${def.title}.`,
-    impact: def.desc,
-  })
 }
 
 export function dismissLeader(state: GameState, leaderId: string) {
