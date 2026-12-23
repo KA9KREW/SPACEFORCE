@@ -16,6 +16,7 @@ export type ComponentId =
   | 'drive4'
   | 'drive5'
   | 'colonyModule'
+  | 'outpostModule'
   | 'assaultBay'
   | 'cloak'
   | 'battlePods'
@@ -54,6 +55,7 @@ export const COMPONENTS: ComponentDef[] = [
   { id: 'drive4', name: 'Hyperlane Drive', kind: 'drive', cost: 28, space: 2, requiredTech: 'hyperlaneDrive', speed: 2.4, fuel: 64, desc: 'Strategic jump cruise across sparse stars.' },
   { id: 'drive5', name: 'Subspace Drive', kind: 'drive', cost: 36, space: 2, requiredTech: 'subspaceDrive', speed: 2.9, fuel: 76, desc: 'Deep-range drive for late fleets.' },
   { id: 'colonyModule', name: 'Colony Module', kind: 'special', cost: 20, space: 1, requiredTech: null, desc: 'Habitat seed. Required to found a world.' },
+  { id: 'outpostModule', name: 'Outpost Module', kind: 'special', cost: 12, space: 1, requiredTech: null, desc: 'Construction pack. Required to plant an orbital outpost.' },
   { id: 'assaultBay', name: 'Assault Bay', kind: 'special', cost: 12, space: 1, requiredTech: null, desc: 'Drop-pod racks for ground invasion.' },
   { id: 'cloak', name: 'Cloaking Device', kind: 'special', cost: 22, space: 1, requiredTech: 'cloakField', desc: 'First-strike stealth. Enemy fire suffers until the cloak drops.' },
   { id: 'battlePods', name: 'Battle Pods', kind: 'special', cost: 16, space: 1, requiredTech: 'battlePods', desc: 'External weapon racks. Adds two hull spaces for guns.' },

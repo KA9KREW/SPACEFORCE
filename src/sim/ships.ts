@@ -24,6 +24,15 @@ export function starterDesigns(prefix: string): ShipDesign[] {
       specials: ['colonyModule'],
     },
     {
+      id: `${prefix}-outpost`,
+      name: 'Claim Tender',
+      hullId: 'outpost',
+      weapons: [],
+      shield: null,
+      drive: 'drive1',
+      specials: ['outpostModule'],
+    },
+    {
       id: `${prefix}-destroyer`,
       name: 'Line Destroyer',
       hullId: 'destroyer',
@@ -48,6 +57,7 @@ export function designLegal(state: GameState, empireId: string, design: ShipDesi
   const stats = designStats(design, empire)
   if (stats.spaceUsed > stats.space) return 'Not enough hull space'
   if (design.hullId === 'colony' && !design.specials.includes('colonyModule')) return 'Colony ships need a Colony Module'
+  if (design.hullId === 'outpost' && !design.specials.includes('outpostModule')) return 'Outpost ships need an Outpost Module'
   return null
 }
 
@@ -66,7 +76,7 @@ export function queueShip(state: GameState, colonyId: string, designId: string) 
   const empire = empireById(state, colony.empireId)
   const design = empire.designs.find((d) => d.id === designId)
   if (!design) return
-  if (design.hullId !== 'scout' && design.hullId !== 'colony' && !colony.buildings.includes('shipyard')) return
+  if (design.hullId !== 'scout' && design.hullId !== 'colony' && design.hullId !== 'outpost' && !colony.buildings.includes('shipyard')) return
   const stats = designStats(design, empire)
   colony.queue.push({ kind: 'ship', designId, remaining: stats.cost })
 }

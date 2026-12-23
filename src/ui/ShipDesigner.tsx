@@ -19,10 +19,10 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
       id: `${empire.id}-custom-${hullId}`,
       name: `Custom ${hullId}`,
       hullId,
-      weapons: hullId === 'colony' ? [] : [weapon],
+      weapons: hullId === 'colony' || hullId === 'outpost' ? [] : [weapon],
       shield: shield || null,
       drive,
-      specials: hullId === 'colony' ? ['colonyModule'] : specials,
+      specials: hullId === 'colony' ? ['colonyModule'] : hullId === 'outpost' ? ['outpostModule'] : specials,
     }),
     [drive, empire.id, hullId, shield, specials, weapon],
   )
@@ -69,7 +69,7 @@ export function ShipDesigner({ state, dispatch, onClose }: Props) {
             </select>
           </label>
         </div>
-        {hullId !== 'colony' ? (
+        {hullId !== 'colony' && hullId !== 'outpost' ? (
           <div className="special-grid">
             <h3 style={{ gridColumn: '1 / -1' }}>Special Systems</h3>
             {COMPONENTS.filter((c) => SPECIAL_IDS.includes(c.id)).map((c) => (

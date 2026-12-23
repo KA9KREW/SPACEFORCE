@@ -13,7 +13,7 @@ export { defaultSliders, rebalanceSliders, colonyOutput, SLIDER_KEYS, queueTurns
 export { combatHitChance, combatExpectedDamage, combatReachable, COMBAT_WIDTH, COMBAT_HEIGHT } from './combat'
 export { pushSummary, dismissSummary } from './summary'
 export { availableTechs, fieldProgress, nextTechInField, researchProgress } from './research'
-export { fleetFuel, fleetSpeed } from './query'
+export { fleetFuel, fleetSpeed, fleetCanReach, gravityLabel, gravityPenalty, colonyFoodNeed, outpostAtPlanet, outpostsAtStar, raceGravity } from './query'
 export { attitudeLabel, getRelation, hasTreaty } from './diplomacy'
 export { biomeColonizable } from './events'
 export { vaultLocked } from './monsters'

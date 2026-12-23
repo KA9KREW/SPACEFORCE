@@ -1,6 +1,6 @@
-import { BIOME_DEFS, COMPONENT_BY_ID, FACTION_BY_ID, HULL_BY_ID, LEADER_BY_ID, SPECIAL_DEFS, hasTrait } from '../data'
+import { BIOME_DEFS, COMPONENT_BY_ID, FACTION_BY_ID, GRAVITY_LABEL, HULL_BY_ID, LEADER_BY_ID, SPECIAL_DEFS, hasTrait, type GravityId } from '../data'
 import { techEffects } from './techEffects'
-import type { Colony, Empire, Fleet, GameState, Planet, ShipDesign, Star } from './types'
+import type { Colony, Empire, Fleet, GameState, Outpost, Planet, ShipDesign, Star } from './types'
 
 export function empireById(state: GameState, id: string): Empire {
   const empire = state.empires.find((e) => e.id === id)
@@ -121,6 +121,42 @@ export function fleetSpeed(state: GameState, fleet: Fleet): number {
   return base * (1 + admiralBonus(state, fleet).speed)
 }
 
+export function supplyStars(state: GameState, empireId: string): Star[] {
+  const ids = new Set<string>()
+  for (const colony of state.colonies) {
+    if (colony.empireId === empireId) ids.add(colony.starId)
+  }
+  for (const outpost of state.outposts ?? []) {
+    if (outpost.empireId === empireId) ids.add(outpost.starId)
+  }
+  return state.stars.filter((star) => ids.has(star.id))
+}
+
+export function fleetCanReach(state: GameState, fleet: Fleet, destStarId: string): boolean {
+  if (!fleet.starId) return false
+  const from = starById(state, fleet.starId)
+  const to = starById(state, destStarId)
+  const range = fleetFuel(state, fleet)
+  if (dist(from, to) <= range + 0.01) return true
+  return supplyStars(state, fleet.empireId).some((star) => dist(star, to) <= range + 0.01)
+}
+
+export function outpostAtPlanet(state: GameState, planetId: string): Outpost | undefined {
+  return (state.outposts ?? []).find((o) => o.planetId === planetId)
+}
+
+export function outpostsAtStar(state: GameState, starId: string, empireId?: string): Outpost[] {
+  return (state.outposts ?? []).filter((o) => o.starId === starId && (empireId ? o.empireId === empireId : true))
+}
+
+export function raceGravity(empire: Empire): GravityId {
+  return hasTrait(empire.traitIds, 'lowG') ? 'low' : 'normal'
+}
+
+export function gravityLabel(gravity: GravityId | undefined): string {
+  return GRAVITY_LABEL[gravity ?? 'normal']
+}
+
 export function fleetFuel(state: GameState, fleet: Fleet): number {
   const empire = empireById(state, fleet.empireId)
   let range = 99
@@ -181,9 +217,25 @@ export function planetYield(planet: Planet) {
   return { biome, special }
 }
 
-export function lowGPenalty(empire: Empire, planet: Planet) {
-  if (!hasTrait(empire.traitIds, 'lowG')) return 1
-  return planet.size === 'large' || planet.size === 'huge' ? 0.82 : 1
+export function gravityPenalty(empire: Empire, planet: Planet, colony?: Colony) {
+  const world = planet.gravity ?? 'normal'
+  const race = raceGravity(empire)
+  if (world === race) return 1
+  if (colony?.buildings.includes('gravityGenerator')) return 1
+  if (world === 'heavy' || race === 'heavy') return 0.5
+  return 0.75
+}
+
+export function lowGPenalty(empire: Empire, planet: Planet, colony?: Colony) {
+  return gravityPenalty(empire, planet, colony)
+}
+
+export function colonyFoodNeed(colony: Colony) {
+  return colony.pop
+}
+
+export function defaultFreighters() {
+  return { total: 5, inUse: 0 }
 }
 
 export function logLine(state: GameState, text: string) {

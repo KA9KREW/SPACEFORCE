@@ -1,6 +1,6 @@
-import { tickColony } from './colony'
+import { tickColony, tickFreighters } from './colony'
 import { detectCombats } from './combat'
-import { mergeIdleFleets, tickFleets } from './fleet'
+import { mergeIdleFleets, scanPlayerColonizePrompts, tickFleets } from './fleet'
 import { checkEnd, maybeOfferAssault } from './assault'
 import { aiAssaultIfPresent, runAiEmpire, runRemnants } from './ai'
 import { tickResearch } from './research'
@@ -28,6 +28,7 @@ export function endTurn(state: GameState) {
     runAiEmpire(state, empire)
   }
   runRemnants(state)
+  tickFreighters(state)
   tickFleets(state)
   tickMonsters(state)
   tickInvaders(state)
@@ -49,5 +50,8 @@ export function endTurn(state: GameState) {
   state.turn += 1
   const ended = checkEnd(state)
   if ((state.phase as string) !== 'crisis') state.phase = ended
-  if (state.phase === 'galaxy') logLine(state, `Turn ${state.turn} begins.`)
+  if (state.phase === 'galaxy') {
+    scanPlayerColonizePrompts(state)
+    logLine(state, `Turn ${state.turn} begins.`)
+  }
 }

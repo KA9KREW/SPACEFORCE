@@ -2,6 +2,7 @@
   "ships": {
     "scout": "assets/models/ships/scout.glb",
     "colony": "assets/models/ships/colony.glb",
+    "outpost": "assets/models/ships/outpost.glb",
     "destroyer": "assets/models/ships/destroyer.glb",
     "cruiser": "assets/models/ships/cruiser.glb",
     "battleship": "assets/models/ships/battleship.glb"

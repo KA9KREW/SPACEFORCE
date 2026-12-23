@@ -1,4 +1,4 @@
-import { BIOME_DEFS } from '../data'
+import { BIOME_DEFS, isCivilianHull } from '../data'
 import { canBuild, tickColony } from './colony'
 import { colonize as playerColonize, dist, fleetFuel, fleetSpeed, revealAround, starById } from './queryHelpers'
 import { availableTechs, tickResearch } from './research'
@@ -55,7 +55,7 @@ function moveAiFleets(state: GameState, empire: Empire) {
         continue
       }
     }
-    const war = fleet.ships.some((s) => s.hullId !== 'scout' && s.hullId !== 'colony')
+    const war = fleet.ships.some((s) => !isCivilianHull(s.hullId))
     if (war && fleet.starId) {
       const prey = nearestEnemyStar(state, empire, fleet.starId, fleetFuel(state, fleet))
       if (prey && state.turn > 6) sendFleet(state, fleet.id, prey)
@@ -132,7 +132,7 @@ export function aiAssaultIfPresent(state: GameState) {
     const colony = state.colonies.find((c) => c.starId === fleet.starId && c.empireId !== fleet.empireId)
     if (!colony) continue
     const defenders = state.fleets.some((f) => f.starId === fleet.starId && f.empireId === colony.empireId)
-    if (!defenders && fleet.ships.some((s) => s.hullId !== 'scout' && s.hullId !== 'colony')) {
+    if (!defenders && fleet.ships.some((s) => !isCivilianHull(s.hullId))) {
       beginAssault(state, fleet.id, colony.planetId)
     }
   }

@@ -269,6 +269,7 @@ select, input[type="number"] {
 .star-label.unknown { opacity: 0.7; }
 .star-label .pip { width: 7px; height: 7px; border-radius: 50%; }
 .colony-ico { color: var(--gold); font-size: 10px; }
+.outpost-ico { color: var(--cyan); font-size: 11px; }
 .fleet-badge {
   min-width: 16px; height: 16px; border-radius: 8px; background: #1d6f9a;
   display: grid; place-items: center; font-size: 11px; padding: 0 4px;
@@ -570,6 +571,33 @@ select, input[type="number"] {
 .surface-queue { display: grid; gap: 6px; margin: 6px 0; }
 .surface-build { margin-top: 6px; }
 .planets-modal, .fleets-modal { width: min(980px, 98vw); }
+.freighter-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  margin: 0 0 8px; font-size: 12px;
+}
+.freighter-bar select, .colonist-send select, .colonize-name input {
+  min-height: 32px; padding: 2px 6px;
+}
+.colonize-modal {
+  width: min(980px, 98vw);
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.colonize-lead { margin: 0 0 8px; }
+.colonize-layout { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 10px; min-height: 0; flex: 1; }
+.colonize-orbits { overflow: auto; display: grid; gap: 6px; min-height: 0; }
+.colonize-orbit {
+  display: grid; grid-template-columns: 18px 1fr; gap: 8px; text-align: left;
+  text-transform: none; letter-spacing: 0.02em; min-height: 52px; padding: 6px 8px;
+}
+.colonize-badge { width: 18px; height: 18px; border-radius: 50%; margin-top: 4px; }
+.colonize-orbit-copy { display: grid; gap: 1px; }
+.colonize-orbit-copy b { font-size: 13px; }
+.colonize-orbit-copy i, .colonize-orbit-copy em { font-style: normal; color: var(--muted); font-size: 11px; }
+.colonize-orbit-copy em { color: var(--gold); }
+.colonize-detail { display: grid; gap: 8px; align-content: start; }
+.colonize-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.colonist-send { margin: 6px 0; }
 .planets-table-wrap, .fleets-table-wrap { max-height: 62dvh; }
 .planet-table-row { cursor: pointer; }
 .planet-table-row:hover { background: rgba(126, 231, 255, 0.08); }
@@ -624,4 +652,19 @@ select, input[type="number"] {
   .target-card .btn { min-height: 24px; }
   .combat-line, .combat-hint { font-size: 10px; }
   .turn-summary { max-height: 22dvh; padding: 4px 6px; }
+  .colonize-modal {
+    padding: 6px;
+    max-height: calc(100dvh - var(--hud-bottom-h) - 8px);
+    margin-bottom: var(--hud-bottom-h);
+  }
+  .colonize-lead { display: none; }
+  .colonize-layout { grid-template-columns: 1.15fr 0.85fr; gap: 6px; overflow: hidden; }
+  .colonize-orbits { overflow: auto; }
+  .colonize-orbit { min-height: 32px; padding: 3px 6px; }
+  .colonize-orbit-copy b { font-size: 11px; }
+  .colonize-orbit-copy i, .colonize-orbit-copy em { font-size: 10px; }
+  .colonize-detail .preview { height: 64px; }
+  .colonize-actions .btn, .freighter-bar .btn, .freighter-bar select { min-height: 26px; padding: 2px 6px; font-size: 11px; }
+  .freighter-bar { margin-bottom: 4px; font-size: 11px; }
+  .planets-table-wrap { max-height: 42dvh; }
 }

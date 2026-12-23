@@ -7,6 +7,9 @@ export type BuildingId =
   | 'hydroponic'
   | 'planetaryShield'
   | 'shipyard'
+  | 'colonyBase'
+  | 'freighterFleet'
+  | 'gravityGenerator'
 
 export type BuildingDef = {
   id: BuildingId
@@ -25,6 +28,9 @@ export const BUILDINGS: BuildingDef[] = [
   { id: 'hydroponic', name: 'Hydroponic Farm', cost: 40, desc: '+Food and faster population growth.', unique: false },
   { id: 'planetaryShield', name: 'Planetary Defense Shield', cost: 140, desc: 'Force-field screen that soaks bombardment and invasion.', unique: true },
   { id: 'shipyard', name: 'Orbital Shipyard', cost: 90, desc: 'Required to assemble hulls above Scout.', unique: true },
+  { id: 'colonyBase', name: 'Colony Base', cost: 45, desc: 'In-system settler package. Colonizes another world in this star without a warp Colony Ship.', unique: false },
+  { id: 'freighterFleet', name: 'Freighter Fleet (+5)', cost: 50, desc: 'Adds five empire freighters for food shipping and colonist transport.', unique: false },
+  { id: 'gravityGenerator', name: 'Gravity Generator', cost: 100, desc: 'Negates Low-G and Heavy-G penalties on this world.', unique: true },
 ]
 
 export const BUILDING_BY_ID: Record<BuildingId, BuildingDef> = Object.fromEntries(

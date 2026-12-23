@@ -76,6 +76,7 @@ export function HUD({
         {blitz ? <span>{blitz.hotseatLabel ?? 'Blitz'} · {blitz.timerLeft}s</span> : null}
         {blitz ? <span>{Math.round(blitz.scoreSelf)}–{Math.round(blitz.scoreFoe)}</span> : null}
         <span>{player.treasury.toFixed(0)} BC <i>+{income.toFixed(0)}</i></span>
+        <span>Frt {(player.freighters?.total ?? 5) - (player.freighters?.inUse ?? 0)}/{player.freighters?.total ?? 5}</span>
         <span className="research-chip" title={research.tech?.name ?? 'Research'}>
           R {research.tech ? `${Math.round(research.ratio * 100)}%` : '—'}
           <b className="research-bar"><i style={{ width: `${Math.round(research.ratio * 100)}%` }} /></b>

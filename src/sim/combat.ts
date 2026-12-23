@@ -819,7 +819,7 @@ export function combatInvade(state: GameState) {
   const colony = selected ?? state.colonies.find((c) => c.starId === combat.starId && c.empireId !== state.playerEmpireId)
   const fleet = state.fleets.find((f) => f.empireId === state.playerEmpireId && f.starId === combat.starId)
   if (!colony || !fleet) return
-  const troops = fleet.ships.filter((s) => s.hullId !== 'scout' && s.hullId !== 'colony').length
+  const troops = fleet.ships.filter((s) => s.hullId !== 'scout' && s.hullId !== 'colony' && s.hullId !== 'outpost').length
   if (troops <= 0) {
     combat.log.unshift('No assault-capable ships.')
     return

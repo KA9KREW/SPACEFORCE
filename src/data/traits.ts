@@ -35,7 +35,7 @@ export const TRAITS: TraitDef[] = [
   { id: 'subterranean', name: 'Subterranean', cost: 4, desc: 'Worlds hold more population under the crust.' },
   { id: 'spyMasters', name: 'Spy Masters', cost: 3, desc: 'Espionage networks start stronger and missions succeed more often.' },
   { id: 'repulsive', name: 'Repulsive', cost: -4, desc: 'Rival empires start colder and pacts are harder to sign.' },
-  { id: 'lowG', name: 'Low-G', cost: -3, desc: 'Homeworld is a lighter gravity well. Large worlds grow more slowly.' },
+  { id: 'lowG', name: 'Low-G', cost: -3, desc: 'Homeworld is Low-G. Normal-G and Heavy-G worlds suffer gravity penalties unless a Gravity Generator is built.' },
   { id: 'poorHome', name: 'Poor Homeworld', cost: -3, desc: 'The capital world starts with Poor mineral deposits.' },
   { id: 'uncreative', name: 'Uncreative', cost: -6, desc: 'Research costs more because the labs chase fewer breakthroughs.' },
   { id: 'slowBreed', name: 'Slow Breeders', cost: -3, desc: 'Population growth lags behind standard colonies.' },

@@ -1,6 +1,20 @@
 import { BIOME_DEFS, BUILDING_BY_ID, HULL_BY_ID, SIZE_MAX_POP } from '../data'
 import type { BuildingId } from '../data'
-import { colonyById, empireById, factionBonuses, governorBonus, logLine, lowGPenalty, planetById, planetYield } from './query'
+import { biomeColonizable } from './events'
+import { enqueueColonize } from './fleet'
+import {
+  colonyById,
+  colonyFoodNeed,
+  dist,
+  empireById,
+  factionBonuses,
+  governorBonus,
+  gravityPenalty,
+  logLine,
+  planetById,
+  planetYield,
+  starById,
+} from './query'
 import { pushSummary } from './summary'
 import { techEffects } from './techEffects'
 import type { Colony, GameState, SliderKey, Sliders } from './types'
@@ -57,6 +71,17 @@ export function canBuild(state: GameState, colony: Colony, buildingId: BuildingI
   if (buildingId === 'hydroponic' && !empire.techs.includes('hydroponics')) return 'Requires Hydroponics'
   if (buildingId === 'starbase' && !empire.techs.includes('reinforcedHull')) return 'Requires Reinforced Hull'
   if (buildingId === 'planetaryShield' && !empire.techs.includes('planetaryBarrier')) return 'Requires Planetary Barrier'
+  if (buildingId === 'gravityGenerator' && !empire.techs.includes('gravityControl') && !empire.techs.includes('terraforming')) {
+    return 'Requires Gravity Control'
+  }
+  if (buildingId === 'colonyBase') {
+    const star = starById(state, colony.starId)
+    const open = star.planets.some((planet) => {
+      if (planet.colonyId || planet.kind !== 'world') return false
+      return biomeColonizable(planet.biome, empire.techs)
+    })
+    if (!open) return 'No open world in this system'
+  }
   return null
 }
 
@@ -123,12 +148,13 @@ export function colonyOutput(state: GameState, colony: Colony) {
     colony.buildings.filter((b) => b === 'robotic').length * 2
   const pop = Math.max(1, colony.pop)
   const plague = colony.plagueTurns > 0 ? 0.7 : 1
-  const g = lowGPenalty(empire, planet)
+  const g = gravityPenalty(empire, planet, colony)
   const industry = pop * (1 + factories * 0.35) * special.industry * bonus.industry * fx.industry * (1 + gov.industry) * plague * g
   const research = pop * (0.4 + labs * 0.35) * special.research * bonus.research * fx.research * (1 + gov.research)
   const food = pop * biome.food * bonus.food + farms * 2
   const credits = 2 + pop * 0.4 + special.credits
-  return { industry, research, food, credits, factories }
+  const need = colonyFoodNeed(colony)
+  return { industry, research, food, credits, factories, gravity: g, foodNeed: need, foodNet: food - need }
 }
 
 export function tickColony(state: GameState, colony: Colony) {
@@ -150,7 +176,7 @@ export function tickColony(state: GameState, colony: Colony) {
 
   const gov = governorBonus(state, colony)
   const growth =
-    (0.12 + colony.food / Math.max(8, colony.maxPop * 6)) * bonus.growth * fx.growth * (1 + gov.growth) * lowGPenalty(empire, planet)
+    (0.12 + colony.food / Math.max(8, colony.maxPop * 6)) * bonus.growth * fx.growth * (1 + gov.growth) * gravityPenalty(empire, planet, colony)
   if (colony.pop < colony.maxPop) colony.pop = Math.min(colony.maxPop, colony.pop + growth)
   colony.food = Math.max(0, colony.food - colony.pop * 0.4)
 
@@ -201,6 +227,16 @@ function completeItem(
     }
     if (item.id === 'factory') colony.factories += 1
     if (item.id === 'robotic') colony.factories += 2
+    if (item.id === 'freighterFleet') {
+      const empire = empireById(state, colony.empireId)
+      empire.freighters ??= { total: 5, inUse: 0 }
+      empire.freighters.total += 5
+    }
+    if (item.id === 'colonyBase' && colony.empireId === state.playerEmpireId) {
+      enqueueColonize(state, { starId: colony.starId, fleetId: null, source: 'base' })
+    } else if (item.id === 'colonyBase') {
+      autoLandColonyBase(state, colony)
+    }
     logLine(state, `${empireById(state, colony.empireId).name} completed ${BUILDING_BY_ID[item.id].name} at ${starName(state, colony.starId)}.`)
     if (colony.empireId === state.playerEmpireId) {
       pushSummary(state, 'build', `${BUILDING_BY_ID[item.id].name} completed on ${planetById(state, colony.planetId).name}`, {
@@ -218,6 +254,123 @@ function completeItem(
 function starName(state: GameState, starId: string) {
   return state.stars.find((s) => s.id === starId)?.name ?? starId
 }
+
+function autoLandColonyBase(state: GameState, colony: Colony) {
+  const empire = empireById(state, colony.empireId)
+  const star = starById(state, colony.starId)
+  const target = star.planets.find((planet) => planet.kind === 'world' && !planet.colonyId && biomeColonizable(planet.biome, empire.techs))
+  if (!target) return
+  const colonyId = `col-${state.nextId++}`
+  target.colonyId = colonyId
+  state.outposts = (state.outposts ?? []).filter((o) => o.planetId !== target.id)
+  state.colonies.push({
+    id: colonyId,
+    planetId: target.id,
+    starId: target.starId,
+    empireId: empire.id,
+    pop: 2,
+    maxPop: target.maxPop,
+    factories: 1,
+    sliders: { ship: 15, def: 10, ind: 30, eco: 25, tech: 20 },
+    buildings: [],
+    queue: [],
+    storedProd: 0,
+    food: 4,
+    plagueTurns: 0,
+    governorId: null,
+    foodImport: 0,
+    foodExport: 0,
+  })
+  logLine(state, `${empire.name} founded a colony on ${target.name} from a Colony Base.`)
+}
+
+export function tickFreighters(state: GameState) {
+  state.colonistTransits ??= []
+  for (const transit of state.colonistTransits) transit.eta -= 1
+  const arrived = state.colonistTransits.filter((t) => t.eta <= 0)
+  state.colonistTransits = state.colonistTransits.filter((t) => t.eta > 0)
+  for (const transit of arrived) {
+    const dest = state.colonies.find((c) => c.id === transit.toColonyId)
+    if (dest) dest.pop = Math.min(dest.maxPop, dest.pop + transit.pop)
+    const empire = state.empires.find((e) => e.id === transit.empireId)
+    if (empire?.freighters) empire.freighters.inUse = Math.max(0, empire.freighters.inUse - transit.freighters)
+    logLine(state, `Colonists arrived at ${dest ? planetById(state, dest.planetId).name : 'a colony'}.`)
+  }
+
+  for (const empire of state.empires) {
+    empire.freighters ??= { total: 5, inUse: 0 }
+    const reserved = state.colonistTransits.filter((t) => t.empireId === empire.id).reduce((sum, t) => sum + t.freighters, 0)
+    empire.freighters.inUse = reserved
+    const colonies = state.colonies.filter((c) => c.empireId === empire.id)
+    for (const colony of colonies) {
+      colony.foodImport = 0
+      colony.foodExport = 0
+    }
+    const surplus = colonies
+      .map((colony) => ({ colony, net: colonyOutput(state, colony).food - colonyFoodNeed(colony) }))
+      .filter((row) => row.net > 0.05)
+      .sort((a, b) => b.net - a.net)
+    const deficit = colonies
+      .map((colony) => ({ colony, net: colonyOutput(state, colony).food - colonyFoodNeed(colony) }))
+      .filter((row) => row.net < -0.05)
+      .sort((a, b) => a.net - b.net)
+    let free = Math.max(0, empire.freighters.total - empire.freighters.inUse)
+    for (const need of deficit) {
+      let remaining = -need.net
+      for (const give of surplus) {
+        if (remaining <= 0.05 || give.net <= 0.05 || free <= 0) break
+        const ship = Math.min(remaining, give.net, free)
+        give.net -= ship
+        remaining -= ship
+        free -= Math.ceil(ship)
+        give.colony.foodExport += ship
+        need.colony.foodImport += ship
+        give.colony.food = Math.max(0, give.colony.food - ship)
+        need.colony.food += ship
+      }
+    }
+    empire.freighters.inUse = reserved + Math.max(0, empire.freighters.total - reserved - free)
+  }
+}
+
+export function sendColonist(state: GameState, fromColonyId: string, toColonyId: string) {
+  const from = colonyById(state, fromColonyId)
+  const to = colonyById(state, toColonyId)
+  if (from.empireId !== state.playerEmpireId || to.empireId !== state.playerEmpireId) return
+  if (from.id === to.id) return
+  if (from.pop < 2) {
+    logLine(state, `${planetById(state, from.planetId).name} needs at least 2 population to send a colonist.`)
+    return
+  }
+  if (to.pop >= to.maxPop) {
+    logLine(state, `${planetById(state, to.planetId).name} is already at max population.`)
+    return
+  }
+  const empire = empireById(state, from.empireId)
+  empire.freighters ??= { total: 5, inUse: 0 }
+  if (empire.freighters.total - empire.freighters.inUse < 1) {
+    logLine(state, 'No free freighters for colonist transport.')
+    return
+  }
+  const fromStar = starById(state, from.starId)
+  const toStar = starById(state, to.starId)
+  const distance = dist(fromStar, toStar)
+  const eta = distance < 18 ? 2 : distance < 36 ? 3 : 4
+  from.pop -= 1
+  empire.freighters.inUse += 1
+  state.colonistTransits ??= []
+  state.colonistTransits.push({
+    id: `trn-${state.nextId++}`,
+    empireId: empire.id,
+    fromColonyId: from.id,
+    toColonyId: to.id,
+    pop: 1,
+    eta,
+    freighters: 1,
+  })
+  logLine(state, `Colonist underway from ${planetById(state, from.planetId).name} to ${planetById(state, to.planetId).name} (${eta}t).`)
+}
+
 
 function spawnShip(state: GameState, colony: Colony, designId: string) {
   const empire = empireById(state, colony.empireId)

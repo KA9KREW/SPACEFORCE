@@ -6,6 +6,7 @@ export type StarLabel = {
   visible: boolean
   color: string
   colony: boolean
+  outpost: boolean
   fleets: number
   known: boolean
   scale: number

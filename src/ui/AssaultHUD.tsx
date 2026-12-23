@@ -12,7 +12,7 @@ export function AssaultHUD({ state, dispatch, onBombard, onInvade }: Props) {
   if (!assault) return null
   const planet = state.stars.flatMap((s) => s.planets).find((p) => p.id === assault.planetId)
   const fleet = state.fleets.find((f) => f.id === assault.attackerFleetId)
-  const troops = fleet?.ships.filter((s) => s.hullId !== 'scout' && s.hullId !== 'colony').length ?? 0
+  const troops = fleet?.ships.filter((s) => s.hullId !== 'scout' && s.hullId !== 'colony' && s.hullId !== 'outpost').length ?? 0
   return (
     <div className="combat-hud">
       <div className="combat-stats">

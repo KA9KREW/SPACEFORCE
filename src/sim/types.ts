@@ -3,6 +3,7 @@ import type {
   BuildingId,
   ComponentId,
   FactionId,
+  GravityId,
   HullId,
   InvaderUnitKind,
   MonsterKind,
@@ -53,6 +54,7 @@ export type Planet = {
   colonyId: string | null
   kind: PlanetKind
   orbit: number
+  gravity: GravityId
 }
 
 export type Star = {
@@ -86,6 +88,8 @@ export type Colony = {
   food: number
   plagueTurns: number
   governorId: string | null
+  foodImport: number
+  foodExport: number
 }
 
 export type ShipDesign = {
@@ -135,6 +139,35 @@ export type Empire = {
   alive: boolean
   traitIds: TraitId[]
   bonuses: RaceBonuses
+  freighters: FreighterPool
+}
+
+export type FreighterPool = {
+  total: number
+  inUse: number
+}
+
+export type Outpost = {
+  id: string
+  planetId: string
+  starId: string
+  empireId: string
+}
+
+export type ColonistTransit = {
+  id: string
+  empireId: string
+  fromColonyId: string
+  toColonyId: string
+  pop: number
+  eta: number
+  freighters: number
+}
+
+export type PendingColonize = {
+  starId: string
+  fleetId: string | null
+  source: 'ship' | 'base'
 }
 
 export type CombatMount = {
@@ -343,6 +376,11 @@ export type GameState = {
   espionage: EspionageState
   leaders: HiredLeader[]
   crisis: CrisisState
+  outposts: Outpost[]
+  pendingColonizeStarId: string | null
+  pendingColonize: PendingColonize | null
+  pendingColonizeQueue: PendingColonize[]
+  colonistTransits: ColonistTransit[]
 }
 
 export type Command =
@@ -357,7 +395,12 @@ export type Command =
   | { type: 'setResearch'; techId: string }
   | { type: 'saveDesign'; design: ShipDesign }
   | { type: 'moveFleet'; fleetId: string; starId: string }
-  | { type: 'colonize'; fleetId: string; planetId: string }
+  | { type: 'colonize'; fleetId: string; planetId: string; name?: string }
+  | { type: 'establishOutpost'; fleetId: string; planetId: string }
+  | { type: 'openColonize'; starId: string }
+  | { type: 'dismissColonize' }
+  | { type: 'landColonyBase'; starId: string; planetId: string; name?: string }
+  | { type: 'sendColonist'; fromColonyId: string; toColonyId: string }
   | { type: 'terraform'; colonyId: string }
   | { type: 'endTurn' }
   | { type: 'combatSelect'; shipId: string | null }
