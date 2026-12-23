@@ -1025,3 +1025,73 @@ select, input[type="number"] {
   .assault-actions { margin-top: 4px; }
   .assault-banner { font-size: 14px; padding: 4px 10px; }
 }
+
+.colony-surface-view {
+  position: relative; overflow: hidden; background: #03060f;
+  border: 1px solid var(--line);
+  height: min(42dvh, 280px);
+}
+.assault-stage .colony-surface-view { position: absolute; inset: 0; height: 100%; border: 0; }
+.colony-surface-biome, .founding-biome, .ending-art, .council-art, .gnn-studio img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.colony-surface-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(3,6,15,0.12), rgba(3,6,15,0.08) 40%, rgba(3,6,15,0.45));
+}
+.colony-shield-dome {
+  position: absolute; left: 8%; right: 8%; top: 18%; height: 58%;
+  border: 2px solid rgba(126,231,255,0.7);
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0;
+  box-shadow: 0 0 24px rgba(126,231,255,0.35), inset 0 0 30px rgba(126,231,255,0.12);
+  pointer-events: none;
+}
+.colony-civic-lights { position: absolute; inset: 0; pointer-events: none; }
+.colony-civic-lights i {
+  position: absolute; width: 5px; height: 5px; border-radius: 50%;
+  background: #ffe08a; box-shadow: 0 0 8px #f4c56a;
+}
+.colony-sprite {
+  position: absolute; transform: translate(-50%, -80%);
+  background: none; border: 0; padding: 0; min-height: 0;
+  clip-path: none; box-shadow: none;
+}
+.colony-sprite img { width: 100%; height: auto; display: block; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.45)); }
+.colony-sprite-tip {
+  position: absolute; left: 8px; bottom: 8px; z-index: 40;
+  background: rgba(3,6,15,0.82); border: 1px solid var(--line);
+  padding: 3px 8px; font-size: 12px;
+}
+.gnn-broadcast { width: min(920px, 96vw); }
+.gnn-studio { height: 180px; overflow: hidden; border: 1px solid var(--line); }
+.council-broadcast .gnn-studio { height: 200px; }
+.ending-overlay, .founding-cutscene {
+  position: absolute; inset: 0; z-index: 80;
+  display: grid; place-items: center;
+  background: rgba(2,5,12,0.55);
+}
+.ending-art, .founding-biome { position: absolute; inset: 0; }
+.ending-card, .founding-card {
+  position: relative; z-index: 2;
+  width: min(520px, 92vw);
+  padding: 18px;
+  background: var(--gunmetal);
+  border: 1px solid var(--bezel);
+  text-align: center;
+}
+.ending-stats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 14px; }
+.ending-stats span { border: 1px solid var(--line); padding: 3px 8px; font-size: 12px; }
+.founding-base {
+  position: absolute; left: 50%; bottom: 18%;
+  width: min(180px, 28vw); transform: translateX(-50%);
+  filter: drop-shadow(0 10px 16px rgba(0,0,0,0.5));
+  z-index: 1;
+}
+
+@media (max-width: 960px), (max-height: 520px) {
+  .colony-surface-view { height: min(28dvh, 120px); }
+  .gnn-studio, .council-broadcast .gnn-studio { height: 92px; }
+  .ending-card, .founding-card { padding: 10px; }
+  .founding-base { width: min(110px, 22vw); bottom: 22%; }
+}

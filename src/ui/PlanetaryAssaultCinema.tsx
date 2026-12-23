@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { playSfx } from '../audio/sfx'
 import type { Command, GameState } from '../sim'
 import { biomeBackdropUrl } from './biomeBackdrop'
-import { drawAssaultCinema, type CinemaPhase } from './assaultCinemaDraw'
+import { ColonySurfaceView } from './ColonySurfaceView'
+import { drawAssaultCinema, preloadArmySprites, type CinemaPhase } from './assaultCinemaDraw'
 import { readAssaultCinema, type AssaultCinemaKind, type AssaultCinemaView } from './assaultCinemaModel'
 
 type Props = {
@@ -45,6 +46,7 @@ export function PlanetaryAssaultCinema({ state, dispatch, demo = null }: Props) 
   const [progress, setProgress] = useState(0)
   const [banner, setBanner] = useState<string | null>(null)
   const autoInvade = useRef(demo === 'invade')
+  const demoRef = useRef(demo)
   const view = useMemo(() => (assault ? readAssaultCinema(state, startPop) : null), [state, assault, startPop])
 
   useEffect(() => {
@@ -52,11 +54,16 @@ export function PlanetaryAssaultCinema({ state, dispatch, demo = null }: Props) 
     animRef.current = anim
     phaseRef.current = phase
     speedRef.current = speed
-  }, [view, anim, phase, speed])
+    demoRef.current = demo
+  }, [view, anim, phase, speed, demo])
 
   useEffect(() => {
     setStartPop(assault?.pop ?? 0)
   }, [assault?.colonyId])
+
+  useEffect(() => {
+    preloadArmySprites()
+  }, [])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -108,6 +115,11 @@ export function PlanetaryAssaultCinema({ state, dispatch, demo = null }: Props) 
           height: h,
           attackerColor: live.attackerColor,
           defenderColor: live.defenderColor,
+          attackerFactionId: live.attackerFactionId,
+          defenderFactionId: live.defenderFactionId,
+          attackerHeavy: live.attackerHeavy,
+          defenderHeavy: live.defenderHeavy,
+          mixedDemo: demoRef.current === 'invade',
           ships: live.attackerShips,
           shield: live.shield,
           missileBases: live.missileBases,
@@ -266,7 +278,11 @@ export function PlanetaryAssaultCinema({ state, dispatch, demo = null }: Props) 
         </header>
 
         <div className="assault-stage" ref={stageRef}>
-          <img className="assault-planetscape" src={biomeBackdropUrl(view.biome)} alt="" />
+          {phase === 'bombard' ? (
+            <ColonySurfaceView biome={view.biome} buildings={view.colonyBuildings} pop={view.pop} interactive={false} />
+          ) : (
+            <img className="assault-planetscape" src={biomeBackdropUrl(view.biome)} alt="" />
+          )}
           <div className="assault-vignette" />
           <canvas ref={canvasRef} className="assault-fx" />
           {banner ? <div className="assault-banner">{banner}</div> : null}

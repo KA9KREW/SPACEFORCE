@@ -34,6 +34,8 @@ import { loadIdentity } from './net/identity'
 import { saveLocalReplay } from './net/local'
 import { connectRoom } from './net/socket'
 import { cinemaDemoKind, createAssaultCinemaDemo } from './ui/assaultCinemaModel'
+import { ColonyFoundingCutscene } from './ui/ColonyFoundingCutscene'
+import { EndingOverlay } from './ui/EndingOverlay'
 import { PlanetaryAssaultCinema } from './ui/PlanetaryAssaultCinema'
 import { ColonizeModal } from './ui/ColonizeModal'
 import { ColonySurfaceModal } from './ui/ColonySurfaceModal'
@@ -120,6 +122,8 @@ export default function App() {
   const [focusNonce, setFocusNonce] = useState(0)
   const [skipCutscenes, setSkipCutscenes] = useState(() => localStorage.getItem('spaceforce-skip-cutscenes') === '1')
   const [openTechAfterCutscene, setOpenTechAfterCutscene] = useState(false)
+  const [founding, setFounding] = useState<{ planetName: string; biome: string } | null>(null)
+  const knownColonies = useRef<Set<string> | null>(null)
   const combatViewRef = useRef<CombatCanvasHandle | null>(null)
 
   const closePanels = () => {
@@ -174,6 +178,8 @@ export default function App() {
     setBlitz(null)
     setGame(createGame(options))
     setScreen('game')
+    knownColonies.current = null
+    setFounding(null)
     closePanels()
   }
 
@@ -320,6 +326,8 @@ export default function App() {
     setBlitz(null)
     setGame(loaded)
     setScreen('game')
+    knownColonies.current = null
+    setFounding(null)
     setSaveMsg('Campaign loaded.')
     setSaveOpen(false)
     setActivePanel(null)
@@ -356,6 +364,23 @@ export default function App() {
       setActivePanel(null)
     }
   }, [game?.pendingNews?.id])
+
+  useEffect(() => {
+    if (!game) {
+      knownColonies.current = null
+      return
+    }
+    const ids = game.colonies.filter((c) => c.empireId === game.playerEmpireId).map((c) => c.id)
+    if (!knownColonies.current) {
+      knownColonies.current = new Set(ids)
+      return
+    }
+    const fresh = game.colonies.find((c) => c.empireId === game.playerEmpireId && !knownColonies.current!.has(c.id))
+    knownColonies.current = new Set(ids)
+    if (!fresh) return
+    const planet = game.stars.flatMap((s) => s.planets).find((p) => p.id === fresh.planetId)
+    setFounding({ planetName: planet?.name ?? 'New Colony', biome: planet?.biome ?? 'terran' })
+  }, [game])
 
   useEffect(() => {
     const scene = game?.pendingTechCutscene
@@ -708,6 +733,19 @@ export default function App() {
               localStorage.setItem('spaceforce-skip-cutscenes', next ? '1' : '0')
             }}
             onChooseTech={() => setOpenTechAfterCutscene(true)}
+          />
+        ) : null}
+        {screen === 'game' && founding ? (
+          <ColonyFoundingCutscene planetName={founding.planetName} biome={founding.biome} onSkip={() => setFounding(null)} />
+        ) : null}
+        {screen === 'game' && game && (game.phase === 'victory' || game.phase === 'defeat' || game.phase === 'council' || game.phase === 'crisis') ? (
+          <EndingOverlay
+            state={game}
+            onMenu={() => {
+              setGame(null)
+              setBlitz(null)
+              setScreen('menu')
+            }}
           />
         ) : null}
       </div>

@@ -25,6 +25,11 @@ export type AssaultCinemaView = {
   defenderName: string
   attackerColor: string
   defenderColor: string
+  attackerFactionId: string
+  defenderFactionId: string
+  attackerHeavy: boolean
+  defenderHeavy: boolean
+  colonyBuildings: string[]
   playerIsAttacker: boolean
   pop: number
   startPop: number
@@ -110,6 +115,11 @@ export function readAssaultCinema(state: GameState, startPop: number): AssaultCi
     defenderName: defender?.name ?? 'Defender',
     attackerColor: attacker?.color ?? '#7ef0ff',
     defenderColor: defender?.color ?? '#ff6b7a',
+    attackerFactionId: attacker?.factionId ?? 'terran',
+    defenderFactionId: defender?.factionId ?? 'lumen',
+    attackerHeavy: (attacker?.techs.includes('reinforcedHull') ?? false) || attackerTroops >= 3 || (attacker?.bonuses.combat ?? 1) >= 1.2,
+    defenderHeavy: (colony?.buildings.includes('marineBarracks') ?? false) || (defender?.techs.includes('roboticWorks') ?? false) || assault.defense >= 28,
+    colonyBuildings: colony?.buildings ?? [],
     playerIsAttacker: assault.attackerEmpireId === state.playerEmpireId,
     pop: assault.pop,
     startPop,
@@ -132,7 +142,7 @@ export function readAssaultCinema(state: GameState, startPop: number): AssaultCi
       {
         label: 'Armor',
         attacker: fleetArmorLabel(state, assault.attackerFleetId, assault.attackerEmpireId),
-        defender: colony?.buildings.includes('missile') ? 'Garrison' : 'Militia',
+        defender: colony?.buildings.includes('marineBarracks') ? 'Garrison' : colony?.buildings.includes('missile') ? 'Militia+' : 'Militia',
       },
       {
         label: 'Gravity',
@@ -181,7 +191,7 @@ export function createAssaultCinemaDemo(): GameState {
 
   colony.pop = 9
   colony.factories = 5
-  colony.buildings = ['shipyard', 'factory', 'factory', 'missile', 'missile', 'planetaryShield']
+  colony.buildings = ['shipyard', 'factory', 'factory', 'missile', 'missile', 'planetaryShield', 'marineBarracks', 'spaceport']
   planet.biome = planet.biome === 'gas' || planet.biome === 'asteroid' ? 'terran' : planet.biome
   raw.fleets = raw.fleets.filter((f) => !(f.starId === colony.starId && f.empireId === enemy.id))
   playerFleet.starId = colony.starId

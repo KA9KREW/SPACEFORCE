@@ -1,4 +1,5 @@
 import type { Command, GameState } from '../sim'
+import { cutsceneUrl } from './colonyAssets'
 
 type Props = { state: GameState; dispatch: (c: Command) => void }
 
@@ -6,24 +7,17 @@ export function NewsModal({ state, dispatch }: Props) {
   const news = state.pendingNews
   if (!news) return null
   const needsChoice = news.choices.length > 0 && !news.resolved
+  const council = news.sourceId === 'councilCalled'
   return (
     <div className="modal-back gnn-back">
-      <div className="modal gnn-modal" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal gnn-modal gnn-broadcast ${council ? 'council-broadcast' : ''}`} onClick={(e) => e.stopPropagation()}>
         <div className="gnn-ticker">{news.ticker}</div>
         <div className="gnn-stage">
-          <div className="gnn-anchor" aria-hidden="true">
-            <div className="gnn-halo" />
-            <div className="gnn-head">
-              <span className="gnn-eye" />
-              <span className="gnn-eye" />
-            </div>
-            <div className="gnn-neck" />
-            <div className="gnn-torso">
-              <span className="gnn-core" />
-            </div>
+          <div className="gnn-studio" aria-hidden="true">
+            <img src={cutsceneUrl(council ? 'councilChamber' : 'gnnStudio')} alt="" />
           </div>
           <div className="gnn-copy">
-            <div className="gnn-kicker">Galactic News Network · Turn {news.turn}</div>
+            <div className="gnn-kicker">{council ? 'Galactic Council' : 'Galactic News Network'} · Turn {news.turn}</div>
             <h2>{news.title}</h2>
             <p>{news.body}</p>
             <p className="gnn-impact">{news.impact}</p>
@@ -43,9 +37,14 @@ export function NewsModal({ state, dispatch }: Props) {
             ))}
           </div>
         ) : (
-          <button className="btn primary" onClick={() => dispatch({ type: 'dismissNews' })}>
-            Acknowledge
-          </button>
+          <div className="row">
+            <button className="btn primary" onClick={() => dispatch({ type: 'dismissNews' })}>
+              Acknowledge
+            </button>
+            <button className="btn" onClick={() => dispatch({ type: 'dismissNews' })}>
+              SKIP
+            </button>
+          </div>
         )}
       </div>
     </div>

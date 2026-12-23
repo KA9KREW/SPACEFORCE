@@ -1,3 +1,5 @@
+import { armySpriteUrl } from './colonyAssets'
+
 export type CinemaPhase = 'bombard' | 'invasion'
 
 export type CinemaDrawState = {
@@ -7,6 +9,11 @@ export type CinemaDrawState = {
   height: number
   attackerColor: string
   defenderColor: string
+  attackerFactionId: string
+  defenderFactionId: string
+  attackerHeavy: boolean
+  defenderHeavy: boolean
+  mixedDemo: boolean
   ships: { hullId: string }[]
   shield: number
   missileBases: number
@@ -15,6 +22,26 @@ export type CinemaDrawState = {
   attackerAlive: number
   defenderAlive: number
   shake: number
+}
+
+const armyImages = new Map<string, HTMLImageElement>()
+
+function armyImage(id: string): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null
+  const url = armySpriteUrl(id)
+  let img = armyImages.get(url)
+  if (!img) {
+    img = new Image()
+    img.src = url
+    armyImages.set(url, img)
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null
+}
+
+export function preloadArmySprites() {
+  for (const id of ['terran', 'aetheri', 'ferrum', 'kith', 'varkhul', 'lumen', 'assaultTank', 'battleBot']) {
+    armyImage(id)
+  }
 }
 
 function hexRgb(hex: string): [number, number, number] {
@@ -64,6 +91,43 @@ function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, scale: nu
   ctx.stroke()
   ctx.fillStyle = '#f4fbff'
   ctx.fillRect(6, -1.4, 5, 2.8)
+  ctx.restore()
+}
+
+function drawArmyUnit(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | null,
+  x: number,
+  y: number,
+  facing: 1 | -1,
+  height: number,
+  alive: boolean,
+  flash: boolean,
+  fallbackColor: string,
+) {
+  if (!img) {
+    drawMarine(ctx, x, y, facing, fallbackColor, alive ? (flash ? 'fire' : 'stand') : 'fall', flash, height / 36)
+    return
+  }
+  const width = height * (img.naturalWidth / Math.max(1, img.naturalHeight))
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(facing, 1)
+  if (!alive) {
+    ctx.rotate(1.05)
+    ctx.globalAlpha = 0.72
+  }
+  ctx.drawImage(img, -width * 0.5, -height, width, height)
+  if (flash && alive) {
+    ctx.fillStyle = '#fff4c2'
+    ctx.beginPath()
+    ctx.arc(width * 0.42, -height * 0.55, 4.4, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#ffb14a'
+    ctx.beginPath()
+    ctx.arc(width * 0.42, -height * 0.55, 2.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.restore()
 }
 
@@ -308,7 +372,7 @@ function drawInvasion(ctx: CanvasRenderingContext2D, state: CinemaDrawState) {
   ctx.fillStyle = 'rgba(3,6,15,0.32)'
   ctx.fillRect(0, groundY - 18, w, h - groundY + 18)
 
-  const marineScale = Math.max(1.15, Math.min(1.85, h / 280))
+  const spriteH = Math.max(42, Math.min(78, h * 0.2))
   const atkCount = Math.max(4, Math.min(7, Math.round(state.attackerTroops) || 4))
   const defCount = Math.max(4, Math.min(7, Math.round(state.defenderTroops / 3) || 5))
   const atkAlive = Math.max(0, Math.min(atkCount, Math.round(state.attackerAlive)))
@@ -316,21 +380,31 @@ function drawInvasion(ctx: CanvasRenderingContext2D, state: CinemaDrawState) {
   const landed = t > 0.28
   const battle = t > 0.38
   const volley = battle && Math.sin(t * 22) > -0.15
+  const recoil = volley ? 3 : 0
+
+  const unitKind = (i: number, heavy: boolean, mixed: boolean): string => {
+    if (mixed) return i % 3 === 1 ? 'assaultTank' : i % 3 === 2 ? 'battleBot' : 'marine'
+    if (heavy && i === 0) return 'assaultTank'
+    if (heavy && i === 1) return 'battleBot'
+    return 'marine'
+  }
 
   if (landed) {
     for (let i = 0; i < atkCount; i += 1) {
-      const x = w * 0.1 + i * Math.min(42, w * 0.048)
-      const y = groundY - (i % 2) * 10
+      const x = w * 0.08 + i * Math.min(52, w * 0.055)
+      const y = groundY - (i % 2) * 8
       const alive = i < atkAlive
-      const pose = !alive ? 'fall' : volley && i % 2 === 0 ? 'fire' : 'stand'
-      drawMarine(ctx, x, y, 1, state.attackerColor, pose, pose === 'fire', marineScale)
+      const kind = unitKind(i, state.attackerHeavy, state.mixedDemo)
+      const spriteId = kind === 'marine' ? state.attackerFactionId : kind
+      drawArmyUnit(ctx, armyImage(spriteId), x - recoil, y, 1, spriteH * (kind === 'marine' ? 1 : 1.12), alive, volley && i % 2 === 0, state.attackerColor)
     }
     for (let i = 0; i < defCount; i += 1) {
-      const x = w * 0.9 - i * Math.min(42, w * 0.048)
-      const y = groundY - (i % 2) * 10
+      const x = w * 0.92 - i * Math.min(52, w * 0.055)
+      const y = groundY - (i % 2) * 8
       const alive = i < defAlive
-      const pose = !alive ? 'fall' : volley && i % 2 === 1 ? 'fire' : 'stand'
-      drawMarine(ctx, x, y, -1, state.defenderColor, pose, pose === 'fire', marineScale)
+      const kind = unitKind(i, state.defenderHeavy, state.mixedDemo)
+      const spriteId = kind === 'marine' ? state.defenderFactionId : kind
+      drawArmyUnit(ctx, armyImage(spriteId), x + recoil, y, -1, spriteH * (kind === 'marine' ? 1 : 1.12), alive, volley && i % 2 === 1, state.defenderColor)
     }
   }
 

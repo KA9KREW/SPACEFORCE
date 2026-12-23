@@ -1,5 +1,5 @@
 import { BIOME_DEFS, BUILDINGS, BUILDING_BY_ID, LEADER_BY_ID, SPECIAL_DEFS } from '../data'
-import { biomeBackdropUrl } from './biomeBackdrop'
+import { ColonySurfaceView } from './ColonySurfaceView'
 import {
   SLIDER_KEYS,
   canBuild,
@@ -24,73 +24,6 @@ const SLIDER_LABEL: Record<SliderKey, string> = {
   ind: 'Ind',
   eco: 'Eco',
   tech: 'Tech',
-}
-
-function SurfaceSkyline({
-  biome,
-  buildings,
-  pop,
-}: {
-  biome: string
-  buildings: string[]
-  pop: number
-}) {
-  const factories = buildings.filter((b) => b === 'factory' || b === 'robotic').length
-  const labs = buildings.filter((b) => b === 'lab').length
-  const farms = buildings.filter((b) => b === 'hydroponic').length
-  const missiles = buildings.filter((b) => b === 'missile').length
-  const bases = buildings.filter((b) => b === 'starbase' || b === 'shipyard').length
-  const shield = buildings.includes('planetaryShield')
-  const cities = Math.max(1, Math.round(pop / 2))
-  const biomeName = BIOME_DEFS[biome as keyof typeof BIOME_DEFS]?.name ?? biome
-  return (
-    <div className="surface-planetscape" role="img" aria-label={`${biomeName} surface`}>
-      <img className="surface-skyline" src={biomeBackdropUrl(biome)} alt="" />
-      <div className="surface-vignette" />
-      <svg className="surface-overlay" viewBox="0 0 640 280" aria-hidden="true">
-        {Array.from({ length: cities }).map((_, i) => (
-          <g key={`city-${i}`} transform={`translate(${48 + i * 46}, ${168 - (i % 3) * 8})`}>
-            <rect x="0" y="18" width="18" height="36" fill="#d7e6f5" opacity="0.88" />
-            <rect x="20" y="8" width="14" height="46" fill="#9ec4e0" opacity="0.88" />
-            <rect x="6" y="26" width="4" height="4" fill="#7ef0ff" />
-          </g>
-        ))}
-        {Array.from({ length: Math.max(factories, 0) }).map((_, i) => (
-          <g key={`fac-${i}`} transform={`translate(${210 + i * 42}, 158)`}>
-            <rect x="0" y="18" width="34" height="28" fill="#9aafc4" opacity="0.9" />
-            <rect x="10" y="0" width="8" height="20" fill="#5c6e82" />
-            <circle cx="26" cy="12" r="5" fill="#f4c56a" />
-          </g>
-        ))}
-        {Array.from({ length: labs }).map((_, i) => (
-          <g key={`lab-${i}`} transform={`translate(${300 + i * 32}, 170)`}>
-            <rect x="0" y="18" width="22" height="28" fill="#cfe8ff" opacity="0.9" />
-            <polygon points="11,0 22,18 0,18" fill="#7ef0ff" />
-          </g>
-        ))}
-        {Array.from({ length: farms }).map((_, i) => (
-          <g key={`farm-${i}`} transform={`translate(${430 + i * 28}, 188)`}>
-            <ellipse cx="12" cy="16" rx="14" ry="10" fill="#7dce6a" opacity="0.9" />
-            <rect x="10" y="16" width="4" height="12" fill="#3d6a28" />
-          </g>
-        ))}
-        {Array.from({ length: missiles }).map((_, i) => (
-          <g key={`msl-${i}`} transform={`translate(${250 + i * 22}, 186)`}>
-            <rect x="6" y="10" width="8" height="18" fill="#8a9098" />
-            <polygon points="10,0 16,12 4,12" fill="#ff6b7a" />
-          </g>
-        ))}
-        {bases > 0 ? (
-          <g transform="translate(560, 42)">
-            <rect x="0" y="18" width="46" height="10" fill="#9eb4c8" />
-            <rect x="16" y="0" width="14" height="28" fill="#d7e6f5" />
-            <circle cx="23" cy="8" r="5" fill="#7ef0ff" />
-          </g>
-        ) : null}
-        {shield ? <ellipse cx="320" cy="168" rx="250" ry="78" fill="none" stroke="#7ef0ff" strokeWidth="3" opacity="0.55" /> : null}
-      </svg>
-    </div>
-  )
 }
 
 export function ColonySurfaceModal({ state, dispatch, onClose }: Props) {
@@ -130,7 +63,7 @@ export function ColonySurfaceModal({ state, dispatch, onClose }: Props) {
         </div>
         <div className="surface-grid">
           <section className="surface-visual">
-            {planet ? <SurfaceSkyline biome={planet.biome} buildings={colony.buildings} pop={colony.pop} /> : null}
+            {planet ? <ColonySurfaceView biome={planet.biome} buildings={colony.buildings} pop={colony.pop} /> : null}
             <div className="surface-badges">
               <span>{planet ? BIOME_DEFS[planet.biome].name : ''}</span>
               <span>{planet ? gravityLabel(planet.gravity) : ''}</span>
