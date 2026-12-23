@@ -24,6 +24,7 @@ import { applyDiplomacy, callCouncil } from './diplomacy'
 import { applyNewsChoice } from './events'
 import { setCounterIntel, setSpyNetwork } from './espionage'
 import { assignAdmiral, assignGovernor, dismissLeader, emptyCrisis, emptyEspionage, hireLeader, makeLeaderPool } from './leaders'
+import { dismissTechCutscene, skipTechCutscenes } from './cutscenes'
 import { dismissNews } from './news'
 import { dismissSummary } from './summary'
 import { cloneState } from './ids'
@@ -194,6 +195,12 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'refitFleet':
       refitFleet(next, command.fleetId, command.designId)
       break
+    case 'dismissTechCutscene':
+      dismissTechCutscene(next)
+      break
+    case 'skipTechCutscenes':
+      skipTechCutscenes(next)
+      break
     default:
       break
   }
@@ -272,6 +279,8 @@ export function deserializeGame(raw: string): GameState {
     : null
   parsed.pendingColonizeQueue ??= []
   parsed.colonistTransits ??= []
+  parsed.pendingTechCutscene ??= null
+  parsed.techCutsceneQueue ??= []
   for (const star of parsed.stars) {
     star.ancientVault ??= false
     star.riftPortal ??= false

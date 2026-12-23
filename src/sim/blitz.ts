@@ -10,6 +10,7 @@ import {
   type FactionId,
   type SpectralClass,
 } from '../data'
+import { salvageColonyTech } from './assault'
 import { canBuild, defaultSliders, tickColony } from './colony'
 import { autoResolveCombat, detectCombats } from './combat'
 import { emptyCrisis, emptyEspionage, makeLeaderPool } from './leaders'
@@ -260,6 +261,8 @@ function emptyBlitzState(seed: number, p1: FactionId): GameState {
     pendingColonize: null,
     pendingColonizeQueue: [],
     colonistTransits: [],
+    pendingTechCutscene: null,
+    techCutsceneQueue: [],
   }
 }
 
@@ -539,8 +542,10 @@ function maybeAssault(state: GameState, empireId: string) {
     colony.pop = Math.max(0, colony.pop - 1)
     if (colony.pop <= 0 || fleet.ships.length >= 2) {
       planet.colonyId = colony.id
+      const defenderId = colony.empireId
       colony.empireId = empireId
       colony.pop = Math.max(1, colony.pop)
+      salvageColonyTech(state, empireId, defenderId, colony)
       state.log.unshift({ turn: state.turn, text: `${empireId} captured ${planet.name}.` })
     }
   }

@@ -1,4 +1,4 @@
-import { BIOME_DEFS, BUILDING_BY_ID, SIZE_MAX_POP } from '../data'
+import { BIOME_DEFS, BUILDING_BY_ID, SIZE_MAX_POP, TECH_BY_ID } from '../data'
 import type { BuildingId } from '../data'
 import { biomeColonizable } from './events'
 import { enqueueColonize } from './fleet'
@@ -65,15 +65,10 @@ export function canBuild(state: GameState, colony: Colony, buildingId: BuildingI
   const empire = empireById(state, colony.empireId)
   const def = BUILDING_BY_ID[buildingId]
   if (def.unique && colony.buildings.includes(buildingId)) return 'Already built'
-  if (buildingId === 'factory' && !empire.techs.includes('engineering')) return 'Requires Engineering'
-  if (buildingId === 'robotic' && !empire.techs.includes('roboticWorks')) return 'Requires Robotic Works'
-  if (buildingId === 'lab' && !empire.techs.includes('researchNet')) return 'Requires Research Network'
-  if (buildingId === 'missile' && !empire.techs.includes('missiles')) return 'Requires Missile Rack'
-  if (buildingId === 'hydroponic' && !empire.techs.includes('hydroponics')) return 'Requires Hydroponics'
-  if (buildingId === 'starbase' && !empire.techs.includes('reinforcedHull')) return 'Requires Reinforced Hull'
-  if (buildingId === 'planetaryShield' && !empire.techs.includes('planetaryBarrier')) return 'Requires Planetary Barrier'
-  if (buildingId === 'gravityGenerator' && !empire.techs.includes('gravityControl') && !empire.techs.includes('terraforming')) {
-    return 'Requires Gravity Control'
+  if (def.requiredTech && !empire.techs.includes(def.requiredTech)) {
+    if (!(buildingId === 'gravityGenerator' && empire.techs.includes('terraforming'))) {
+      return `Requires ${TECH_BY_ID[def.requiredTech]?.name ?? def.requiredTech}`
+    }
   }
   if (buildingId === 'colonyBase') {
     const star = starById(state, colony.starId)
