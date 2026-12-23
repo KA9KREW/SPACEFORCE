@@ -20,7 +20,7 @@ export type Difficulty = 'easy' | 'normal' | 'hard'
 export type SliderKey = 'ship' | 'def' | 'ind' | 'eco' | 'tech'
 export type GamePhase = 'galaxy' | 'combat' | 'assault' | 'victory' | 'defeat' | 'council' | 'crisis'
 export type TreatyKind = 'trade' | 'nap' | 'war' | 'peace'
-export type UnitKind = 'ship' | 'starbase' | MonsterKind | InvaderUnitKind
+export type UnitKind = 'ship' | 'starbase' | 'missileBase' | MonsterKind | InvaderUnitKind
 export type EmpireKind = FactionId | 'remnant' | 'guardian' | 'monster' | 'invader'
 
 export type Sliders = Record<SliderKey, number>
@@ -190,12 +190,18 @@ export type CombatShip = {
   firstStrike: boolean
 }
 
+export type CombatObstacle = {
+  x: number
+  y: number
+}
+
 export type CombatState = {
   starId: string
   attackerEmpireId: string
   defenderEmpireId: string
   width: number
   height: number
+  obstacles: CombatObstacle[]
   ships: CombatShip[]
   activeEmpireId: string
   selectedShipId: string | null

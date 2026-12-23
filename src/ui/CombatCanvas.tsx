@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { createCombatView, type CombatBar, type CombatViewHandle } from '../render/combatView'
 import type { AssaultState, CombatState, GameState } from '../sim'
 
@@ -12,7 +12,15 @@ type Props = {
   onShip: (shipId: string) => void
 }
 
-export function CombatCanvas({ game, combat, assault, bombardPulse, invadePulse, onCell, onShip }: Props) {
+export type CombatCanvasHandle = {
+  fitArena: () => void
+  centerActive: () => void
+}
+
+export const CombatCanvas = forwardRef<CombatCanvasHandle, Props>(function CombatCanvas(
+  { game, combat, assault, bombardPulse, invadePulse, onCell, onShip },
+  ref,
+) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<CombatViewHandle | null>(null)
   const cellRef = useRef(onCell)
@@ -22,6 +30,10 @@ export function CombatCanvas({ game, combat, assault, bombardPulse, invadePulse,
   const lastFx = useRef(0)
   cellRef.current = onCell
   shipRef.current = onShip
+  useImperativeHandle(ref, () => ({
+    fitArena: () => viewRef.current?.fitArena(),
+    centerActive: () => viewRef.current?.centerActive(),
+  }))
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -83,4 +95,4 @@ export function CombatCanvas({ game, combat, assault, bombardPulse, invadePulse,
       </div>
     </>
   )
-}
+})

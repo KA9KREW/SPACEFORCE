@@ -242,16 +242,20 @@ select, input[type="number"] {
 @keyframes gnnPulse { 50% { transform: scale(1.08); opacity: 0.7; } }
 .combat-hud {
   position: absolute;
-  left: max(12px, env(safe-area-inset-left));
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(12px, env(safe-area-inset-bottom));
-  display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 12px 16px;
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding: 6px 8px;
   background: var(--panel);
   border: 1px solid var(--line);
   backdrop-filter: blur(16px);
+  max-height: 112px;
 }
-.combat-stats { min-width: 280px; }
-.combat-log { margin-top: 6px; color: var(--muted); font-size: 13px; max-height: 72px; overflow: auto; }
+.combat-stats { min-width: 220px; }
+.combat-log { margin-top: 4px; color: var(--muted); font-size: 12px; max-height: 28px; overflow: auto; }
+.combat-line { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combat-hint { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combat-grid-tag { color: var(--cyan); font-size: 11px; letter-spacing: 0.06em; }
 .banner-inline { color: var(--gold); font-family: Orbitron, sans-serif; margin-top: 6px; }
 .star-labels, .combat-bars { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
 .star-label {
@@ -269,7 +273,7 @@ select, input[type="number"] {
   min-width: 16px; height: 16px; border-radius: 8px; background: #1d6f9a;
   display: grid; place-items: center; font-size: 11px; padding: 0 4px;
 }
-.combat-bar { position: absolute; width: 54px; transform-origin: center bottom; }
+.combat-bar { position: absolute; width: 48px; transform-origin: center bottom; margin-left: -24px; }
 .combat-bar .hp, .combat-bar .sh { height: 4px; background: rgba(0,0,0,0.55); margin-top: 2px; }
 .combat-bar .hp i { display: block; height: 100%; background: #5dff8a; }
 .combat-bar .sh i { display: block; height: 100%; background: #7ef0ff; }
@@ -395,13 +399,14 @@ select, input[type="number"] {
   .combat-hud {
     left: max(6px, env(safe-area-inset-left));
     right: max(6px, env(safe-area-inset-right));
-    bottom: max(6px, env(safe-area-inset-bottom));
-    flex-direction: row; align-items: center; padding: 6px 8px; gap: 8px;
+    bottom: max(4px, env(safe-area-inset-bottom));
+    flex-direction: column; align-items: stretch; padding: 3px 5px; gap: 3px;
+    max-height: 74px;
   }
-  .combat-hud h3 { font-size: 13px; margin: 0; }
+  .combat-hud h3 { font-size: 12px; margin: 0; }
   .combat-stats { min-width: 0; font-size: 11px; }
-  .combat-log { max-height: 36px; font-size: 11px; }
-  .combat-hud .btn { min-height: 36px; padding: 4px 7px; font-size: 11px; }
+  .combat-log { max-height: 18px; font-size: 10px; }
+  .combat-hud .btn { min-height: 26px; padding: 2px 6px; font-size: 10px; }
   .leader-card { grid-template-columns: 36px 1fr; padding: 6px; }
   .leader-badge { width: 36px; height: 36px; }
   .install-prompt { padding: 8px 10px; }
@@ -568,19 +573,19 @@ select, input[type="number"] {
 .planets-table-wrap, .fleets-table-wrap { max-height: 62dvh; }
 .planet-table-row { cursor: pointer; }
 .planet-table-row:hover { background: rgba(126, 231, 255, 0.08); }
-.moo-combat { flex-direction: column; align-items: stretch; gap: 6px; }
-.initiative-strip { display: flex; gap: 4px; overflow-x: auto; align-items: center; }
+.moo-combat { flex-direction: column; align-items: stretch; gap: 4px; max-height: 112px; }
+.initiative-strip { display: flex; gap: 4px; overflow-x: auto; align-items: center; min-height: 22px; }
 .init-pip {
-  min-width: 28px; min-height: 24px; padding: 2px 5px; border: 1px solid var(--line);
+  min-width: 26px; min-height: 20px; padding: 1px 4px; border: 1px solid var(--line);
   font-size: 10px; display: grid; place-items: center; background: rgba(255,255,255,0.04);
 }
 .init-pip.active { outline: 2px solid var(--cyan); box-shadow: 0 0 10px rgba(126,231,255,0.55); }
 .init-pip.acted { opacity: 0.45; }
-.combat-main { display: flex; justify-content: space-between; gap: 8px; align-items: flex-end; }
-.weapon-bar { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center; }
-.weapon-bar .btn { flex: 0 0 auto; align-self: center; height: auto; }
+.combat-main { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.weapon-bar { display: flex; flex-wrap: nowrap; gap: 4px; justify-content: flex-end; align-items: center; overflow-x: auto; }
+.weapon-bar .btn { flex: 0 0 auto; align-self: center; height: auto; min-height: 28px; padding: 3px 7px; font-size: 11px; }
 .weapon-mount.in-range { border-color: #5dff8a; color: #d8ffe4; }
-.target-card { border: 1px solid var(--line); padding: 6px; margin-top: 4px; display: grid; gap: 4px; }
+.target-card { border: 1px solid var(--line); padding: 3px 6px; margin-top: 2px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tel-bars { display: flex; gap: 8px; align-items: center; font-size: 11px; }
 .tel-bars i { display: inline-block; width: 42px; height: 6px; background: #7ef0ff; }
 .tel-bars i.hp { background: #5dff8a; }
@@ -605,17 +610,18 @@ select, input[type="number"] {
   .planets-table-wrap, .fleets-table-wrap { max-height: 58dvh; }
   .moo-combat {
     padding: 3px 5px;
-    max-height: none;
-    overflow: visible;
-    gap: 3px;
+    max-height: 74px;
+    overflow: hidden;
+    gap: 2px;
   }
-  .initiative-strip { min-height: 22px; }
+  .initiative-strip { min-height: 18px; }
   .combat-log { display: none; }
-  .weapon-bar { flex-wrap: wrap; max-width: none; width: 100%; justify-content: flex-start; }
-  .weapon-bar .btn { min-height: 26px; height: 26px; padding: 2px 5px; font-size: 10px; }
-  .combat-main { align-items: stretch; flex-direction: column; gap: 4px; }
-  .combat-stats { max-width: none; }
-  .target-card { padding: 3px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .target-card .btn { min-height: 26px; }
+  .weapon-bar { flex-wrap: nowrap; max-width: none; width: 100%; justify-content: flex-start; overflow-x: auto; }
+  .weapon-bar .btn { min-height: 24px; height: 24px; padding: 2px 5px; font-size: 10px; }
+  .combat-main { align-items: center; flex-direction: row; gap: 6px; }
+  .combat-stats { max-width: 42%; }
+  .target-card { padding: 2px 4px; display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; }
+  .target-card .btn { min-height: 24px; }
+  .combat-line, .combat-hint { font-size: 10px; }
   .turn-summary { max-height: 22dvh; padding: 4px 6px; }
 }

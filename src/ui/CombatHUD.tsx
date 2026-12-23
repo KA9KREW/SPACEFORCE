@@ -5,18 +5,21 @@ type Props = {
   state: GameState
   dispatch: (c: Command) => void
   onDismiss: () => void
+  onFit: () => void
+  onCenter: () => void
 }
 
-export function CombatHUD({ state, dispatch, onDismiss }: Props) {
+export function CombatHUD({ state, dispatch, onDismiss, onFit, onCenter }: Props) {
   const combat = state.combat
   if (!combat) return null
   const active = combat.ships.find((s) => s.id === combat.activeShipId)
   const target = combat.ships.find((s) => s.id === combat.targetShipId)
   const playerTurn = Boolean(active && active.empireId === state.playerEmpireId && !combat.winnerEmpireId)
   const dist = active && target ? Math.abs(active.x - target.x) + Math.abs(active.y - target.y) : 0
-  const hit = active && target ? combatHitChance(active, target) : 0
+  const hit = active && target ? combatHitChance(active, target, dist, active.range) : 0
   const expected = active && target ? combatExpectedDamage(active, target) : 0
   const specialLabel = active?.cloakReady ? (active.cloaked ? 'CLOAK ON' : 'CLOAK') : active?.tractor ? 'TRACTOR' : active?.repair ? 'REPAIR' : 'SPECIAL'
+  const logLine = combat.log[0]
 
   return (
     <div className="combat-hud moo-combat">
@@ -32,31 +35,30 @@ export function CombatHUD({ state, dispatch, onDismiss }: Props) {
               style={{ borderColor: empire?.color ?? '#7ef0ff' }}
               title={ship.name}
             >
-              {ship.unitKind === 'starbase' ? 'SB' : ship.name.slice(0, 3)}
+              {ship.unitKind === 'starbase' ? 'SB' : ship.unitKind === 'missileBase' ? 'MB' : ship.name.slice(0, 3)}
             </span>
           )
         })}
         <span className="muted">R{combat.round}</span>
+        <span className="combat-grid-tag">{combat.width}×{combat.height}</span>
       </div>
       <div className="combat-main">
         <div className="combat-stats">
-          <h3>{combat.riftBattle ? 'Rift Portal Assault' : 'Tactical Combat'}</h3>
           {active ? (
-            <div>
+            <div className="combat-line">
+              <b>{combat.riftBattle ? 'Rift' : 'Tactical'}</b>
+              {' · '}
               {active.name} · MV {active.moveLeft}/{active.move} · HP {active.hp.toFixed(0)}/{active.maxHp} · SH {active.shields.toFixed(0)}
             </div>
           ) : (
-            <div>Awaiting initiative</div>
+            <div className="combat-line">Awaiting initiative</div>
           )}
           {target && active ? (
             <div className="target-card">
               <b>{target.name}</b>
-              <div className="tel-bars">
-                <span>SH <i style={{ width: `${target.maxShields ? (target.shields / target.maxShields) * 100 : 0}%` }} /></span>
-                <span>AR {target.armor}</span>
-                <span>ST <i className="hp" style={{ width: `${(target.hp / target.maxHp) * 100}%` }} /></span>
-              </div>
-              <div>RNG {dist} · HIT {(hit * 100).toFixed(0)}% · DMG {expected.toFixed(0)}</div>
+              <span>RNG {dist}</span>
+              <span>HIT {(hit * 100).toFixed(0)}%</span>
+              <span>DMG {expected.toFixed(0)}</span>
               <button
                 className="btn primary"
                 disabled={!playerTurn || dist > active.range}
@@ -66,13 +68,8 @@ export function CombatHUD({ state, dispatch, onDismiss }: Props) {
               </button>
             </div>
           ) : (
-            <div className="muted">Tap a tile to move, tap an enemy for telemetry.</div>
+            <div className="muted combat-hint">{logLine ?? 'Tap a tile to move, tap an enemy for telemetry.'}</div>
           )}
-          <div className="combat-log">
-            {combat.log.slice(0, 3).map((line, i) => (
-              <div key={`${line}-${i}`}>{line}</div>
-            ))}
-          </div>
         </div>
         <div className="weapon-bar">
           {combat.winnerEmpireId ? (
@@ -115,6 +112,8 @@ export function CombatHUD({ state, dispatch, onDismiss }: Props) {
               <button className="btn" disabled={!playerTurn} onClick={() => dispatch({ type: 'combatWait' })}>WAIT</button>
               <button className="btn primary" disabled={!playerTurn} onClick={() => dispatch({ type: 'combatDone' })}>DONE</button>
               <button className="btn" onClick={() => dispatch({ type: 'combatAutoResolve' })}>AUTO</button>
+              <button className="btn" onClick={onFit}>FIT</button>
+              <button className="btn" onClick={onCenter}>CENTER</button>
               <button className="btn danger" onClick={() => dispatch({ type: 'combatRetreat' })}>RETREAT</button>
             </>
           )}

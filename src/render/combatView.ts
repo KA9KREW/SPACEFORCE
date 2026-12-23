@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import type { AssaultState, CombatState, GameState } from '../sim'
+import { COMBAT_HEIGHT, COMBAT_WIDTH, combatReachable, type AssaultState, type CombatState, type GameState } from '../sim'
 import { loadInvaderMesh, loadMonsterMesh, loadPlanetMesh, loadShipMesh } from './assets'
 import { tickInvader } from './invaders'
 import { tickMonster } from './monsters'
@@ -27,6 +27,8 @@ export type CombatViewHandle = {
   setAssault: (game: GameState, assault: AssaultState) => void
   playBombard: () => void
   playInvade: () => void
+  fitArena: () => void
+  centerActive: () => void
   resize: () => void
   dispose: () => void
 }
@@ -42,17 +44,23 @@ export function createCombatView(
   const renderer = createRenderer(canvas)
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x03060f)
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 900)
-  camera.position.set(3.8, 8.8, 12.2)
-  camera.lookAt(3.5, 0.2, 2.4)
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 900)
+  camera.position.set(8.5, 22, 24)
+  camera.lookAt(10.5, 0.2, 6.5)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
   controls.dampingFactor = 0.08
-  controls.target.set(3.5, 0.2, 2.4)
-  controls.minDistance = 6
-  controls.maxDistance = 22
-  controls.maxPolarAngle = Math.PI * 0.48
-  controls.touches.ONE = THREE.TOUCH.ROTATE
+  controls.target.set(10.5, 0.2, 6.5)
+  controls.minDistance = 8
+  controls.maxDistance = 48
+  controls.minPolarAngle = Math.PI * 0.18
+  controls.maxPolarAngle = Math.PI * 0.42
+  controls.enableRotate = false
+  controls.enablePan = true
+  controls.screenSpacePanning = true
+  controls.mouseButtons.LEFT = THREE.MOUSE.PAN
+  controls.mouseButtons.RIGHT = THREE.MOUSE.PAN
+  controls.touches.ONE = THREE.TOUCH.PAN
   controls.touches.TWO = THREE.TOUCH.DOLLY_PAN
 
   const nebula = createNebula()
@@ -83,6 +91,8 @@ export function createCombatView(
   scene.add(units)
   const defenses = new THREE.Group()
   scene.add(defenses)
+  const rocks = new THREE.Group()
+  scene.add(rocks)
   const fx = new THREE.Group()
   scene.add(fx)
   let planet: THREE.Group | null = null
@@ -98,7 +108,63 @@ export function createCombatView(
   const pickables: THREE.Object3D[] = []
   const cellMeshes = new Map<string, THREE.Mesh>()
   const proj = new THREE.Vector3()
-  const planetPos = new THREE.Vector3(9.2, 1.1, -1.4)
+  const planetPos = new THREE.Vector3(21.7, 1.15, 6.5)
+  let cameraMode: 'fit' | 'center' | 'free' = 'fit'
+  let fittedOnce = false
+
+  function arenaCenter(width = combat?.width ?? COMBAT_WIDTH, height = combat?.height ?? COMBAT_HEIGHT) {
+    return new THREE.Vector3((width - 1) / 2, 0.2, (height - 1) / 2)
+  }
+
+  function fitArena() {
+    const width = combat?.width ?? COMBAT_WIDTH
+    const height = combat?.height ?? COMBAT_HEIGHT
+    const look = new THREE.Vector3((width - 1) / 2 + 0.7, 0.15, (height - 1) / 2)
+    const dir = new THREE.Vector3(-0.2, 0.8, 0.56).normalize()
+    const corners = [
+      new THREE.Vector3(-0.7, 0, -0.7),
+      new THREE.Vector3(width - 0.3, 0, -0.7),
+      new THREE.Vector3(-0.7, 0, height - 0.3),
+      new THREE.Vector3(width - 0.3, 0, height - 0.3),
+      new THREE.Vector3(planetPos.x + 1.6, 0.2, planetPos.z),
+      new THREE.Vector3(planetPos.x, 1.8, planetPos.z),
+    ]
+    let dist = 26
+    for (let i = 0; i < 20; i += 1) {
+      camera.position.copy(look).addScaledVector(dir, dist)
+      controls.target.copy(look)
+      camera.up.set(0, 1, 0)
+      camera.lookAt(look)
+      camera.updateMatrixWorld()
+      camera.updateProjectionMatrix()
+      let fits = true
+      for (const corner of corners) {
+        const projected = corner.clone().project(camera)
+        if (Math.abs(projected.x) > 0.9 || projected.y > 0.9 || projected.y < -0.72) {
+          fits = false
+          break
+        }
+      }
+      if (fits) break
+      dist *= 1.07
+    }
+    controls.minDistance = Math.max(10, dist * 0.35)
+    controls.maxDistance = Math.max(48, dist * 1.8)
+    controls.update()
+    cameraMode = 'fit'
+    fittedOnce = true
+  }
+
+  function centerActive() {
+    const ship = combat?.ships.find((s) => s.id === combat?.activeShipId && s.hp > 0)
+    const target = ship ? new THREE.Vector3(ship.x, 0.2, ship.y) : arenaCenter()
+    const offset = camera.position.clone().sub(controls.target)
+    controls.target.copy(target)
+    camera.position.copy(target).add(offset.length() > 0.1 ? offset : new THREE.Vector3(-4, 12, 10))
+    camera.lookAt(target)
+    controls.update()
+    cameraMode = 'center'
+  }
 
   function size() {
     const w = canvas.clientWidth || window.innerWidth
@@ -108,6 +174,7 @@ export function createCombatView(
     camera.updateProjectionMatrix()
     if (!post) post = createPostStack(renderer, scene, camera, w, h)
     else post.setSize(w, h)
+    if (!fittedOnce || cameraMode === 'fit') fitArena()
   }
 
   function buildGrid(width: number, height: number) {
@@ -151,6 +218,10 @@ export function createCombatView(
   }
 
   function paintGrid() {
+    const mover = combat?.ships.find((s) => s.id === combat?.activeShipId)
+    const reachable = mover && combat && mover.hp > 0 && mover.empireId === combat.activeEmpireId
+      ? new Set(combatReachable(combat, mover).map((c) => `${c.x},${c.y}`))
+      : null
     for (const [key, mesh] of cellMeshes) {
       const [xs, ys] = key.split(',')
       const x = Number(xs)
@@ -162,13 +233,14 @@ export function createCombatView(
         mat.opacity = 0.22
         mat.color.set(0x7ef0ff)
       }
-      const mover = combat?.ships.find((s) => s.id === combat?.activeShipId)
-      if (mover && mover.hp > 0 && mover.empireId === combat?.activeEmpireId) {
-        const dist = Math.abs(mover.x - x) + Math.abs(mover.y - y)
-        if (dist > 0 && dist <= mover.moveLeft) {
-          mat.opacity = 0.28 + Math.sin(performance.now() / 220) * 0.08
-          mat.color.set(0x3ee0ff)
-        }
+      const rock = combat?.obstacles?.some((o) => o.x === x && o.y === y)
+      if (rock) {
+        mat.opacity = 0.28
+        mat.color.set(0x6a5844)
+      }
+      if (reachable?.has(key)) {
+        mat.opacity = 0.28 + Math.sin(performance.now() / 220) * 0.08
+        mat.color.set(0x3ee0ff)
       }
       const enemy = combat?.ships.find((s) => s.hp > 0 && s.x === x && s.y === y && s.empireId !== combat?.activeEmpireId)
       if (enemy && mover && mover.empireId === combat?.activeEmpireId) {
@@ -190,10 +262,10 @@ export function createCombatView(
       const mesh =
         ship.unitKind === 'invader' || ship.unitKind === 'rift'
           ? await loadInvaderMesh(ship.unitKind)
-          : ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'starbase'
+          : ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'starbase' && ship.unitKind !== 'missileBase'
             ? await loadMonsterMesh(ship.unitKind as 'guardian' | 'shard' | 'leviathan')
             : await loadShipMesh(ship.hullId, empire?.color ?? '#fff')
-      const scale = ship.unitKind === 'rift' ? 1.35 : ship.unitKind === 'starbase' ? 1.05 : ship.unitKind && ship.unitKind !== 'ship' ? 1.15 : 0.95
+      const scale = ship.unitKind === 'rift' ? 1.28 : ship.unitKind === 'starbase' ? 1.12 : ship.unitKind === 'missileBase' ? 0.92 : ship.unitKind && ship.unitKind !== 'ship' ? 1.18 : 1.02
       mesh.scale.setScalar(scale)
       mesh.userData.baseScale = scale
       mesh.position.set(ship.x, 0.42, ship.y)
@@ -201,7 +273,7 @@ export function createCombatView(
       mesh.userData.tz = ship.y
       mesh.userData.baseY = 0.42
       mesh.userData.active = ship.id === combat?.activeShipId
-      mesh.userData.monster = Boolean(ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'starbase' && ship.unitKind !== 'invader' && ship.unitKind !== 'rift')
+      mesh.userData.monster = Boolean(ship.unitKind && ship.unitKind !== 'ship' && ship.unitKind !== 'starbase' && ship.unitKind !== 'missileBase' && ship.unitKind !== 'invader' && ship.unitKind !== 'rift')
       mesh.userData.invader = ship.unitKind === 'invader' || ship.unitKind === 'rift'
       mesh.userData.cloaked = Boolean(ship.cloaked)
       mesh.rotation.y = ship.empireId === attackerId ? Math.PI / 2 : -Math.PI / 2
@@ -282,7 +354,7 @@ export function createCombatView(
     if (!planet) {
       void loadPlanetMesh(world.biome, 2.2, world.rings || true, 3).then((mesh) => {
           planet = mesh
-          mesh.scale.setScalar(0.62)
+          mesh.scale.setScalar(0.78)
           mesh.position.copy(planetPos)
           scene.add(mesh)
       })
@@ -296,6 +368,7 @@ export function createCombatView(
       })
     }
     while (defenses.children.length) defenses.remove(defenses.children[0]!)
+    defenses.userData.perimeter = false
     const missiles = colony?.buildings.filter((b) => b === 'missile').length ?? assault?.missileBases ?? 0
     const bases = colony?.buildings.filter((b) => b === 'starbase').length ?? assault?.starBases ?? 0
     for (let i = 0; i < missiles + Math.max(1, bases); i += 1) {
@@ -305,9 +378,53 @@ export function createCombatView(
       barrel.rotation.z = Math.PI / 2
       barrel.position.x = 0.18
       turret.add(body, barrel)
+      turret.userData.turret = true
       const ang = (i / Math.max(1, missiles + bases)) * Math.PI * 2
       turret.position.set(planetPos.x + Math.cos(ang) * 1.9, planetPos.y + 0.3, planetPos.z + Math.sin(ang) * 1.9)
       defenses.add(turret)
+    }
+    if (!defenses.userData.perimeter) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(2.35, 0.045, 8, 48),
+        new THREE.MeshBasicMaterial({ color: 0x7ef0ff, transparent: true, opacity: 0.72 }),
+      )
+      ring.rotation.x = Math.PI / 2
+      ring.position.copy(planetPos)
+      ring.position.y = 0.18
+      defenses.add(ring)
+      const halo = new THREE.Mesh(
+        new THREE.RingGeometry(2.05, 2.55, 40),
+        new THREE.MeshBasicMaterial({ color: 0x4fd6ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide }),
+      )
+      halo.rotation.x = -Math.PI / 2
+      halo.position.copy(planetPos)
+      halo.position.y = 0.06
+      defenses.add(halo)
+      defenses.userData.perimeter = true
+    }
+  }
+
+  let rockKey = ''
+  function rebuildAsteroids(obstacles: CombatState['obstacles'] | undefined) {
+    const nextKey = (obstacles ?? []).map((o) => `${o.x},${o.y}`).join('|')
+    if (nextKey === rockKey && rocks.children.length === (obstacles?.length ?? 0)) return
+    rockKey = nextKey
+    while (rocks.children.length) rocks.remove(rocks.children[0]!)
+    for (const rock of obstacles ?? []) {
+      const group = new THREE.Group()
+      const core = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.34, 0),
+        new THREE.MeshStandardMaterial({ color: 0x8a7760, roughness: 0.92, metalness: 0.08 }),
+      )
+      const shard = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.18, 0),
+        new THREE.MeshStandardMaterial({ color: 0x6d5b48, roughness: 0.95, metalness: 0.05 }),
+      )
+      shard.position.set(0.22, 0.08, -0.12)
+      group.add(core, shard)
+      group.position.set(rock.x, 0.28, rock.y)
+      group.rotation.set(rock.x * 0.3, rock.y * 0.4, 0.2)
+      rocks.add(group)
     }
   }
 
@@ -350,6 +467,11 @@ export function createCombatView(
     }
   }
   const taps = bindTapOrDrag(canvas, tapAt, hoverFrom)
+  const markFree = () => {
+    cameraMode = 'free'
+  }
+  canvas.addEventListener('pointerdown', markFree)
+  canvas.addEventListener('wheel', markFree, { passive: true })
 
   function emitBars() {
     const ships = combat?.ships ?? []
@@ -358,7 +480,7 @@ export function createCombatView(
     const bars: CombatBar[] = []
     for (const ship of ships) {
       if (ship.hp <= 0) continue
-      proj.set(ship.x, 1.15, ship.y)
+      proj.set(ship.x, 1.22, ship.y)
       proj.project(camera)
       bars.push({
         id: ship.id,
@@ -402,7 +524,9 @@ export function createCombatView(
       }
     })
     if (rift) tickInvader(rift, t)
-    defenses.rotation.y += 0.004
+    for (const child of defenses.children) {
+      if (child.userData.turret) child.rotation.y += 0.01
+    }
     paintGrid()
     for (let i = vfx.length - 1; i >= 0; i -= 1) {
       const item = vfx[i]!
@@ -425,7 +549,9 @@ export function createCombatView(
       const prev = combat
       combat = next
       assault = null
-      if (!prev || prev.width !== next.width) buildGrid(next.width, next.height)
+      if (!prev || prev.width !== next.width || prev.height !== next.height) buildGrid(next.width, next.height)
+      rebuildAsteroids(next.obstacles)
+      if (!fittedOnce) fitArena()
       const sameRoster =
         prev &&
         prev.ships.length === next.ships.length &&
@@ -469,7 +595,9 @@ export function createCombatView(
     setAssault(game, next) {
       assault = next
       combat = null
-      buildGrid(8, 6)
+      buildGrid(COMBAT_WIDTH, COMBAT_HEIGHT)
+      rebuildAsteroids([])
+      if (!fittedOnce) fitArena()
       const fleet = game.fleets.find((f) => f.id === next.attackerFleetId)
       const fakeShips = (fleet?.ships ?? []).map((s, i) => ({
         id: s.id,
@@ -477,16 +605,16 @@ export function createCombatView(
         empireId: next.attackerEmpireId,
         hullId: s.hullId,
         name: s.hullId,
-        x: 1,
-        y: Math.min(5, i),
+        x: 1 + (i % 3),
+        y: Math.min(COMBAT_HEIGHT - 1, 4 + Math.floor(i / 3)),
         hp: s.hp,
         maxHp: s.maxHp,
         shields: 4,
         maxShields: 4,
         damage: 4,
-        range: 3,
-        move: 2,
-        moveLeft: 2,
+        range: 8,
+        move: 6,
+        moveLeft: 6,
         weapon: 'laser' as const,
         mounts: [],
         unitKind: 'ship' as const,
@@ -508,7 +636,7 @@ export function createCombatView(
       ensurePlanet(game, next.starId)
     },
     playBombard() {
-      const from = new THREE.Vector3(1.2, 0.6, 2)
+      const from = new THREE.Vector3(2.2, 0.6, 6.5)
       spawnBeam(from, planetPos, 0xff8844)
       spawnMissile(from, planetPos)
       const flare = new THREE.Mesh(
@@ -519,16 +647,18 @@ export function createCombatView(
       fx.add(flare)
       vfx.push({ mesh: flare, life: 0.45 })
       for (const turret of defenses.children) {
-        spawnMissile(turret.position.clone(), from)
+        if (turret.userData.turret) spawnMissile(turret.position.clone(), from)
       }
     },
+    fitArena,
+    centerActive,
     playInvade() {
       for (let i = 0; i < 8; i += 1) {
         const pod = new THREE.Mesh(
           new THREE.ConeGeometry(0.06, 0.22, 6),
           new THREE.MeshBasicMaterial({ color: 0xffe08a }),
         )
-        pod.position.set(1.2, 1.4, 1 + i * 0.3)
+        pod.position.set(2.2, 1.4, 4.5 + i * 0.3)
         fx.add(pod)
         const dest = planetPos.clone().add(new THREE.Vector3(-0.4, -0.6, (i - 4) * 0.15))
         vfx.push({ mesh: pod, life: 0.7, vel: dest.sub(pod.position).multiplyScalar(1.6) })
@@ -538,6 +668,8 @@ export function createCombatView(
     dispose() {
       cancelAnimationFrame(raf)
       taps.dispose()
+      canvas.removeEventListener('pointerdown', markFree)
+      canvas.removeEventListener('wheel', markFree)
       controls.dispose()
       post?.dispose()
       renderer.dispose()
