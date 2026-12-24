@@ -342,6 +342,7 @@ export function generateGame(options: NewGameOptions): GameState {
     techCutsceneQueue: [],
     pendingStellarCinema: null,
     dismissedAssaultPlanetIds: [],
+    diplomacyNote: null,
   }
 
   for (const star of stars) star.planets = makePlanets(rng, star, false)

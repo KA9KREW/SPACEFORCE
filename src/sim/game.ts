@@ -20,10 +20,10 @@ import {
   combatWait,
 } from './combat'
 import { assaultBombard, assaultInvade, assaultLeave, beginAssault, maybeOfferAssault } from './assault'
-import { applyDiplomacy, callCouncil } from './diplomacy'
+import { applyDiplomacy, callCouncil, proposeTechTrade } from './diplomacy'
 import { applyNewsChoice } from './events'
-import { setCounterIntel, setSpyNetwork } from './espionage'
-import { assignAdmiral, assignGovernor, dismissLeader, emptyCrisis, emptyEspionage, hireLeader, makeLeaderPool } from './leaders'
+import { hireSpy, hydrateEspionage, setCounterIntel, setSpyAssignment, setSpyDefense, setSpyNetwork } from './espionage'
+import { assignAdmiral, assignGovernor, dismissLeader, emptyCrisis, hireLeader, makeLeaderPool } from './leaders'
 import { dismissTechCutscene, skipTechCutscenes } from './cutscenes'
 import { dismissStellarCinema, fireStellarConverter } from './stellar'
 import { dismissNews } from './news'
@@ -181,6 +181,9 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'diplomacy':
       applyDiplomacy(next, command.empireId, command.action)
       break
+    case 'proposeTechTrade':
+      proposeTechTrade(next, command.offer)
+      break
     case 'councilVote':
       callCouncil(next)
       break
@@ -195,6 +198,15 @@ export function applyCommand(state: GameState, command: Command): GameState {
       break
     case 'setSpyNetwork':
       setSpyNetwork(next, command.targetEmpireId, command.strength, command.mission)
+      break
+    case 'hireSpy':
+      hireSpy(next)
+      break
+    case 'setSpyDefense':
+      setSpyDefense(next, command.value)
+      break
+    case 'setSpyAssignment':
+      setSpyAssignment(next, command.targetEmpireId, command.spies, command.mode)
       break
     case 'hireLeader':
       hireLeader(next, command.leaderId)
@@ -282,9 +294,8 @@ export function deserializeGame(raw: string): GameState {
   parsed.guardianDefeated ??= false
   parsed.monstersSpawned ??= 0
   parsed.selectedPlanetId ??= parsed.stars.find((s) => s.id === parsed.selectedStarId)?.planets[0]?.id ?? null
-  parsed.espionage ??= emptyEspionage()
-  parsed.espionage.networks ??= []
-  parsed.espionage.counterIntel ??= 1
+  parsed.espionage = hydrateEspionage(parsed.espionage)
+  parsed.diplomacyNote ??= null
   parsed.leaders ??= makeLeaderPool()
   parsed.options.crisisEnabled ??= true
   if (parsed.options.customRace) {
@@ -301,7 +312,9 @@ export function deserializeGame(raw: string): GameState {
   parsed.pendingColonizeQueue ??= []
   parsed.colonistTransits ??= []
   parsed.pendingTechCutscene ??= null
+  if (parsed.pendingTechCutscene) parsed.pendingTechCutscene.sabotageDetail ??= null
   parsed.techCutsceneQueue ??= []
+  parsed.techCutsceneQueue = parsed.techCutsceneQueue.map((scene) => ({ ...scene, sabotageDetail: scene.sabotageDetail ?? null }))
   parsed.pendingStellarCinema ??= null
   parsed.dismissedAssaultPlanetIds ??= []
   for (const star of parsed.stars) {

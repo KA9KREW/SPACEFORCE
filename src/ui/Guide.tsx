@@ -19,7 +19,7 @@ export function Guide({ onClose }: Props) {
         <p>Research is split across Computers, Construction, Force Fields, Planetology, Propulsion, and Weapons. Breakthroughs, stolen files, and colony-archive salvage open a Command Bridge theater. SPACE or ESC skips remaining cutscenes.</p>
         <p>Galactic News Network broadcasts random events, first contact, wars, monster sightings, and vault news. Review them in News Log.</p>
         <p>Each star holds several orbital bodies. Use the Orbital Switcher to inspect worlds, gas giants, and asteroid belts, then colonize any habitable world.</p>
-        <p>Espionage funds counter-intel and spy networks. Leaders hire admirals and governors. Special ship systems unlock on the tech tree, and Orbital Refit upgrades hulls at a shipyard.</p>
+        <p>Races opens the diplomacy board: treaties, gifts, tribute, and 1-for-1 or tech-for-BC exchanges. Espionage trains spies into a pool, then assigns them to defense or a rival with Hide, Espionage, or Sabotage. Leaders hire admirals and governors. Special ship systems unlock on the tech tree, and Orbital Refit upgrades hulls at a shipyard.</p>
         <p>Aether Vault is sealed by the Orion Guardian. Mid-game, Space Crystals, Space Dragons, Space Eels, and Space Amoebas hunt colonies. Later, Rift Invaders can open a dimensional portal and field raiders, cruisers, and dreadnoughts.</p>
         <p>End Turn advances research, production, fleets, events, spies, monsters, invaders, and rival empires.</p>
         <p>PvP / Ranked opens Blitz: Draft/Ban, simultaneous turns, Daily Seed ladder, and YouTube Caster replays with Fog-of-War views.</p>

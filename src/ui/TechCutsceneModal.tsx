@@ -28,6 +28,7 @@ function headline(scene: TechCutscene) {
   if (scene.kind === 'research') return 'RESEARCH BREAKTHROUGH'
   if (scene.kind === 'spy_theft') return 'TECHNOLOGY STOLEN'
   if (scene.kind === 'spy_breach') return 'SECURITY BREACH'
+  if (scene.kind === 'spy_sabotage') return `SABOTAGE — ${scene.colonyName ?? 'Colony'}`
   return `TECHNOLOGY SALVAGED — ${scene.colonyName ?? 'Colony'}`
 }
 
@@ -41,7 +42,7 @@ function statusLabel(scene: TechCutscene) {
 function CutsceneCanvas({ scene }: { scene: TechCutscene }) {
   const ref = useRef<HTMLCanvasElement | null>(null)
   const field = techById(scene.techIds[0] ?? '')?.field ?? 'computers'
-  const tint = scene.kind === 'spy_theft' || scene.kind === 'spy_breach' ? '#ff6b7a' : FIELD_TINT[field]
+  const tint = scene.kind === 'spy_theft' || scene.kind === 'spy_breach' || scene.kind === 'spy_sabotage' ? '#ff6b7a' : FIELD_TINT[field]
 
   useEffect(() => {
     const canvas = ref.current
@@ -86,7 +87,7 @@ function CutsceneCanvas({ scene }: { scene: TechCutscene }) {
         ctx.fillRect(0, scan - 18, w, 36)
       }
 
-      if (scene.kind === 'spy_theft' || scene.kind === 'spy_breach') {
+      if (scene.kind === 'spy_theft' || scene.kind === 'spy_breach' || scene.kind === 'spy_sabotage') {
         ctx.strokeStyle = scene.kind === 'spy_breach' ? 'rgba(255,107,122,0.28)' : 'rgba(126,240,255,0.22)'
         ctx.lineWidth = 1
         for (let x = 0; x < w; x += 28) {
@@ -170,10 +171,26 @@ export function TechCutsceneModal({ state, dispatch, skipAll, onSkipAll, onChoos
     return () => window.removeEventListener('keydown', onKey)
   }, [scene, dispatch])
 
-  if (!scene || techs.length === 0) return null
+  if (!scene) return null
+  const sabotage = scene.kind === 'spy_sabotage'
+  if (!sabotage && techs.length === 0) {
+    return (
+      <div className="cutscene-back" role="dialog" aria-modal="true" aria-label="Theater interrupted">
+        <div className="cutscene-stage">
+          <div className="cutscene-body">
+            <h2 className="cutscene-title">THEATER INTERRUPTED</h2>
+            <p>The archive reel could not be resolved.</p>
+            <div className="cutscene-actions">
+              <button className="btn primary" onClick={() => dispatch({ type: 'dismissTechCutscene' })}>Continue</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   const backdrop =
-    scene.kind === 'invasion_salvage' ? biomeBackdropUrl(scene.biome ?? 'terran') : undefined
+    scene.kind === 'invasion_salvage' || sabotage ? biomeBackdropUrl(scene.biome ?? 'terran') : undefined
   const pill = statusLabel(scene)
 
   return (
@@ -193,7 +210,7 @@ export function TechCutsceneModal({ state, dispatch, skipAll, onSkipAll, onChoos
           <div className="cutscene-meta">
             {counterpart ? (
               <span className="cutscene-empire" style={{ borderColor: counterpart.color, color: counterpart.color }}>
-                {scene.kind === 'spy_theft' ? 'Target' : scene.kind === 'spy_breach' ? 'Culprit' : 'Archives'} · {counterpart.name}
+                {scene.kind === 'spy_theft' || scene.kind === 'spy_sabotage' ? 'Target' : scene.kind === 'spy_breach' ? 'Culprit' : 'Archives'} · {counterpart.name}
               </span>
             ) : null}
             {framed ? (
@@ -203,6 +220,15 @@ export function TechCutsceneModal({ state, dispatch, skipAll, onSkipAll, onChoos
             ) : null}
             {pill ? <span className={`cutscene-pill status-${scene.status}`}>{pill}</span> : null}
           </div>
+          {sabotage ? (
+            <article className="cutscene-card">
+              <header>
+                <b>{scene.colonyName ?? 'Rival colony'}</b>
+                <span className="cutscene-field">Sabotage</span>
+              </header>
+              <p>{scene.sabotageDetail ?? 'Operatives wrecked a colony installation.'}</p>
+            </article>
+          ) : (
           <div className={`cutscene-cards ${techs.length > 1 ? 'multi' : ''}`}>
             {techs.map((tech) => {
               if (!tech) return null
@@ -224,6 +250,7 @@ export function TechCutsceneModal({ state, dispatch, skipAll, onSkipAll, onChoos
               )
             })}
           </div>
+          )}
           <div className="cutscene-actions">
             {scene.kind === 'research' ? (
               <button

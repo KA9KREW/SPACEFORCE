@@ -1,8 +1,13 @@
 import type { GameState, TechCutscene } from './types'
 
 export function enqueueTechCutscene(state: GameState, scene: Omit<TechCutscene, 'id'>) {
-  if (scene.techIds.length === 0) return
-  const item: TechCutscene = { ...scene, id: `cut-${state.nextId++}` }
+  const sabotage = scene.kind === 'spy_sabotage'
+  if (!sabotage && scene.techIds.length === 0) return
+  const item: TechCutscene = {
+    ...scene,
+    sabotageDetail: scene.sabotageDetail ?? null,
+    id: `cut-${state.nextId++}`,
+  }
   if (!state.pendingTechCutscene) state.pendingTechCutscene = item
   else state.techCutsceneQueue.push(item)
 }

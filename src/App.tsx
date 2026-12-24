@@ -403,6 +403,7 @@ export default function App() {
     setActivePanel(null)
     if (scene.kind === 'research') playSfx('research')
     else if (scene.kind === 'invasion_salvage') playSfx('salvage')
+    else if (scene.kind === 'spy_sabotage') playSfx('explode')
     else playSfx('spyTheft')
   }, [game?.pendingTechCutscene?.id, skipCutscenes])
 
@@ -801,7 +802,7 @@ export default function App() {
             onChooseTech={() => setOpenTechAfterCutscene(true)}
           />
         ) : null}
-        {screen === 'game' && founding ? (
+        {screen === 'game' && founding && !game?.pendingNews && !game?.pendingTechCutscene && !game?.pendingStellarCinema && game?.phase !== 'combat' && game?.phase !== 'assault' ? (
           <ColonyFoundingCutscene planetName={founding.planetName} biome={founding.biome} onSkip={() => setFounding(null)} />
         ) : null}
         {screen === 'game' && game?.pendingStellarCinema ? (
@@ -810,7 +811,7 @@ export default function App() {
             onSkip={() => dispatch({ type: 'dismissStellarCinema' })}
           />
         ) : null}
-        {screen === 'game' && game && (game.phase === 'victory' || game.phase === 'defeat' || game.phase === 'council' || game.phase === 'crisis') ? (
+        {screen === 'game' && game && !game.pendingNews && !game.pendingTechCutscene && !game.pendingStellarCinema && (game.phase === 'victory' || game.phase === 'defeat' || game.phase === 'council' || game.phase === 'crisis') ? (
           <EndingOverlay
             state={game}
             onMenu={() => {

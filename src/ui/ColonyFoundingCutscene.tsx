@@ -15,7 +15,7 @@ export function ColonyFoundingCutscene({ planetName, biome, onSkip }: Props) {
         <div className="assault-kicker">Colony Founded</div>
         <h2>{planetName}</h2>
         <p>The Colony Base is online. Civic lights will grow as population fills the world.</p>
-        <button className="btn primary" onClick={onSkip}>SKIP</button>
+        <button className="btn primary" onClick={onSkip}>Continue</button>
       </div>
     </div>
   )
