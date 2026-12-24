@@ -9,10 +9,14 @@ import { tickInvader } from './invaders'
 import { tickMonster } from './monsters'
 import type { StarLabel } from './labels'
 import { createNebula, tickNebula } from './nebula'
-import { createPostStack, createRenderer, type PostStack } from './postfx'
+import { releaseAssetCache } from './assets'
+import { clearAndDispose, disposeScene } from './dispose'
+import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio, type PostStack } from './postfx'
 import { bindTapOrDrag } from './pointerTap'
 import { createStarfield, parallaxStarfield, tickStarfield } from './starfield'
 import { tickShip } from './ships'
+
+export type GalaxyHit = { starId: string | null; fleetId: string | null }
 
 export type GalaxyViewHandle = {
   setState: (state: GameState | null, menuMode: boolean) => void
@@ -30,7 +34,7 @@ type StarNode = {
 export function createGalaxyView(
   canvas: HTMLCanvasElement,
   onHover: (starId: string | null) => void,
-  onClick: (starId: string | null) => void,
+  onClick: (hit: GalaxyHit) => void,
   onLabels: (labels: StarLabel[]) => void,
 ): GalaxyViewHandle {
   const renderer = createRenderer(canvas)
@@ -63,14 +67,29 @@ export function createGalaxyView(
   let state: GameState | null = null
   let menuMode = true
   let raf = 0
+  let contextLost = false
+  let fleetToken = 0
+  const fleetPicks: THREE.Object3D[] = []
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
   const clock = new THREE.Clock()
   const proj = new THREE.Vector3()
+  const unbindContext = bindWebGlRecovery(
+    canvas,
+    () => {
+      contextLost = true
+    },
+    () => {
+      contextLost = false
+      renderer.setPixelRatio(rendererPixelRatio())
+      size()
+    },
+  )
 
   function size() {
     const w = canvas.clientWidth || window.innerWidth
     const h = canvas.clientHeight || window.innerHeight
+    renderer.setPixelRatio(rendererPixelRatio())
     renderer.setSize(w, h, false)
     camera.aspect = w / Math.max(1, h)
     camera.updateProjectionMatrix()
@@ -79,10 +98,7 @@ export function createGalaxyView(
   }
 
   function clearGroup(group: THREE.Group) {
-    while (group.children.length) {
-      const child = group.children[0]!
-      group.remove(child)
-    }
+    clearAndDispose(group, false)
   }
 
   function rebuildStars(game: GameState) {
@@ -112,7 +128,9 @@ export function createGalaxyView(
   }
 
   async function rebuildFleets(game: GameState) {
+    const token = ++fleetToken
     clearGroup(fleetRoot)
+    fleetPicks.length = 0
     for (const fleet of game.fleets) {
       const empire = game.empires.find((e) => e.id === fleet.empireId)
       const lead = fleet.ships[0]
@@ -128,12 +146,21 @@ export function createGalaxyView(
             empire?.designs.find((d) => d.id === lead?.designId)?.chassisStyle ?? 0,
             empire?.factionId,
           )
+      if (token !== fleetToken) return
       mesh.scale.multiplyScalar(invader || monster ? 1.7 : 3.4)
       mesh.position.set(fleet.x + 2.4, 1.6, fleet.y)
       mesh.userData.fleetId = fleet.id
       mesh.userData.monster = Boolean(monster)
       mesh.userData.invader = Boolean(invader)
       mesh.userData.baseY = 1.6
+      const pick = new THREE.Mesh(
+        new THREE.SphereGeometry(2.8, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false }),
+      )
+      pick.userData.fleetId = fleet.id
+      pick.userData.starId = fleet.starId
+      mesh.add(pick)
+      fleetPicks.push(pick)
       fleetRoot.add(mesh)
     }
     for (const empire of game.empires) {
@@ -142,6 +169,7 @@ export function createGalaxyView(
       const star = colony ? game.stars.find((s) => s.id === colony.starId) : undefined
       if (!star) continue
       const freighter = await loadSupportMesh('freighter', empire.color)
+      if (token !== fleetToken) return
       freighter.scale.multiplyScalar(2.2)
       freighter.position.set(star.x - 2.6, 1.1, star.y + 1.8)
       freighter.userData.baseY = 1.1
@@ -230,26 +258,31 @@ export function createGalaxyView(
     }
   }
 
-  function pickStar(ev: PointerEvent): string | null {
+  function pickHit(ev: PointerEvent): GalaxyHit {
     const rect = canvas.getBoundingClientRect()
     pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1
     pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1
     raycaster.setFromCamera(pointer, camera)
+    const fleetHits = raycaster.intersectObjects(fleetPicks, false)
+    const fleetId = fleetHits[0]?.object.userData.fleetId as string | undefined
+    if (fleetId) {
+      const starId = (fleetHits[0]?.object.userData.starId as string | null | undefined) ?? null
+      return { starId, fleetId }
+    }
     const hits = raycaster.intersectObjects(starNodes.map((n) => n.pick))
     const id = hits[0]?.object.userData.starId as string | undefined
-    return id ?? null
+    return { starId: id ?? null, fleetId: null }
   }
 
   const taps = bindTapOrDrag(
     canvas,
     (ev) => {
       if (menuMode) return
-      const id = pickStar(ev)
-      onClick(id)
+      onClick(pickHit(ev))
     },
     (ev) => {
       if (menuMode) return
-      onHover(pickStar(ev))
+      onHover(pickHit(ev).starId)
     },
   )
 
@@ -298,6 +331,7 @@ export function createGalaxyView(
 
   function frame() {
     raf = requestAnimationFrame(frame)
+    if (contextLost) return
     const t = clock.getElapsedTime()
     controls.update()
     tickNebula(nebula, t)
@@ -328,6 +362,7 @@ export function createGalaxyView(
         for (const node of starNodes) galaxyRoot.remove(node.group)
         starNodes.length = 0
         clearGroup(fleetRoot)
+        fleetPicks.length = 0
         clearGroup(lineRoot)
         clearGroup(ringRoot)
         onLabels([])
@@ -354,10 +389,14 @@ export function createGalaxyView(
     resize: size,
     dispose() {
       cancelAnimationFrame(raf)
+      fleetToken += 1
+      unbindContext()
       taps.dispose()
       controls.dispose()
       post?.dispose()
+      disposeScene(scene, false)
       renderer.dispose()
+      releaseAssetCache()
     },
   }
 }

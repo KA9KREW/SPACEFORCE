@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import type { BiomeId } from '../data'
 import { loadPlanetMesh } from './assets'
-import { createRenderer } from './postfx'
+import { disposeObject3D, disposeScene } from './dispose'
+import { bindWebGlRecovery, createRenderer, rendererPixelRatio } from './postfx'
 import { tickPlanet } from './planets'
 
 export function createPlanetPreview(canvas: HTMLCanvasElement) {
@@ -18,10 +19,23 @@ export function createPlanetPreview(canvas: HTMLCanvasElement) {
   scene.add(key, rim)
   let planet: THREE.Group | null = null
   let raf = 0
+  let contextLost = false
+  const unbindContext = bindWebGlRecovery(
+    canvas,
+    () => {
+      contextLost = true
+    },
+    () => {
+      contextLost = false
+      renderer.setPixelRatio(rendererPixelRatio())
+      size()
+    },
+  )
 
   function size() {
     const w = canvas.clientWidth || 220
     const h = canvas.clientHeight || 160
+    renderer.setPixelRatio(rendererPixelRatio())
     renderer.setSize(w, h, false)
     camera.aspect = w / Math.max(1, h)
     camera.updateProjectionMatrix()
@@ -29,6 +43,7 @@ export function createPlanetPreview(canvas: HTMLCanvasElement) {
 
   function frame() {
     raf = requestAnimationFrame(frame)
+    if (contextLost) return
     if (planet) tickPlanet(planet, 0.016)
     renderer.render(scene, camera)
   }
@@ -37,13 +52,18 @@ export function createPlanetPreview(canvas: HTMLCanvasElement) {
 
   return {
     async show(biome: BiomeId, rings: boolean, seed: number) {
-      if (planet) scene.remove(planet)
+      if (planet) {
+        scene.remove(planet)
+        disposeObject3D(planet, true)
+      }
       planet = await loadPlanetMesh(biome, 1.15, rings, seed)
       scene.add(planet)
     },
     resize: size,
     dispose() {
       cancelAnimationFrame(raf)
+      unbindContext()
+      disposeScene(scene)
       renderer.dispose()
     },
   }

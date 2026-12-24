@@ -6,6 +6,7 @@ import {
   SAVE_KEY,
   applyCommand,
   applyCommandAs,
+  fleetCanReach,
   applyCommandList,
   autoDraft,
   blitzResult,
@@ -45,6 +46,7 @@ import { CombatHUD } from './ui/CombatHUD'
 import { DiplomacyModal } from './ui/DiplomacyModal'
 import { DraftScreen } from './ui/DraftScreen'
 import { EspionageModal } from './ui/EspionageModal'
+import { FleetOrderPanel } from './ui/FleetOrderPanel'
 import { FleetsModal } from './ui/FleetsModal'
 import { GalaxyCanvas } from './ui/GalaxyCanvas'
 import { GameModal } from './ui/GameModal'
@@ -129,6 +131,10 @@ export default function App() {
   const [founding, setFounding] = useState<{ planetName: string; biome: string } | null>(null)
   const knownColonies = useRef<Set<string> | null>(null)
   const combatViewRef = useRef<CombatCanvasHandle | null>(null)
+  const [fleetShipIds, setFleetShipIds] = useState<string[]>([])
+  const [fleetOrderOpen, setFleetOrderOpen] = useState(false)
+  const [fleetDestId, setFleetDestId] = useState<string | null>(null)
+  const [fleetRangeNote, setFleetRangeNote] = useState<string | null>(null)
 
   const closePanels = () => {
     setActivePanel(null)
@@ -516,16 +522,50 @@ export default function App() {
           menuMode={screen !== 'game'}
           focusStarId={focusStarId}
           focusNonce={focusNonce}
-          onHover={() => undefined}
-          onClick={(starId) => {
+          onHover={(starId) => {
+            if (starId) setFleetDestId(starId)
+          }}
+          onClick={(hit) => {
             if (!game || screen !== 'game') return
+            if (hit.fleetId) {
+              const fleet = game.fleets.find((f) => f.id === hit.fleetId)
+              if (fleet && fleet.empireId === game.playerEmpireId && fleet.eta <= 0) {
+                dispatch({ type: 'selectFleet', fleetId: fleet.id })
+                if (fleet.starId) dispatch({ type: 'selectStar', starId: fleet.starId })
+                setFleetShipIds(fleet.ships.map((s) => s.id))
+                setFleetOrderOpen(true)
+                setFleetRangeNote(null)
+                setActivePanel(null)
+                return
+              }
+            }
+            const starId = hit.starId
             if (!starId) {
               dispatch({ type: 'selectStar', starId: null })
+              dispatch({ type: 'selectFleet', fleetId: null })
+              setFleetOrderOpen(false)
+              setFleetShipIds([])
+              setFleetRangeNote(null)
               closePanels()
               return
             }
-            if (game.selectedFleetId) {
-              dispatch({ type: 'moveFleet', fleetId: game.selectedFleetId, starId })
+            if (fleetOrderOpen && game.selectedFleetId && fleetShipIds.length > 0) {
+              const fleet = game.fleets.find((f) => f.id === game.selectedFleetId)
+              const selected = fleet?.ships.filter((s) => fleetShipIds.includes(s.id)) ?? []
+              if (fleet && selected.length > 0) {
+                const preview = { ...fleet, ships: selected }
+                setFleetDestId(starId)
+                if (!fleetCanReach(game, preview, starId)) {
+                  const dest = game.stars.find((s) => s.id === starId)
+                  setFleetRangeNote(`${dest?.name ?? 'Destination'} is out of fuel range.`)
+                  return
+                }
+                dispatch({ type: 'moveShips', fleetId: fleet.id, shipIds: fleetShipIds, starId })
+                setFleetOrderOpen(false)
+                setFleetShipIds([])
+                setFleetRangeNote(null)
+                return
+              }
             }
             dispatch({ type: 'selectStar', starId })
             openPanel('system')
@@ -578,7 +618,7 @@ export default function App() {
             }}
           />
         ) : null}
-        {screen === 'game' && game && game.phase !== 'combat' && game.phase !== 'assault' ? (
+        {screen === 'game' && game && game.phase !== 'combat' && game.phase !== 'assault' && !showCombat ? (
           <HUD
             state={game}
             dispatch={dispatch}
@@ -640,6 +680,27 @@ export default function App() {
             dispatch={dispatch}
             onClose={() => setActivePanel(null)}
             onOpenSurface={() => setActivePanel('surface')}
+          />
+        ) : null}
+        {screen === 'game' && game && fleetOrderOpen && !showCombat && game.phase === 'galaxy' ? (
+          <FleetOrderPanel
+            state={game}
+            dispatch={dispatch}
+            selectedShipIds={fleetShipIds}
+            destStarId={fleetDestId}
+            rangeNote={fleetRangeNote}
+            onToggleShip={(shipId) =>
+              setFleetShipIds((prev) => (prev.includes(shipId) ? prev.filter((id) => id !== shipId) : [...prev, shipId]))
+            }
+            onSelectAll={() => {
+              const fleet = game.fleets.find((f) => f.id === game.selectedFleetId)
+              setFleetShipIds(fleet?.ships.map((s) => s.id) ?? [])
+            }}
+            onClear={() => setFleetShipIds([])}
+            onClose={() => {
+              setFleetOrderOpen(false)
+              setFleetRangeNote(null)
+            }}
           />
         ) : null}
         {activePanel === 'fleets' && game ? (
@@ -725,10 +786,10 @@ export default function App() {
             onClose={() => setActivePanel(null)}
           />
         ) : null}
-        {screen === 'game' && game?.pendingNews && !game.pendingTechCutscene && game.phase !== 'combat' && game.phase !== 'assault' ? (
+        {screen === 'game' && game?.pendingNews && !game.pendingTechCutscene && game.phase !== 'combat' && game.phase !== 'assault' && !showCombat ? (
           <NewsModal state={game} dispatch={dispatch} />
         ) : null}
-        {screen === 'game' && game?.pendingTechCutscene && game.phase !== 'combat' && game.phase !== 'assault' ? (
+        {screen === 'game' && game?.pendingTechCutscene && game.phase !== 'combat' && game.phase !== 'assault' && !showCombat ? (
           <TechCutsceneModal
             state={game}
             dispatch={dispatch}

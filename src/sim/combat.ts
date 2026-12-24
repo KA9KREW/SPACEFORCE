@@ -789,22 +789,31 @@ export function combatRetreat(state: GameState) {
   const combat = state.combat
   if (!combat || combat.winnerEmpireId) return
   const playerFleet = state.fleets.find((f) => f.empireId === state.playerEmpireId && f.starId === combat.starId)
-  if (!playerFleet) return
   const home = state.colonies.find((c) => c.empireId === state.playerEmpireId)
-  if (!home) return
-  playerFleet.starId = home.starId
-  const star = starById(state, home.starId)
-  playerFleet.x = star.x
-  playerFleet.y = star.y
+  if (playerFleet && home) {
+    playerFleet.starId = home.starId
+    const star = starById(state, home.starId)
+    playerFleet.x = star.x
+    playerFleet.y = star.y
+  }
   combat.winnerEmpireId = combat.attackerEmpireId === state.playerEmpireId ? combat.defenderEmpireId : combat.attackerEmpireId
-  combat.log.unshift('Player fleet retreated.')
+  combat.log.unshift(playerFleet && home ? 'Player fleet retreated.' : 'Player withdrew from battle.')
   applyCombatResults(state)
 }
 
 export function closeCombat(state: GameState) {
-  if (state.combat?.winnerEmpireId) {
-    state.combat = null
-    if (state.phase !== 'crisis') state.phase = 'galaxy'
+  if (!state.combat) return
+  if (!state.combat.winnerEmpireId) {
+    state.combat.winnerEmpireId =
+      state.combat.attackerEmpireId === state.playerEmpireId
+        ? state.combat.defenderEmpireId
+        : state.combat.attackerEmpireId
+    applyCombatResults(state)
+  }
+  state.combat = null
+  if (state.phase === 'combat' || state.phase === 'assault') state.phase = 'galaxy'
+  else if (state.phase !== 'crisis' && state.phase !== 'victory' && state.phase !== 'defeat' && state.phase !== 'council') {
+    state.phase = 'galaxy'
   }
 }
 

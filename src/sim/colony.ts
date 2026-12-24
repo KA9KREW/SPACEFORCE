@@ -83,12 +83,30 @@ export function canBuild(state: GameState, colony: Colony, buildingId: BuildingI
   return null
 }
 
-export function queueBuilding(state: GameState, colonyId: string, buildingId: BuildingId) {
+const DEFENSE_BUILDINGS = new Set<BuildingId>([
+  'missile',
+  'starbase',
+  'battlestation',
+  'starFortress',
+  'planetaryShield',
+  'marineBarracks',
+])
+
+export function queueBuilding(state: GameState, colonyId: string, buildingId: BuildingId, swap = false) {
   const colony = colonyById(state, colonyId)
   if (colony.empireId !== state.playerEmpireId) return
   const reason = canBuild(state, colony, buildingId)
   if (reason) return
-  colony.queue.push({ kind: 'building', id: buildingId, remaining: BUILDING_BY_ID[buildingId].cost })
+  const item = { kind: 'building' as const, id: buildingId, remaining: BUILDING_BY_ID[buildingId].cost }
+  if (swap && colony.queue[0]?.kind === 'building') {
+    colony.queue[0] = item
+    return
+  }
+  colony.queue.push(item)
+}
+
+export function swapQueue(state: GameState, colonyId: string, buildingId: BuildingId) {
+  queueBuilding(state, colonyId, buildingId, true)
 }
 
 export function cancelQueue(state: GameState, colonyId: string, index: number) {
@@ -97,18 +115,41 @@ export function cancelQueue(state: GameState, colonyId: string, index: number) {
   colony.queue.splice(index, 1)
 }
 
-export function colonyBuildRate(state: GameState, colony: Colony) {
+export function colonyShipRate(state: GameState, colony: Colony) {
   const out = colonyOutput(state, colony)
-  return out.industry * ((colony.sliders.ship + colony.sliders.def) / 100)
+  return out.industry * (colony.sliders.ship / 100)
+}
+
+export function colonyIndustryRate(state: GameState, colony: Colony) {
+  const out = colonyOutput(state, colony)
+  return out.industry * (colony.sliders.ind / 100)
+}
+
+export function colonyDefenseRate(state: GameState, colony: Colony) {
+  const out = colonyOutput(state, colony)
+  return out.industry * (colony.sliders.def / 100)
+}
+
+export function colonyBuildRate(state: GameState, colony: Colony, item = colony.queue[0]) {
+  if (!item) return colonyIndustryRate(state, colony)
+  if (item.kind === 'ship') return colonyShipRate(state, colony)
+  const industry = colonyIndustryRate(state, colony)
+  return DEFENSE_BUILDINGS.has(item.id) ? industry + colonyDefenseRate(state, colony) : industry
 }
 
 export function queueTurnsLeft(state: GameState, colony: Colony, index = 0): number {
   const item = colony.queue[index]
   if (!item) return 0
-  const rate = colonyBuildRate(state, colony)
+  const rate = colonyBuildRate(state, colony, item)
   if (rate <= 0.05) return 99
   let remaining = item.remaining
-  if (index === 0) remaining = Math.max(0, remaining - colony.storedProd)
+  if (index === 0) {
+    const stored =
+      item.kind === 'ship'
+        ? (colony.storedShipProd ?? 0)
+        : (colony.storedBuildProd ?? colony.storedProd ?? 0)
+    remaining = Math.max(0, remaining - stored)
+  }
   return Math.max(1, Math.ceil(remaining / rate))
 }
 
@@ -186,20 +227,39 @@ export function tickColony(state: GameState, colony: Colony) {
     SIZE_MAX_POP[planet.size] * (0.6 + planetYield(planet).biome.habitability * 0.4) * fx.maxPop * sub,
   )
 
-  let prod = shipPts + defPts + colony.storedProd
-  colony.storedProd = 0
-  while (colony.queue.length > 0 && prod > 0) {
+  colony.storedShipProd = (colony.storedShipProd ?? 0) + shipPts
+  colony.storedBuildProd = (colony.storedBuildProd ?? colony.storedProd ?? 0) + indPts
+  let defPool = defPts
+  while (colony.queue.length > 0) {
     const item = colony.queue[0]
     if (!item) break
-    const spend = Math.min(prod, item.remaining)
-    item.remaining -= spend
-    prod -= spend
+    if (item.kind === 'ship') {
+      if ((colony.storedShipProd ?? 0) <= 0) break
+      const spend = Math.min(colony.storedShipProd ?? 0, item.remaining)
+      item.remaining -= spend
+      colony.storedShipProd = (colony.storedShipProd ?? 0) - spend
+    } else {
+      const defense = DEFENSE_BUILDINGS.has(item.id)
+      const pool = (colony.storedBuildProd ?? 0) + (defense ? defPool : 0)
+      if (pool <= 0) break
+      const spend = Math.min(pool, item.remaining)
+      item.remaining -= spend
+      const fromBuild = Math.min(colony.storedBuildProd ?? 0, spend)
+      colony.storedBuildProd = (colony.storedBuildProd ?? 0) - fromBuild
+      if (defense) defPool -= spend - fromBuild
+    }
     if (item.remaining <= 0.01) {
       colony.queue.shift()
       completeItem(state, colony, item)
+    } else {
+      break
     }
   }
-  colony.storedProd = prod
+  if (colony.queue[0]?.kind === 'building' && DEFENSE_BUILDINGS.has(colony.queue[0].id)) {
+    colony.storedBuildProd = (colony.storedBuildProd ?? 0) + defPool
+    defPool = 0
+  }
+  colony.storedProd = (colony.storedShipProd ?? 0) + (colony.storedBuildProd ?? 0) + defPool
 }
 
 export function terraformColony(state: GameState, colonyId: string) {
@@ -276,6 +336,8 @@ function autoLandColonyBase(state: GameState, colony: Colony) {
     buildings: [],
     queue: [],
     storedProd: 0,
+    storedShipProd: 0,
+    storedBuildProd: 0,
     food: 4,
     plagueTurns: 0,
     governorId: null,

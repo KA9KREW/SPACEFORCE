@@ -12,14 +12,47 @@ export type PostStack = {
   dispose: () => void
 }
 
+export function isMobileOrTouch(): boolean {
+  if (typeof window === 'undefined') return false
+  return (
+    window.innerWidth <= 960 ||
+    window.innerHeight <= 520 ||
+    window.matchMedia('(pointer: coarse)').matches ||
+    navigator.maxTouchPoints > 0
+  )
+}
+
+export function rendererPixelRatio(): number {
+  const cap = isMobileOrTouch() ? 1.25 : 1.5
+  return Math.min(window.devicePixelRatio || 1, cap)
+}
+
+export function bindWebGlRecovery(
+  canvas: HTMLCanvasElement,
+  onLost: () => void,
+  onRestored: () => void,
+): () => void {
+  const lost = (event: Event) => {
+    event.preventDefault()
+    onLost()
+  }
+  const restored = () => onRestored()
+  canvas.addEventListener('webglcontextlost', lost, false)
+  canvas.addEventListener('webglcontextrestored', restored, false)
+  return () => {
+    canvas.removeEventListener('webglcontextlost', lost)
+    canvas.removeEventListener('webglcontextrestored', restored)
+  }
+}
+
 export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !isMobileOrTouch(),
     alpha: false,
-    powerPreference: 'high-performance',
+    powerPreference: isMobileOrTouch() ? 'default' : 'high-performance',
   })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.setPixelRatio(rendererPixelRatio())
   renderer.toneMapping = THREE.AgXToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -34,13 +67,19 @@ export function createPostStack(
   width: number,
   height: number,
 ): PostStack {
+  const mobile = isMobileOrTouch() || window.innerWidth <= 960
   const target = new THREE.WebGLRenderTarget(width, height, {
     type: THREE.HalfFloatType,
     samples: 0,
   })
   const composer = new EffectComposer(renderer, target)
   composer.addPass(new RenderPass(scene, camera))
-  const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.42, 0.4, 0.28)
+  const bloom = new UnrealBloomPass(
+    new THREE.Vector2(width, height),
+    mobile ? 0.16 : 0.42,
+    mobile ? 0.22 : 0.4,
+    mobile ? 0.42 : 0.28,
+  )
   composer.addPass(bloom)
   composer.addPass(new OutputPass())
   return {

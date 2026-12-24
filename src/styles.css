@@ -251,6 +251,11 @@ select, input[type="number"] {
   max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
   overflow: auto; padding: 20px; -webkit-overflow-scrolling: touch;
 }
+.queue-list, .build-grid, .fleet-list, .dest-list, .ship-select-list {
+  max-height: min(46dvh, 280px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .tech-modal { width: min(1120px, 96vw); max-height: 90dvh; }
 .design-modal { width: min(1120px, 96vw); height: min(760px, calc(100dvh - 16px)); max-height: calc(100dvh - 16px); overflow: hidden; display: flex; flex-direction: column; }
 .design-layout { display: grid; grid-template-columns: minmax(220px, 0.9fr) 1.3fr; gap: 10px; min-height: 0; flex: 1; overflow: hidden; }
@@ -317,7 +322,10 @@ select, input[type="number"] {
   bottom: max(6px, env(safe-area-inset-bottom));
   display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding: 6px 8px;
   max-height: 112px;
+  z-index: 40;
 }
+.combat-exit { display: flex; width: 100%; justify-content: flex-end; }
+.combat-return { min-height: 36px; min-width: 160px; font-size: 13px; }
 .combat-stats { min-width: 220px; }
 .combat-log { margin-top: 4px; color: var(--muted); font-size: 12px; max-height: 28px; overflow: auto; }
 .combat-line { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -470,7 +478,8 @@ select, input[type="number"] {
     right: max(6px, env(safe-area-inset-right));
     bottom: max(4px, env(safe-area-inset-bottom));
     flex-direction: column; align-items: stretch; padding: 3px 5px; gap: 3px;
-    max-height: 74px;
+    max-height: 96px;
+    overflow: visible;
   }
   .combat-hud h3 { font-size: 12px; margin: 0; }
   .combat-stats { min-width: 0; font-size: 11px; }
@@ -524,7 +533,12 @@ select, input[type="number"] {
   .system-drawer .orbit-btn { min-height: 26px; padding: 2px 6px; font-size: 11px; }
   .system-drawer .tabs { margin: 4px 0; gap: 4px; }
   .system-drawer .tabs .btn { min-height: 26px; padding: 2px 4px; font-size: 11px; }
-  .system-drawer .panel-body { overflow: hidden; padding-right: 0; }
+  .system-drawer .panel-body {
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: 0;
+    -webkit-overflow-scrolling: touch;
+  }
   .system-drawer .colony-stats { margin: 0 0 4px; font-size: 11px; gap: 4px 8px; }
   .system-drawer .ship-build { font-size: 11px; }
   .system-drawer .ship-build select { min-height: 24px; font-size: 11px; }
@@ -698,6 +712,12 @@ select, input[type="number"] {
 .surface-badges span, .gov-badge { border: 1px solid var(--line); padding: 2px 6px; }
 .surface-controls { overflow: auto; min-height: 0; }
 .surface-queue { display: grid; gap: 6px; margin: 6px 0; }
+.surface-queue-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.surface-prod-hint { margin: 0; font-size: 11px; }
+.fleet-order-panel { z-index: calc(var(--z-drawer) + 2); }
+.fleet-order-actions { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.fleet-ship-picks { max-height: min(42dvh, 220px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.fleet-order-hint { margin: 6px 0 0; font-size: 12px; }
 .surface-build { margin-top: 6px; }
 .planets-modal, .fleets-modal { width: min(980px, 98vw); }
 .freighter-bar {
@@ -758,7 +778,7 @@ select, input[type="number"] {
   .colony-surface { padding: 4px; max-height: calc(100dvh - 6px); }
   .surface-head h2 { font-size: 13px; }
   .surface-badges { font-size: 10px; gap: 3px 6px; }
-  .surface-controls { overflow: auto; }
+  .surface-controls { overflow: auto; -webkit-overflow-scrolling: touch; }
   .surface-controls .slider { min-height: 22px; height: 22px; margin: 0; }
   .surface-controls .slider input { height: 20px; min-height: 20px; }
   .surface-build { grid-template-columns: 1fr 1fr; gap: 3px; }
@@ -767,8 +787,8 @@ select, input[type="number"] {
   .planets-table-wrap, .fleets-table-wrap { max-height: 58dvh; }
   .moo-combat {
     padding: 3px 5px;
-    max-height: 74px;
-    overflow: hidden;
+    max-height: 96px;
+    overflow: visible;
     gap: 2px;
   }
   .initiative-strip { min-height: 18px; }
@@ -1433,4 +1453,24 @@ select, input[type="number"] {
   .leaders-scroll { overflow: auto; min-height: 0; flex: 1; }
   .diplo-hero .row .btn, .diplo-modal .row .btn, .leaders-modal .btn { min-height: 26px; padding: 2px 6px; font-size: 11px; }
   .leader-actions select { min-height: 26px; padding: 2px 4px; }
+}
+
+@media (max-height: 390px) {
+  .combat-hud, .moo-combat { max-height: 88px; }
+  .combat-return { min-height: 32px; width: 100%; }
+  .fleet-order-panel, .panel.system-drawer {
+    max-height: calc(100dvh - var(--hud-top-h) - var(--hud-bottom-h) - env(safe-area-inset-bottom));
+  }
+  .fleet-ship-picks, .queue-list, .build-grid, .fleet-list {
+    max-height: min(36dvh, 140px);
+  }
+  .colony-surface { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px); }
+  .surface-build { max-height: 28dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .assault-actions, .stellar-cinema-head { flex-wrap: wrap; }
+  .assault-cinema-frame, .stellar-cinema-frame {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px);
+  }
+  .modal, .tech-modal, .rank-modal, .design-modal, .diplo-modal, .leaders-modal, .fleets-modal, .planets-modal {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 4px);
+  }
 }

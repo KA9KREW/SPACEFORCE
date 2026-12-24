@@ -91,6 +91,8 @@ export type Colony = {
   buildings: BuildingId[]
   queue: QueueItem[]
   storedProd: number
+  storedShipProd?: number
+  storedBuildProd?: number
   food: number
   plagueTurns: number
   governorId: string | null
@@ -446,10 +448,13 @@ export type Command =
   | { type: 'selectStar'; starId: string | null }
   | { type: 'selectPlanet'; planetId: string | null }
   | { type: 'selectFleet'; fleetId: string | null }
+  | { type: 'splitFleet'; fleetId: string; shipIds: string[] }
+  | { type: 'moveShips'; fleetId: string; shipIds: string[]; starId: string }
   | { type: 'setSlider'; colonyId: string; key: SliderKey; value: number }
-  | { type: 'queueBuilding'; colonyId: string; buildingId: BuildingId }
+  | { type: 'queueBuilding'; colonyId: string; buildingId: BuildingId; swap?: boolean }
   | { type: 'queueShip'; colonyId: string; designId: string }
   | { type: 'cancelQueue'; colonyId: string; index: number }
+  | { type: 'swapQueue'; colonyId: string; buildingId: BuildingId }
   | { type: 'rushBuild'; colonyId: string }
   | { type: 'setResearch'; techId: string }
   | { type: 'saveDesign'; design: ShipDesign }

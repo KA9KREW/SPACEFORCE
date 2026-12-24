@@ -28,6 +28,38 @@ export function revealAround(state: GameState, empireId: string, starId: string,
   }
 }
 
+export function splitFleet(state: GameState, fleetId: string, shipIds: string[]): string | null {
+  const fleet = fleetById(state, fleetId)
+  if (fleet.empireId !== state.playerEmpireId) return null
+  if (fleet.eta > 0 || !fleet.starId) return null
+  const wanted = new Set(shipIds)
+  const moving = fleet.ships.filter((ship) => wanted.has(ship.id))
+  const remain = fleet.ships.filter((ship) => !wanted.has(ship.id))
+  if (moving.length === 0) return null
+  if (remain.length === 0) return fleet.id
+  fleet.ships = remain
+  const split = {
+    ...fleet,
+    id: `flt-${state.nextId++}`,
+    name: `${fleet.name} Detachment`,
+    ships: moving,
+    admiralId: null,
+  }
+  state.fleets.push(split)
+  logLine(state, `${split.name} split from ${fleet.name} (${moving.length} ships).`)
+  return split.id
+}
+
+export function moveShips(state: GameState, fleetId: string, shipIds: string[], starId: string) {
+  const fleet = state.fleets.find((f) => f.id === fleetId)
+  if (!fleet) return
+  const ids = shipIds.length > 0 ? shipIds : fleet.ships.map((s) => s.id)
+  const movingId = ids.length === fleet.ships.length ? fleet.id : splitFleet(state, fleetId, ids)
+  if (!movingId) return
+  moveFleet(state, movingId, starId)
+  state.selectedFleetId = movingId
+}
+
 export function moveFleet(state: GameState, fleetId: string, starId: string) {
   const fleet = fleetById(state, fleetId)
   if (fleet.empireId !== state.playerEmpireId) return
@@ -175,6 +207,8 @@ function foundColonyOnPlanet(state: GameState, empireId: string, planetId: strin
     buildings: [],
     queue: [],
     storedProd: 0,
+    storedShipProd: 0,
+    storedBuildProd: 0,
     food: 4,
     plagueTurns: 0,
     governorId: null,

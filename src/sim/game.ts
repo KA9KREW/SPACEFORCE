@@ -1,6 +1,6 @@
 import { generateGame } from './galaxy'
-import { cancelQueue, queueBuilding, rushBuild, sendColonist, setSlider, terraformColony } from './colony'
-import { colonize, dismissColonize, establishOutpost, landColonyBase, moveFleet, openColonize, scanPlayerColonizePrompts } from './fleet'
+import { cancelQueue, queueBuilding, rushBuild, sendColonist, setSlider, swapQueue, terraformColony } from './colony'
+import { colonize, dismissColonize, establishOutpost, landColonyBase, moveFleet, moveShips, openColonize, scanPlayerColonizePrompts, splitFleet } from './fleet'
 import { setResearch } from './research'
 import { deleteDesign, normalizeDesign, queueShip, refitFleet, saveDesign } from './ships'
 import {
@@ -57,11 +57,20 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'selectFleet':
       next.selectedFleetId = command.fleetId
       break
+    case 'splitFleet':
+      splitFleet(next, command.fleetId, command.shipIds)
+      break
+    case 'moveShips':
+      moveShips(next, command.fleetId, command.shipIds, command.starId)
+      break
     case 'setSlider':
       setSlider(next, command.colonyId, command.key, command.value)
       break
     case 'queueBuilding':
-      queueBuilding(next, command.colonyId, command.buildingId)
+      queueBuilding(next, command.colonyId, command.buildingId, command.swap)
+      break
+    case 'swapQueue':
+      swapQueue(next, command.colonyId, command.buildingId)
       break
     case 'queueShip':
       queueShip(next, command.colonyId, command.designId)
@@ -304,6 +313,8 @@ export function deserializeGame(raw: string): GameState {
     colony.governorId ??= null
     colony.foodImport ??= 0
     colony.foodExport ??= 0
+    colony.storedShipProd ??= 0
+    colony.storedBuildProd ??= colony.storedProd ?? 0
   }
   for (const empire of parsed.empires) {
     empire.designs = (empire.designs ?? []).map((design) => normalizeDesign(design))

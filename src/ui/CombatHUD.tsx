@@ -80,12 +80,14 @@ export function CombatHUD({ state, dispatch, onDismiss, onFit, onCenter }: Props
         </div>
         <div className="weapon-bar">
           {combat.winnerEmpireId ? (
-            <button className="btn primary" onClick={onDismiss}>
-              {state.colonies.some((c) => c.starId === combat.starId && c.empireId !== state.playerEmpireId) &&
-              combat.winnerEmpireId === state.playerEmpireId
-                ? 'Planetary Assault'
-                : 'Return to Galaxy'}
-            </button>
+            <div className="combat-exit">
+              <button className="btn primary combat-return" onClick={onDismiss}>
+                {state.colonies.some((c) => c.starId === combat.starId && c.empireId !== state.playerEmpireId) &&
+                combat.winnerEmpireId === state.playerEmpireId
+                  ? 'Planetary Assault'
+                  : 'Return to Galaxy'}
+              </button>
+            </div>
           ) : (
             <>
               {(active?.mounts ?? []).map((mount, index) => {
@@ -127,6 +129,7 @@ export function CombatHUD({ state, dispatch, onDismiss, onFit, onCenter }: Props
                 </button>
               ) : null}
               <button className="btn danger" onClick={() => dispatch({ type: 'combatRetreat' })}>RETREAT</button>
+              <button className="btn" onClick={onDismiss}>LEAVE</button>
             </>
           )}
         </div>

@@ -3,7 +3,8 @@ import type { BiomeId, HullId } from '../data'
 import { loadShipMesh } from './assets'
 import { applyPbrLighting } from './lighting'
 import { createAaaPlanetMesh, flashPlanetShield, tickAaaPlanet } from './planetMesh'
-import { createPostStack, createRenderer, type PostStack } from './postfx'
+import { disposeScene } from './dispose'
+import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio, type PostStack } from './postfx'
 import { createStarfield, tickStarfield } from './starfield'
 
 export type StellarCinemaPhase = 'charge' | 'pierce' | 'fracture' | 'detonate' | 'belt'
@@ -48,6 +49,18 @@ export function createStellarCinema(
   onPhase: (phase: StellarCinemaPhase) => void,
 ): StellarCinemaHandle {
   const renderer = createRenderer(canvas)
+  let contextLost = false
+  const unbindContext = bindWebGlRecovery(
+    canvas,
+    () => {
+      contextLost = true
+    },
+    () => {
+      contextLost = false
+      renderer.setPixelRatio(rendererPixelRatio())
+      size(canvas.clientWidth || 1280, canvas.clientHeight || 800)
+    },
+  )
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x02040c)
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80)
@@ -168,6 +181,7 @@ export function createStellarCinema(
   }
 
   function size(width: number, height: number) {
+    renderer.setPixelRatio(rendererPixelRatio())
     renderer.setSize(width, height, false)
     camera.aspect = width / Math.max(1, height)
     camera.updateProjectionMatrix()
@@ -180,6 +194,7 @@ export function createStellarCinema(
 
   function frame() {
     raf = requestAnimationFrame(frame)
+    if (contextLost) return
     const t = performance.now() / 1000
     if (assetsReady && started === 0) started = performance.now()
     elapsed = skipped ? 12 : started ? (performance.now() - started) / 1000 : 0
@@ -275,7 +290,9 @@ export function createStellarCinema(
     phase: () => current,
     dispose() {
       cancelAnimationFrame(raf)
+      unbindContext()
       post?.dispose()
+      disposeScene(scene)
       renderer.dispose()
     },
   }

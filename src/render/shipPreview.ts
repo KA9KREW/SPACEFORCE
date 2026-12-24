@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import type { ChassisStyle, FactionId, HullId } from '../data'
 import { loadShipMesh } from './assets'
-import { createPostStack, createRenderer, type PostStack } from './postfx'
+import { disposeObject3D, disposeScene } from './dispose'
+import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio, type PostStack } from './postfx'
 import { applyPbrLighting } from './lighting'
 import { createStarfield, tickStarfield } from './starfield'
 import { tickShip } from './ships'
@@ -31,10 +32,23 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
   let lastX = 0
   let lastY = 0
   let token = 0
+  let contextLost = false
+  const unbindContext = bindWebGlRecovery(
+    canvas,
+    () => {
+      contextLost = true
+    },
+    () => {
+      contextLost = false
+      renderer.setPixelRatio(rendererPixelRatio())
+      size()
+    },
+  )
 
   function size() {
     const w = canvas.clientWidth || 240
     const h = canvas.clientHeight || 160
+    renderer.setPixelRatio(rendererPixelRatio())
     renderer.setSize(w, h, false)
     camera.aspect = w / Math.max(1, h)
     camera.updateProjectionMatrix()
@@ -66,6 +80,7 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
 
   function frame() {
     raf = requestAnimationFrame(frame)
+    if (contextLost) return
     const t = performance.now() / 1000
     tickStarfield(starfield, t)
     if (ship) {
@@ -84,7 +99,10 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
       const mine = ++token
       const mesh = await loadShipMesh(hullId, factionColor, chassisStyle, factionId)
       if (mine !== token) return
-      if (ship) scene.remove(ship)
+      if (ship) {
+        scene.remove(ship)
+        disposeObject3D(ship, false)
+      }
       ship = mesh
       scene.add(ship)
       const box = new THREE.Box3().setFromObject(ship)
@@ -97,11 +115,13 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
     dispose() {
       token += 1
       cancelAnimationFrame(raf)
+      unbindContext()
       canvas.removeEventListener('pointerdown', onDown)
       canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerup', onUp)
       canvas.removeEventListener('pointercancel', onUp)
       post?.dispose()
+      disposeScene(scene, false)
       renderer.dispose()
     },
   }
