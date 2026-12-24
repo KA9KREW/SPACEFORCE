@@ -303,6 +303,7 @@ export function deserializeGame(raw: string): GameState {
   parsed.pendingTechCutscene ??= null
   parsed.techCutsceneQueue ??= []
   parsed.pendingStellarCinema ??= null
+  parsed.dismissedAssaultPlanetIds ??= []
   for (const star of parsed.stars) {
     star.ancientVault ??= false
     star.riftPortal ??= false
@@ -315,6 +316,7 @@ export function deserializeGame(raw: string): GameState {
     colony.foodExport ??= 0
     colony.storedShipProd ??= 0
     colony.storedBuildProd ??= colony.storedProd ?? 0
+    colony.storedDefProd ??= 0
   }
   for (const empire of parsed.empires) {
     empire.designs = (empire.designs ?? []).map((design) => normalizeDesign(design))
@@ -335,6 +337,7 @@ export function deserializeGame(raw: string): GameState {
   for (const fleet of parsed.fleets) {
     fleet.ships = fleet.ships.map(hydrateShip)
     fleet.admiralId ??= null
+    fleet.splitHold ??= false
   }
   if (parsed.combat) {
     parsed.combat.riftBattle ??= false

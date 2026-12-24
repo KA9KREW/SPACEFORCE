@@ -1,5 +1,6 @@
 import { BIOME_DEFS } from '../data'
 import { biomeColonizable } from './events'
+import { clearDismissedAssaultsAtStar } from './assault'
 import { riftLocked } from './invaders'
 import { vaultLocked } from './monsters'
 import {
@@ -38,12 +39,14 @@ export function splitFleet(state: GameState, fleetId: string, shipIds: string[])
   if (moving.length === 0) return null
   if (remain.length === 0) return fleet.id
   fleet.ships = remain
+  fleet.splitHold = true
   const split = {
     ...fleet,
     id: `flt-${state.nextId++}`,
     name: `${fleet.name} Detachment`,
     ships: moving,
     admiralId: null,
+    splitHold: true,
   }
   state.fleets.push(split)
   logLine(state, `${split.name} split from ${fleet.name} (${moving.length} ships).`)
@@ -93,6 +96,8 @@ export function tickFleets(state: GameState) {
       fleet.destStarId = null
       fleet.x = dest.x
       fleet.y = dest.y
+      fleet.splitHold = false
+      if (fleet.empireId === state.playerEmpireId) clearDismissedAssaultsAtStar(state, dest.id)
       revealAround(state, fleet.empireId, dest.id)
       logLine(state, `${fleet.name} arrived at ${dest.name}.`)
       if (fleet.empireId === state.playerEmpireId) {
@@ -209,6 +214,7 @@ function foundColonyOnPlanet(state: GameState, empireId: string, planetId: strin
     storedProd: 0,
     storedShipProd: 0,
     storedBuildProd: 0,
+    storedDefProd: 0,
     food: 4,
     plagueTurns: 0,
     governorId: null,
@@ -316,6 +322,7 @@ export function mergeIdleFleets(state: GameState) {
   const groups = new Map<string, typeof state.fleets>()
   for (const fleet of state.fleets) {
     if (!fleet.starId || fleet.eta > 0) continue
+    if (fleet.splitHold) continue
     const key = `${fleet.empireId}:${fleet.starId}`
     const list = groups.get(key) ?? []
     list.push(fleet)

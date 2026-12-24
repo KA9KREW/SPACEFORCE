@@ -93,6 +93,7 @@ export type Colony = {
   storedProd: number
   storedShipProd?: number
   storedBuildProd?: number
+  storedDefProd?: number
   food: number
   plagueTurns: number
   governorId: string | null
@@ -140,6 +141,7 @@ export type Fleet = {
   eta: number
   ships: Ship[]
   admiralId: string | null
+  splitHold?: boolean
 }
 
 export type Empire = {
@@ -442,6 +444,7 @@ export type GameState = {
   pendingTechCutscene: TechCutscene | null
   techCutsceneQueue: TechCutscene[]
   pendingStellarCinema: StellarCinema | null
+  dismissedAssaultPlanetIds: string[]
 }
 
 export type Command =
