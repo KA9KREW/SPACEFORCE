@@ -23,7 +23,7 @@ type Props = {
 const SLIDER_LABEL: Record<SliderKey, string> = {
   ship: 'Ship',
   def: 'Def',
-  ind: 'Ind',
+  ind: 'Build',
   eco: 'Eco',
   tech: 'Tech',
 }
@@ -123,9 +123,15 @@ export function ColonySurfaceModal({ state, dispatch, onClose }: Props) {
               ) : (
                 <div className="muted">Queue empty</div>
               )}
-              <button className="btn gold" disabled={!current || (player?.treasury ?? 0) < buy} onClick={() => dispatch({ type: 'rushBuild', colonyId: colony.id })}>
-                Buy / Rush · {buy} BC
-              </button>
+              <div className="surface-queue-actions">
+                <button className="btn gold" disabled={!current || (player?.treasury ?? 0) < buy} onClick={() => dispatch({ type: 'rushBuild', colonyId: colony.id })}>
+                  Buy / Rush · {buy} BC
+                </button>
+                <button className="btn" disabled={!current} onClick={() => dispatch({ type: 'cancelQueue', colonyId: colony.id, index: 0 })}>
+                  Cancel Build
+                </button>
+              </div>
+              <p className="muted surface-prod-hint">Ship builds ships. Build / Industry builds colony projects.</p>
             </div>
             <div className="colonist-send">
               <select
@@ -151,7 +157,13 @@ export function ColonySurfaceModal({ state, dispatch, onClose }: Props) {
                     key={b.id}
                     className="btn"
                     disabled={Boolean(reason)}
-                    onClick={() => dispatch({ type: 'queueBuilding', colonyId: colony.id, buildingId: b.id })}
+                    onClick={() =>
+                      dispatch({
+                        type: colony.queue[0]?.kind === 'building' ? 'swapQueue' : 'queueBuilding',
+                        colonyId: colony.id,
+                        buildingId: b.id,
+                      })
+                    }
                   >
                     {b.name}
                   </button>

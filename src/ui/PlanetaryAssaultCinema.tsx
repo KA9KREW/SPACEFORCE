@@ -73,7 +73,8 @@ export function PlanetaryAssaultCinema({ state, dispatch, demo = null }: Props) 
     if (!canvas || !stage) return
     const resize = () => {
       const rect = stage.getBoundingClientRect()
-      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const mobile = window.innerWidth <= 960 || window.innerHeight <= 520
+      const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.5)
       canvas.width = Math.max(1, Math.floor(rect.width * dpr))
       canvas.height = Math.max(1, Math.floor(rect.height * dpr))
       canvas.style.width = `${rect.width}px`
@@ -271,6 +272,11 @@ export function PlanetaryAssaultCinema({ state, dispatch, demo = null }: Props) 
                 progressRef.current = 1
                 animStartRef.current = performance.now() - 10_000
                 setProgress(1)
+                if (anim === 'invasion' && pendingInvade.current) {
+                  pendingInvade.current = false
+                  dispatch({ type: 'assaultInvade' })
+                }
+                setAnim(anim === 'invasion' ? 'result' : 'idle')
               }}
               disabled={!busy}
             >
@@ -380,8 +386,14 @@ export function PlanetaryAssaultCinema({ state, dispatch, demo = null }: Props) 
               LAUNCH INVASION
             </button>
           )}
-          <button className="btn" disabled={busy} onClick={() => dispatch({ type: 'assaultLeave' })}>
-            {view.resolved || banner ? 'CLOSE' : 'CEASE FIRE / CLOSE'}
+          <button
+            className="btn primary"
+            onClick={() => {
+              pendingInvade.current = false
+              dispatch({ type: 'assaultLeave' })
+            }}
+          >
+            {view.resolved || banner ? 'CONTINUE TO GALAXY' : 'CEASE FIRE / CLOSE'}
           </button>
         </footer>
       </div>

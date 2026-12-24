@@ -65,7 +65,7 @@ function layer(count: number, radius: number, sizeMin: number, sizeMax: number) 
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
-      uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, window.innerWidth <= 960 ? 1.25 : 1.5) },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,

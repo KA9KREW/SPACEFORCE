@@ -70,13 +70,13 @@ export function StellarConverterCinema({ cinema, onSkip }: Props) {
             </div>
           </div>
           <button
-            className="btn"
+            className="btn primary"
             onClick={() => {
               handleRef.current?.skip()
               onSkip()
             }}
           >
-            Skip
+            {phase === 'belt' ? 'Continue' : 'Skip'}
           </button>
         </header>
         <div className="stellar-stage" ref={stageRef}>

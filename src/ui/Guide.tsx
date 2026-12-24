@@ -9,8 +9,8 @@ export function Guide({ onClose }: Props) {
         <ModalHead title="Quick Guide" onClose={onClose} />
         <p>Drag to orbit the galaxy. Scroll to zoom. Tap a star to open the system drawer. Tap empty space to close it.</p>
         <p>Use the bottom command bar for Planets, Tech, Design, Races, Leaders, News, and Game. Next Turn advances the campaign.</p>
-        <p>Colony sliders always total 100%. Industry builds the queue, Tech fills research, Eco grows people, Ship and Def feed production.</p>
-        <p>Select a fleet in the system panel, then click a destination star inside the gold fuel ring.</p>
+        <p>Colony sliders always total 100%. Ship builds ships, Build / Industry constructs colony projects, Def speeds defense works, Tech fills research, Eco grows people.</p>
+        <p>Tap an orbiting fleet icon to open its ship list. Select ships, Select All, or Split Fleet, then tap a destination star. Fuel range and ETA turns appear before dispatch; out-of-range stars are refused.</p>
         <p>Colony ships found worlds. Outpost ships plant orbital anchors on any unowned body, including gas giants and belts. Destroyers and larger hulls can bombard and invade.</p>
         <p>When a Colony or Outpost ship arrives, the System Colonization modal lists every orbit with biome, size, gravity, minerals, and food potential. Colony Bases settle a second world in the same star. Freighters ship surplus food and can move one colonist between friendly worlds.</p>
         <p>When hostile fleets share a star, tactical combat begins on a 22×14 arena: tap a tile to move, tap an enemy for telemetry, fire mounts, then DONE. Drag to pan, pinch or scroll to zoom, and use FIT or CENTER to reframe.</p>

@@ -17,7 +17,9 @@ import { tickInvader } from './invaders'
 import { tickMonster } from './monsters'
 import { bindTapOrDrag } from './pointerTap'
 import { createNebula, tickNebula } from './nebula'
-import { createPostStack, createRenderer, type PostStack } from './postfx'
+import { releaseAssetCache } from './assets'
+import { clearAndDispose, disposeObject3D, disposeScene } from './dispose'
+import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio, type PostStack } from './postfx'
 import { tickPlanet } from './planets'
 import { createStarfield, tickStarfield } from './starfield'
 import { tickShip } from './ships'
@@ -123,6 +125,19 @@ export function createCombatView(
   const planetPos = new THREE.Vector3(21.7, 1.15, 6.5)
   let cameraMode: 'fit' | 'center' | 'free' = 'fit'
   let fittedOnce = false
+  let contextLost = false
+  let unitToken = 0
+  const unbindContext = bindWebGlRecovery(
+    canvas,
+    () => {
+      contextLost = true
+    },
+    () => {
+      contextLost = false
+      renderer.setPixelRatio(rendererPixelRatio())
+      size()
+    },
+  )
 
   function arenaCenter(width = combat?.width ?? COMBAT_WIDTH, height = combat?.height ?? COMBAT_HEIGHT) {
     return new THREE.Vector3((width - 1) / 2, 0.2, (height - 1) / 2)
@@ -181,6 +196,7 @@ export function createCombatView(
   function size() {
     const w = canvas.clientWidth || window.innerWidth
     const h = canvas.clientHeight || window.innerHeight
+    renderer.setPixelRatio(rendererPixelRatio())
     renderer.setSize(w, h, false)
     camera.aspect = w / Math.max(1, h)
     camera.updateProjectionMatrix()
@@ -190,7 +206,7 @@ export function createCombatView(
   }
 
   function buildGrid(width: number, height: number) {
-    while (grid.children.length) grid.remove(grid.children[0]!)
+    clearAndDispose(grid, true)
     pickables.length = 0
     cellMeshes.clear()
     const lineMat = new THREE.LineBasicMaterial({ color: 0x4fd6ff, transparent: true, opacity: 0.45 })
@@ -266,7 +282,8 @@ export function createCombatView(
   }
 
   async function rebuildUnits(game: GameState, ships: CombatState['ships'], attackerId: string) {
-    while (units.children.length) units.remove(units.children[0]!)
+    const token = ++unitToken
+    clearAndDispose(units, false)
     pickables.splice(0, pickables.length, ...[...cellMeshes.values()])
     for (const ship of ships) {
       if (ship.hp <= 0) continue
@@ -292,6 +309,10 @@ export function createCombatView(
       mesh.userData.invader = isInvaderUnitKind(ship.unitKind)
       mesh.userData.cloaked = Boolean(ship.cloaked)
       mesh.rotation.y = ship.empireId === attackerId ? Math.PI / 2 : -Math.PI / 2
+      if (token !== unitToken) {
+        disposeObject3D(mesh, false)
+        return
+      }
       mesh.userData.shipId = ship.id
       mesh.traverse((obj) => {
         obj.userData.shipId = ship.id
@@ -312,6 +333,10 @@ export function createCombatView(
       const empire = game.empires.find((e) => e.id === assault?.attackerEmpireId)
       for (let i = 0; i < 2; i += 1) {
         const transport = await loadSupportMesh('troopTransport', empire?.color ?? '#fff')
+        if (token !== unitToken) {
+          disposeObject3D(transport, false)
+          return
+        }
         transport.scale.multiplyScalar(1.35)
         transport.position.set(0.35, 0.42, 3.1 + i * 1.5)
         transport.rotation.y = Math.PI / 2
@@ -339,14 +364,20 @@ export function createCombatView(
     const shielded = Boolean(colony?.buildings.includes('planetaryShield') || (assault?.planetaryShield ?? 0) > 0)
     const nextKey = `${world.id}:${world.biome}:${colony ? 1 : 0}:${shielded ? 1 : 0}`
     if (!planet || planetKey !== nextKey) {
-      if (planet) scene.remove(planet)
+      if (planet) {
+        scene.remove(planet)
+        disposeObject3D(planet, true)
+      }
       planet = null
       planetKey = nextKey
       void loadPlanetMesh(world.biome, 2.2, world.rings || world.biome === 'gas', 3, {
         colonized: Boolean(colony),
         shielded,
       }).then((mesh) => {
-        if (planetKey !== nextKey) return
+        if (planetKey !== nextKey) {
+          disposeObject3D(mesh, true)
+          return
+        }
         planet = mesh
           mesh.scale.setScalar(0.72)
         mesh.position.copy(planetPos)
@@ -361,7 +392,7 @@ export function createCombatView(
         scene.add(mesh)
       })
     }
-    while (defenses.children.length) defenses.remove(defenses.children[0]!)
+    clearAndDispose(defenses, true)
     defenses.userData.perimeter = false
     const missiles = colony?.buildings.filter((b) => b === 'missile').length ?? assault?.missileBases ?? 0
     const bases = colony
@@ -405,7 +436,7 @@ export function createCombatView(
     const nextKey = (obstacles ?? []).map((o) => `${o.x},${o.y}`).join('|')
     if (nextKey === rockKey && rocks.children.length === (obstacles?.length ?? 0)) return
     rockKey = nextKey
-    while (rocks.children.length) rocks.remove(rocks.children[0]!)
+    clearAndDispose(rocks, true)
     for (const rock of obstacles ?? []) {
       const group = new THREE.Group()
       const core = new THREE.Mesh(
@@ -494,6 +525,7 @@ export function createCombatView(
 
   function frame() {
     raf = requestAnimationFrame(frame)
+    if (contextLost) return
     const t = performance.now() / 1000
     controls.update()
     tickNebula(nebula, t)
@@ -665,12 +697,16 @@ export function createCombatView(
     resize: size,
     dispose() {
       cancelAnimationFrame(raf)
+      unitToken += 1
+      unbindContext()
       taps.dispose()
       canvas.removeEventListener('pointerdown', markFree)
       canvas.removeEventListener('wheel', markFree)
       controls.dispose()
       post?.dispose()
+      disposeScene(scene, false)
       renderer.dispose()
+      releaseAssetCache()
     },
   }
 }

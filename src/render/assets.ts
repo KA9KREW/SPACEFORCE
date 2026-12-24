@@ -20,6 +20,23 @@ import { createProceduralShip, HULL_SCALE, STARBASE_SCALE } from './ships'
 const loader = new GLTFLoader()
 loader.setMeshoptDecoder(MeshoptDecoder)
 const cache = new Map<string, THREE.Group | null>()
+const inflight = new Map<string, Promise<THREE.Group | null>>()
+
+export function releaseAssetCache() {
+  for (const root of cache.values()) {
+    if (!root) continue
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh
+      if (mesh.geometry) mesh.geometry.dispose()
+      const material = mesh.material
+      if (!material) return
+      const mats = Array.isArray(material) ? material : [material]
+      for (const mat of mats) mat.dispose()
+    })
+  }
+  cache.clear()
+  inflight.clear()
+}
 
 const ALIEN_FLAGSHIP_FACTIONS = new Set(['aetheri', 'varkhul', 'kith', 'ferrum', 'lumen'])
 const STATION_SCALE: Record<OrbitalStationTier, number> = {
@@ -59,15 +76,23 @@ export function resolvePublicUrl(path: string): string {
 async function tryLoad(path: string): Promise<THREE.Group | null> {
   const url = resolvePublicUrl(path)
   if (cache.has(url)) return cache.get(url) ?? null
-  try {
-    const gltf = await loader.loadAsync(url)
-    const root = gltf.scene
-    cache.set(url, root)
-    return root
-  } catch {
-    cache.set(url, null)
-    return null
-  }
+  const pending = inflight.get(url)
+  if (pending) return pending
+  const job = (async () => {
+    try {
+      const gltf = await loader.loadAsync(url)
+      const root = gltf.scene
+      cache.set(url, root)
+      return root
+    } catch {
+      cache.set(url, null)
+      return null
+    } finally {
+      inflight.delete(url)
+    }
+  })()
+  inflight.set(url, job)
+  return job
 }
 
 function cloneWithMaterials(root: THREE.Object3D): THREE.Group {

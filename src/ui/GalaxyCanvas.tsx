@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createGalaxyView, type GalaxyViewHandle } from '../render/galaxyView'
+import { createGalaxyView, type GalaxyHit, type GalaxyViewHandle } from '../render/galaxyView'
 import type { StarLabel } from '../render/labels'
 import type { GameState } from '../sim'
 
@@ -7,7 +7,7 @@ type Props = {
   state: GameState | null
   menuMode: boolean
   onHover: (starId: string | null) => void
-  onClick: (starId: string | null) => void
+  onClick: (hit: GalaxyHit) => void
   focusStarId?: string | null
   focusNonce?: number
 }

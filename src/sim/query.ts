@@ -158,6 +158,14 @@ export function supplyStars(state: GameState, empireId: string): Star[] {
   return state.stars.filter((star) => ids.has(star.id))
 }
 
+export function fleetEtaTurns(state: GameState, fleet: Fleet, destStarId: string): number {
+  if (!fleet.starId) return 99
+  const from = starById(state, fleet.starId)
+  const to = starById(state, destStarId)
+  const speed = fleetSpeed(state, fleet)
+  return Math.max(1, Math.ceil(dist(from, to) / (speed * 6)))
+}
+
 export function fleetCanReach(state: GameState, fleet: Fleet, destStarId: string): boolean {
   if (!fleet.starId) return false
   const from = starById(state, fleet.starId)

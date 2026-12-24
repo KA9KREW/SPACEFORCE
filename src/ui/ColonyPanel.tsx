@@ -8,7 +8,9 @@ import {
   colonyOutput,
   dist,
   fleetCanReach,
+  fleetEtaTurns,
   fleetFuel,
+  queueTurnsLeft,
   gravityLabel,
   outpostAtPlanet,
   vaultLocked,
@@ -30,7 +32,7 @@ type Props = {
 const SLIDER_LABEL: Record<SliderKey, string> = {
   ship: 'Ship',
   def: 'Def',
-  ind: 'Ind',
+  ind: 'Build',
   eco: 'Eco',
   tech: 'Tech',
 }
@@ -205,7 +207,13 @@ export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
                     key={b.id}
                     className="btn"
                     disabled={Boolean(reason)}
-                    onClick={() => dispatch({ type: 'queueBuilding', colonyId: colony.id, buildingId: b.id })}
+                    onClick={() =>
+                      dispatch({
+                        type: colony.queue[0]?.kind === 'building' ? 'swapQueue' : 'queueBuilding',
+                        colonyId: colony.id,
+                        buildingId: b.id,
+                      })
+                    }
                   >
                     {b.name} ({b.cost}) {reason ? `· ${reason}` : ''}
                   </button>
@@ -217,12 +225,15 @@ export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
               {colony.queue.map((item, index) => (
                 <div className="chip" key={`${item.kind}-${index}`}>
                   <span>
-                    {item.kind === 'building' ? BUILDING_BY_ID[item.id].name : item.designId} · {item.remaining.toFixed(0)}
+                    {item.kind === 'building' ? BUILDING_BY_ID[item.id].name : item.designId} · {item.remaining.toFixed(0)} · {queueTurnsLeft(state, colony, index)}t
                   </span>
-                  <button className="btn" onClick={() => dispatch({ type: 'cancelQueue', colonyId: colony.id, index })}>X</button>
+                  <button className="btn" onClick={() => dispatch({ type: 'cancelQueue', colonyId: colony.id, index })}>
+                    {index === 0 ? 'Cancel' : 'X'}
+                  </button>
                 </div>
               ))}
             </div>
+            <p className="muted">Ship slider builds ships. Build slider builds colony projects. Tap a building to swap the active project.</p>
           </>
         ) : null}
 
@@ -313,7 +324,10 @@ export function ColonyPanel({ state, dispatch, onClose, onSurface }: Props) {
                       className="btn"
                       onClick={() => dispatch({ type: 'moveFleet', fleetId: state.selectedFleetId!, starId: s.id })}
                     >
-                      Send: {s.name}
+                      Send: {s.name} · {(() => {
+                        const fleet = state.fleets.find((f) => f.id === state.selectedFleetId)
+                        return fleet ? `${fleetEtaTurns(state, fleet, s.id)}t` : ''
+                      })()}
                     </button>
                   ))}
               </div>
