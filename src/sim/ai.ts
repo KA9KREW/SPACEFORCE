@@ -5,6 +5,8 @@ import { availableTechs, tickResearch } from './research'
 import { designStats } from './query'
 import type { Empire, GameState } from './types'
 import { beginAssault } from './assault'
+import { hasTreaty } from './diplomacy'
+import { isHostileNpc } from './techEffects'
 
 export function runAiEmpire(state: GameState, empire: Empire) {
   if (!empire.alive || empire.isPlayer || empire.factionId === 'remnant' || empire.factionId === 'guardian' || empire.factionId === 'monster' || empire.factionId === 'invader') return
@@ -12,13 +14,15 @@ export function runAiEmpire(state: GameState, empire: Empire) {
   const colonies = state.colonies.filter((c) => c.empireId === empire.id)
   for (const colony of colonies) {
     colony.sliders = { ship: 25, def: 10, ind: 25, eco: 20, tech: 20 }
-    if (canBuild(state, colony, 'hydroponic') === null && !colony.buildings.includes('hydroponic')) {
+    const queuedBuilding = (id: 'hydroponic' | 'factory' | 'robotic' | 'lab') =>
+      colony.queue.some((item) => item.kind === 'building' && item.id === id)
+    if (canBuild(state, colony, 'hydroponic') === null && !colony.buildings.includes('hydroponic') && !queuedBuilding('hydroponic')) {
       colony.queue.push({ kind: 'building', id: 'hydroponic', remaining: 40 })
-    } else if (canBuild(state, colony, 'factory') === null && colony.buildings.filter((b) => b === 'factory').length < 2) {
+    } else if (canBuild(state, colony, 'factory') === null && colony.buildings.filter((b) => b === 'factory').length < 2 && !queuedBuilding('factory')) {
       colony.queue.push({ kind: 'building', id: 'factory', remaining: 60 })
-    } else if (canBuild(state, colony, 'robotic') === null && colony.buildings.filter((b) => b === 'robotic').length < 1) {
+    } else if (canBuild(state, colony, 'robotic') === null && colony.buildings.filter((b) => b === 'robotic').length < 1 && !queuedBuilding('robotic')) {
       colony.queue.push({ kind: 'building', id: 'robotic', remaining: 110 })
-    } else if (canBuild(state, colony, 'lab') === null && !colony.buildings.includes('lab')) {
+    } else if (canBuild(state, colony, 'lab') === null && !colony.buildings.includes('lab') && !queuedBuilding('lab')) {
       colony.queue.push({ kind: 'building', id: 'lab', remaining: 50 })
     }
     const destroyer = empire.designs.find((d) => d.hullId === 'destroyer')
@@ -131,6 +135,11 @@ export function aiAssaultIfPresent(state: GameState) {
     if (fleet.empireId === 'guardian' || fleet.empireId === 'monsters' || fleet.empireId === 'rift-invaders') continue
     const colony = state.colonies.find((c) => c.starId === fleet.starId && c.empireId !== fleet.empireId)
     if (!colony) continue
+    if (colony.empireId === state.playerEmpireId) {
+      const attacker = state.empires.find((e) => e.id === fleet.empireId)
+      const atWar = hasTreaty(state, state.playerEmpireId, fleet.empireId, 'war')
+      if (!atWar && !(attacker && isHostileNpc(attacker.factionId))) continue
+    }
     const defenders = state.fleets.some((f) => f.starId === fleet.starId && f.empireId === colony.empireId)
     if (!defenders && fleet.ships.some((s) => !isCivilianHull(s.hullId))) {
       beginAssault(state, fleet.id, colony.planetId)

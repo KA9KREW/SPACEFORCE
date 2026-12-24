@@ -198,6 +198,7 @@ function foundColony(state: GameState, empire: Empire, star: Star, planet: Plane
     storedProd: 0,
     storedShipProd: 0,
     storedBuildProd: 0,
+    storedDefProd: 0,
     food: 6,
     plagueTurns: 0,
     governorId: null,
@@ -267,6 +268,7 @@ function emptyBlitzState(seed: number, p1: FactionId): GameState {
     pendingTechCutscene: null,
     techCutsceneQueue: [],
     pendingStellarCinema: null,
+    dismissedAssaultPlanetIds: [],
   }
 }
 

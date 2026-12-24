@@ -5,8 +5,9 @@ import { grantCrisisVictory } from './invaders'
 import { grantVaultReward } from './monsters'
 import { Rng } from './rng'
 import { captureColonyWorld } from './assault'
+import { hasTreaty } from './diplomacy'
 import { admiralBonus, designStats, empireById, logLine, starById } from './query'
-import { techEffects } from './techEffects'
+import { isHostileNpc, techEffects } from './techEffects'
 import type { CombatFx, CombatMount, CombatObstacle, CombatShip, CombatState, Fleet, GameState, ShipDesign } from './types'
 
 export const COMBAT_WIDTH = 22
@@ -931,6 +932,21 @@ export function combatInvade(state: GameState) {
   combat.log.unshift('Ground invasion captures the colony.')
 }
 
+function empiresEngage(state: GameState, a: string, b: string) {
+  if (a === b) return false
+  const ea = state.empires.find((e) => e.id === a)
+  const eb = state.empires.find((e) => e.id === b)
+  if (!ea || !eb) return true
+  if (isHostileNpc(ea.factionId) || isHostileNpc(eb.factionId)) return true
+  const blitz = (a === 'emp-p1' || a === 'emp-p2') && (b === 'emp-p1' || b === 'emp-p2')
+  if (blitz) return true
+  if (a === state.playerEmpireId || b === state.playerEmpireId) {
+    const other = a === state.playerEmpireId ? b : a
+    return hasTreaty(state, state.playerEmpireId, other, 'war')
+  }
+  return true
+}
+
 export function detectCombats(state: GameState) {
   const stars = new Set(state.fleets.filter((f) => f.starId && f.eta <= 0).map((f) => f.starId as string))
   for (const starId of stars) {
@@ -939,7 +955,8 @@ export function detectCombats(state: GameState) {
     if (empires.length < 2) continue
     const playerHere = empires.includes(state.playerEmpireId)
     const attacker = playerHere ? state.playerEmpireId : empires[0]!
-    const defender = empires.find((id) => id !== attacker) ?? empires[1]!
+    const defender = empires.find((id) => id !== attacker && empiresEngage(state, attacker, id))
+    if (!defender) continue
     startCombat(state, starId, attacker, defender)
     if (state.phase === 'combat') return
   }

@@ -34,20 +34,21 @@ export function endTurn(state: GameState) {
   tickInvaders(state)
   mergeIdleFleets(state)
   detectCombats(state)
-  if ((state.phase as string) === 'combat') {
-    state.turn += 1
-    return
-  }
-  maybeOfferAssault(state)
-  if ((state.phase as string) === 'assault') {
-    state.turn += 1
-    return
-  }
+  const playerCombatOpen = (state.phase as string) === 'combat' || Boolean(state.combat?.playerInvolved && !state.combat.winnerEmpireId)
+  if (!playerCombatOpen) maybeOfferAssault(state)
   aiAssaultIfPresent(state)
   tickDiplomacy(state)
   tickPlagues(state)
   tickEvents(state)
   state.turn += 1
+  if (state.combat?.playerInvolved && !state.combat.winnerEmpireId) {
+    state.phase = 'combat'
+    return
+  }
+  if (state.assault?.playerInvolved && !state.assault.resolved) {
+    state.phase = 'assault'
+    return
+  }
   const ended = checkEnd(state)
   if ((state.phase as string) !== 'crisis') state.phase = ended
   if (state.phase === 'galaxy') {

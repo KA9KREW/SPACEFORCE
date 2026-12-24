@@ -18,7 +18,7 @@ import {
 } from './query'
 import { pushSummary } from './summary'
 import { techEffects } from './techEffects'
-import type { Colony, GameState, SliderKey, Sliders } from './types'
+import type { Colony, GameState, QueueItem, SliderKey, Sliders } from './types'
 
 export const SLIDER_KEYS: SliderKey[] = ['ship', 'def', 'ind', 'eco', 'tech']
 
@@ -137,19 +137,25 @@ export function colonyBuildRate(state: GameState, colony: Colony, item = colony.
   return DEFENSE_BUILDINGS.has(item.id) ? industry + colonyDefenseRate(state, colony) : industry
 }
 
+function firstQueueIndex(colony: Colony, kind: QueueItem['kind']) {
+  return colony.queue.findIndex((item) => item.kind === kind)
+}
+
+function storedForQueueItem(colony: Colony, item: QueueItem, index: number) {
+  if (item.kind === 'ship') {
+    return index === firstQueueIndex(colony, 'ship') ? (colony.storedShipProd ?? 0) : 0
+  }
+  if (index !== firstQueueIndex(colony, 'building')) return 0
+  const defense = DEFENSE_BUILDINGS.has(item.id)
+  return (colony.storedBuildProd ?? colony.storedProd ?? 0) + (defense ? (colony.storedDefProd ?? 0) : 0)
+}
+
 export function queueTurnsLeft(state: GameState, colony: Colony, index = 0): number {
   const item = colony.queue[index]
   if (!item) return 0
   const rate = colonyBuildRate(state, colony, item)
   if (rate <= 0.05) return 99
-  let remaining = item.remaining
-  if (index === 0) {
-    const stored =
-      item.kind === 'ship'
-        ? (colony.storedShipProd ?? 0)
-        : (colony.storedBuildProd ?? colony.storedProd ?? 0)
-    remaining = Math.max(0, remaining - stored)
-  }
+  const remaining = Math.max(0, item.remaining - storedForQueueItem(colony, item, index))
   return Math.max(1, Math.ceil(remaining / rate))
 }
 
@@ -212,15 +218,20 @@ export function tickColony(state: GameState, colony: Colony) {
   const techPts = out.research * (colony.sliders.tech / 100)
 
   colony.factories += indPts / 80
-  colony.food += out.food + ecoPts * 0.15
   empire.treasury += out.credits
   empire.research += techPts
 
+  const produced = out.food + ecoPts * 0.15
+  const need = colonyFoodNeed(colony)
+  const net = produced - need
+  colony.food = capColonyFood(colony, colony.food + net)
+
   const gov = governorBonus(state, colony)
-  const growth =
-    (0.12 + colony.food / Math.max(8, colony.maxPop * 6)) * bonus.growth * fx.growth * (1 + gov.growth) * gravityPenalty(empire, planet, colony) * (colony.buildings.includes('cloningCenter') ? 1.3 : 1)
+  const fed = colony.food > 0 || net >= -0.05
+  const growth = fed
+    ? (0.12 + colony.food / Math.max(8, colony.maxPop * 6)) * bonus.growth * fx.growth * (1 + gov.growth) * gravityPenalty(empire, planet, colony) * (colony.buildings.includes('cloningCenter') ? 1.3 : 1)
+    : 0
   if (colony.pop < colony.maxPop) colony.pop = Math.min(colony.maxPop, colony.pop + growth)
-  colony.food = Math.max(0, colony.food - colony.pop * 0.4)
 
   const sub = empire.traitIds?.includes('subterranean') ? 1.2 : 1
   colony.maxPop = Math.round(
@@ -229,37 +240,57 @@ export function tickColony(state: GameState, colony: Colony) {
 
   colony.storedShipProd = (colony.storedShipProd ?? 0) + shipPts
   colony.storedBuildProd = (colony.storedBuildProd ?? colony.storedProd ?? 0) + indPts
-  let defPool = defPts
+  colony.storedDefProd = (colony.storedDefProd ?? 0) + defPts
+  advanceShipQueue(state, colony)
+  advanceBuildingQueue(state, colony)
+  colony.storedProd = (colony.storedShipProd ?? 0) + (colony.storedBuildProd ?? 0) + (colony.storedDefProd ?? 0)
+}
+
+function capColonyFood(colony: Colony, value: number) {
+  const cap = colonyFoodNeed(colony) + 4
+  return Math.max(0, Math.min(cap, value))
+}
+
+function advanceShipQueue(state: GameState, colony: Colony) {
   while (colony.queue.length > 0) {
-    const item = colony.queue[0]
-    if (!item) break
-    if (item.kind === 'ship') {
-      if ((colony.storedShipProd ?? 0) <= 0) break
-      const spend = Math.min(colony.storedShipProd ?? 0, item.remaining)
-      item.remaining -= spend
-      colony.storedShipProd = (colony.storedShipProd ?? 0) - spend
-    } else {
-      const defense = DEFENSE_BUILDINGS.has(item.id)
-      const pool = (colony.storedBuildProd ?? 0) + (defense ? defPool : 0)
-      if (pool <= 0) break
-      const spend = Math.min(pool, item.remaining)
-      item.remaining -= spend
-      const fromBuild = Math.min(colony.storedBuildProd ?? 0, spend)
-      colony.storedBuildProd = (colony.storedBuildProd ?? 0) - fromBuild
-      if (defense) defPool -= spend - fromBuild
-    }
+    const index = colony.queue.findIndex((item) => item.kind === 'ship')
+    if (index < 0) break
+    const item = colony.queue[index]
+    if (!item || item.kind !== 'ship') break
+    if ((colony.storedShipProd ?? 0) <= 0) break
+    const spend = Math.min(colony.storedShipProd ?? 0, item.remaining)
+    item.remaining -= spend
+    colony.storedShipProd = (colony.storedShipProd ?? 0) - spend
     if (item.remaining <= 0.01) {
-      colony.queue.shift()
+      colony.queue.splice(index, 1)
       completeItem(state, colony, item)
     } else {
       break
     }
   }
-  if (colony.queue[0]?.kind === 'building' && DEFENSE_BUILDINGS.has(colony.queue[0].id)) {
-    colony.storedBuildProd = (colony.storedBuildProd ?? 0) + defPool
-    defPool = 0
+}
+
+function advanceBuildingQueue(state: GameState, colony: Colony) {
+  while (colony.queue.length > 0) {
+    const index = colony.queue.findIndex((item) => item.kind === 'building')
+    if (index < 0) break
+    const item = colony.queue[index]
+    if (!item || item.kind !== 'building') break
+    const defense = DEFENSE_BUILDINGS.has(item.id)
+    const pool = (colony.storedBuildProd ?? 0) + (defense ? (colony.storedDefProd ?? 0) : 0)
+    if (pool <= 0) break
+    const spend = Math.min(pool, item.remaining)
+    item.remaining -= spend
+    const fromBuild = Math.min(colony.storedBuildProd ?? 0, spend)
+    colony.storedBuildProd = (colony.storedBuildProd ?? 0) - fromBuild
+    if (defense) colony.storedDefProd = (colony.storedDefProd ?? 0) - (spend - fromBuild)
+    if (item.remaining <= 0.01) {
+      colony.queue.splice(index, 1)
+      completeItem(state, colony, item)
+    } else {
+      break
+    }
   }
-  colony.storedProd = (colony.storedShipProd ?? 0) + (colony.storedBuildProd ?? 0) + defPool
 }
 
 export function terraformColony(state: GameState, colonyId: string) {
@@ -338,6 +369,7 @@ function autoLandColonyBase(state: GameState, colony: Colony) {
     storedProd: 0,
     storedShipProd: 0,
     storedBuildProd: 0,
+    storedDefProd: 0,
     food: 4,
     plagueTurns: 0,
     governorId: null,
@@ -388,8 +420,8 @@ export function tickFreighters(state: GameState) {
         free -= Math.ceil(ship)
         give.colony.foodExport += ship
         need.colony.foodImport += ship
-        give.colony.food = Math.max(0, give.colony.food - ship)
-        need.colony.food += ship
+        give.colony.food = capColonyFood(give.colony, give.colony.food - ship)
+        need.colony.food = capColonyFood(need.colony, need.colony.food + ship)
       }
     }
     empire.freighters.inUse = reserved + Math.max(0, empire.freighters.total - reserved - free)

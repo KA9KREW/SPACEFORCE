@@ -1,15 +1,19 @@
 import { enqueueTechCutscene, grantEmpireTech } from './cutscenes'
+import { hasTreaty } from './diplomacy'
 import { fireStellarConverter, fleetCanStellarConvert } from './stellar'
 import { colonyById, empireById, fleetById, logLine, planetById, starById } from './query'
 import { availableTechs } from './research'
 import { Rng } from './rng'
 import { pushSummary } from './summary'
+import { isHostileNpc } from './techEffects'
 import type { Colony, GameState } from './types'
 
 export function beginAssault(state: GameState, fleetId: string, planetId: string) {
   const fleet = fleetById(state, fleetId)
   const planet = planetById(state, planetId)
   if (!fleet.starId || fleet.starId !== planet.starId || !planet.colonyId) return
+  if (state.assault && !state.assault.resolved) return
+  if (state.combat?.playerInvolved && !state.combat.winnerEmpireId) return
   const colony = colonyById(state, planet.colonyId)
   if (colony.empireId === fleet.empireId) return
   const enemyFleet = state.fleets.find(
@@ -201,6 +205,11 @@ function captureColony(state: GameState) {
 
 export function assaultLeave(state: GameState) {
   if (!state.assault) return
+  const planetId = state.assault.planetId
+  state.dismissedAssaultPlanetIds ??= []
+  if (!state.dismissedAssaultPlanetIds.includes(planetId)) {
+    state.dismissedAssaultPlanetIds.push(planetId)
+  }
   state.assault = null
   state.phase = checkEnd(state)
 }
@@ -210,6 +219,7 @@ function autoAssault(state: GameState) {
   const fleet = assault ? state.fleets.find((f) => f.id === assault.attackerFleetId) : undefined
   if (fleet && fleetCanStellarConvert(state, fleet)) {
     fireStellarConverter(state, fleet.id, assault?.planetId)
+    state.assault = null
     return
   }
   assaultBombard(state)
@@ -235,12 +245,27 @@ export function checkEnd(state: GameState): GameState['phase'] {
   return 'galaxy'
 }
 
+function canAutoOfferAssault(state: GameState, defenderEmpireId: string) {
+  const defender = state.empires.find((e) => e.id === defenderEmpireId)
+  if (!defender) return false
+  if (isHostileNpc(defender.factionId)) return true
+  return hasTreaty(state, state.playerEmpireId, defenderEmpireId, 'war')
+}
+
+export function clearDismissedAssaultsAtStar(state: GameState, starId: string) {
+  const planetIds = new Set(state.stars.find((s) => s.id === starId)?.planets.map((p) => p.id) ?? [])
+  state.dismissedAssaultPlanetIds = (state.dismissedAssaultPlanetIds ?? []).filter((id) => !planetIds.has(id))
+}
+
 export function maybeOfferAssault(state: GameState) {
   if (state.phase !== 'galaxy') return
+  const dismissed = new Set(state.dismissedAssaultPlanetIds ?? [])
   const playerFleets = state.fleets.filter((f) => f.empireId === state.playerEmpireId && f.starId)
   for (const fleet of playerFleets) {
     const colony = state.colonies.find((c) => c.starId === fleet.starId && c.empireId !== fleet.empireId)
     if (!colony) continue
+    if (!canAutoOfferAssault(state, colony.empireId)) continue
+    if (dismissed.has(colony.planetId)) continue
     const defenders = state.fleets.some((f) => f.starId === fleet.starId && f.empireId === colony.empireId)
     if (!defenders) {
       beginAssault(state, fleet.id, colony.planetId)
