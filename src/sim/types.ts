@@ -17,6 +17,7 @@ import type {
   SpecialId,
   SpectralClass,
   SpyMissionId,
+  SpyMode,
   TraitId,
   WeaponModId,
 } from '../data'
@@ -25,7 +26,8 @@ export type GalaxySize = 'small' | 'medium' | 'large'
 export type Difficulty = 'easy' | 'normal' | 'hard'
 export type SliderKey = 'ship' | 'def' | 'ind' | 'eco' | 'tech'
 export type GamePhase = 'galaxy' | 'combat' | 'assault' | 'victory' | 'defeat' | 'council' | 'crisis'
-export type TreatyKind = 'trade' | 'nap' | 'war' | 'peace'
+export type TreatyKind = 'trade' | 'nap' | 'war' | 'peace' | 'research' | 'alliance'
+export type DiplomacyAction = 'trade' | 'nap' | 'war' | 'peace' | 'research' | 'alliance' | 'gift' | 'tribute'
 export type UnitKind = 'ship' | 'starbase' | 'battlestation' | 'starFortress' | 'missileBase' | MonsterKind | InvaderUnitKind
 export type EmpireKind = FactionId | 'remnant' | 'guardian' | 'monster' | 'invader'
 
@@ -353,9 +355,26 @@ export type SpyNetwork = {
   mission: SpyMissionId
 }
 
+export type SpyAssignment = {
+  targetEmpireId: string
+  spies: number
+  mode: SpyMode
+}
+
 export type EspionageState = {
   counterIntel: number
   networks: SpyNetwork[]
+  pool: number
+  defense: number
+  assignments: SpyAssignment[]
+}
+
+export type TechTradeOffer = {
+  empireId: string
+  offerTechId: string | null
+  requestTechId: string | null
+  offerBc: number
+  requestBc: number
 }
 
 export type HiredLeader = {
@@ -374,7 +393,7 @@ export type CrisisState = {
   lastRaidTurn: number
 }
 
-export type TechCutsceneKind = 'research' | 'spy_theft' | 'spy_breach' | 'invasion_salvage'
+export type TechCutsceneKind = 'research' | 'spy_theft' | 'spy_breach' | 'spy_sabotage' | 'invasion_salvage'
 export type TechCutsceneStatus = 'undetected' | 'framed' | 'breach'
 
 export type StellarCinema = {
@@ -397,6 +416,7 @@ export type TechCutscene = {
   planetId: string | null
   biome: BiomeId | null
   status: TechCutsceneStatus | null
+  sabotageDetail: string | null
 }
 
 export type GameState = {
@@ -445,6 +465,7 @@ export type GameState = {
   techCutsceneQueue: TechCutscene[]
   pendingStellarCinema: StellarCinema | null
   dismissedAssaultPlanetIds: string[]
+  diplomacyNote: string | null
 }
 
 export type Command =
@@ -491,12 +512,16 @@ export type Command =
   | { type: 'combatInvade' }
   | { type: 'fireStellarConverter'; fleetId?: string; planetId?: string }
   | { type: 'dismissStellarCinema' }
-  | { type: 'diplomacy'; empireId: string; action: 'trade' | 'nap' | 'war' | 'peace' }
+  | { type: 'diplomacy'; empireId: string; action: DiplomacyAction }
+  | { type: 'proposeTechTrade'; offer: TechTradeOffer }
   | { type: 'councilVote' }
   | { type: 'dismissNews' }
   | { type: 'newsChoice'; choiceId: string }
   | { type: 'setCounterIntel'; value: number }
   | { type: 'setSpyNetwork'; targetEmpireId: string; strength: number; mission: SpyMissionId }
+  | { type: 'hireSpy' }
+  | { type: 'setSpyDefense'; value: number }
+  | { type: 'setSpyAssignment'; targetEmpireId: string; spies: number; mode: SpyMode }
   | { type: 'hireLeader'; leaderId: string }
   | { type: 'dismissLeader'; leaderId: string }
   | { type: 'assignAdmiral'; leaderId: string; fleetId: string | null }

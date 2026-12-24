@@ -34,7 +34,10 @@ export function runAiEmpire(state: GameState, empire: Empire) {
       colony.queue.push({ kind: 'ship', designId: destroyer.id, remaining: designStats(destroyer).cost })
     }
     tickColony(state, colony)
-    if (difficulty === 'hard') tickColony(state, colony)
+    if (difficulty === 'hard') {
+      empire.treasury += 4
+      empire.research += 3
+    }
   }
   if (!empire.researching) empire.researching = availableTechs(state, empire.id)[0]?.id ?? null
   tickResearch(state, empire.id)

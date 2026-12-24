@@ -174,6 +174,7 @@ export function salvageColonyTech(
         planetId: planet.id,
         biome: planet.biome,
         status: null,
+        sabotageDetail: null,
       })
     }
   }

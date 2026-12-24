@@ -187,10 +187,7 @@ export function colonyOutput(state: GameState, colony: Colony) {
   const { biome, special } = planetYield(planet)
   const labs = colony.buildings.filter((b) => b === 'lab').length
   const farms = colony.buildings.filter((b) => b === 'hydroponic').length
-  const factories =
-    colony.factories +
-    colony.buildings.filter((b) => b === 'factory').length +
-    colony.buildings.filter((b) => b === 'robotic').length * 2
+  const factories = colony.factories
   const pop = Math.max(1, colony.pop)
   const plague = colony.plagueTurns > 0 ? 0.7 : 1
   const g = gravityPenalty(empire, planet, colony)

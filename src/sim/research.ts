@@ -72,6 +72,7 @@ export function tickResearch(state: GameState, empireId: string) {
         planetId: null,
         biome: null,
         status: null,
+        sabotageDetail: null,
       })
     }
     empire.researching = availableTechs(state, empireId)[0]?.id ?? null

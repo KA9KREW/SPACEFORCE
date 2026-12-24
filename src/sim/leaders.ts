@@ -1,10 +1,8 @@
 import { LEADER_BY_ID, LEADERS } from '../data'
 import { colonyById, empireById, fleetById, logLine } from './query'
-import type { CrisisState, EspionageState, GameState, HiredLeader } from './types'
+import type { CrisisState, GameState, HiredLeader } from './types'
 
-export function emptyEspionage(): EspionageState {
-  return { counterIntel: 1, networks: [] }
-}
+export { emptyEspionage } from './espionage'
 
 export function emptyCrisis(enabled: boolean): CrisisState {
   return {
@@ -108,6 +106,14 @@ export function tickLeaderUpkeep(state: GameState) {
   const player = empireById(state, state.playerEmpireId)
   for (const slot of state.leaders) {
     if (!slot.hired) continue
+    if (slot.assignedFleetId && !state.fleets.some((f) => f.id === slot.assignedFleetId)) slot.assignedFleetId = null
+    if (slot.assignedColonyId) {
+      const colony = state.colonies.find((c) => c.id === slot.assignedColonyId)
+      if (!colony || colony.empireId !== player.id) {
+        if (colony) colony.governorId = null
+        slot.assignedColonyId = null
+      }
+    }
     const def = LEADER_BY_ID[slot.defId]
     if (!def) continue
     if (player.treasury >= def.upkeep) player.treasury -= def.upkeep

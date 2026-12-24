@@ -269,6 +269,7 @@ function emptyBlitzState(seed: number, p1: FactionId): GameState {
     techCutsceneQueue: [],
     pendingStellarCinema: null,
     dismissedAssaultPlanetIds: [],
+    diplomacyNote: null,
   }
 }
 

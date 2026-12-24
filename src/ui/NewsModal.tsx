@@ -10,7 +10,7 @@ export function NewsModal({ state, dispatch }: Props) {
   const council = news.sourceId === 'councilCalled'
   return (
     <div className="modal-back gnn-back">
-      <div className={`modal gnn-modal gnn-broadcast ${council ? 'council-broadcast' : ''}`} onClick={(e) => e.stopPropagation()}>
+      <div className={`modal gnn-modal gnn-broadcast ${council ? 'council-broadcast' : ''}`} onClick={(e) => e.stopPropagation()} style={{ maxHeight: 'calc(100dvh - 12px)', overflow: 'auto' }}>
         <div className="gnn-ticker">{news.ticker}</div>
         <div className="gnn-stage">
           <div className="gnn-studio" aria-hidden="true">

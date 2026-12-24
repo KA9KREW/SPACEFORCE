@@ -16,7 +16,7 @@ export { combatHitChance, combatExpectedDamage, combatReachable, COMBAT_WIDTH, C
 export { pushSummary, dismissSummary } from './summary'
 export { availableTechs, fieldProgress, nextTechInField, researchProgress } from './research'
 export { fleetFuel, fleetSpeed, fleetCanReach, fleetEtaTurns, gravityLabel, gravityPenalty, colonyFoodNeed, outpostAtPlanet, outpostsAtStar, raceGravity } from './query'
-export { attitudeLabel, getRelation, hasTreaty } from './diplomacy'
+export { attitudeLabel, evaluateTechTrade, getRelation, hasTreaty, techsTheyHaveYouLack, techsYouHaveTheyLack, treatiesBetween } from './diplomacy'
 export { biomeColonizable } from './events'
 export { vaultLocked } from './monsters'
 export { canRefitAt } from './ships'
