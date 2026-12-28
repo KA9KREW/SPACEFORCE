@@ -10,7 +10,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "test": "tsx scripts/test-moo1.ts",
+    "test": "tsx scripts/test-moo1.ts && vitest run",
     "typecheck:worker": "tsc --noEmit -p worker/tsconfig.json"
   },
   "dependencies": {
@@ -30,6 +30,7 @@
     "tsx": "^4.23.16",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",
+    "vitest": "^5.1.2",
     "wrangler": "^4.177.0"
   }
 }

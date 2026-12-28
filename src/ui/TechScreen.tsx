@@ -1,4 +1,4 @@
-import { TECH_FIELDS, type TechField } from '../data'
+import { TECH_BY_ID, TECH_FIELDS, type TechField } from '../data'
 import {
   availableProjects,
   bulbFill,
@@ -7,6 +7,7 @@ import {
   playerEmpire,
   projectCost,
   researchSliderSum,
+  techsIn,
   type GameState,
 } from '../sim'
 
@@ -41,8 +42,10 @@ export function TechScreen({
           const chance = discoveryChance(invested, base)
           const options = availableProjects(empire, field.id)
           const project = empire.tech.project[field.id]
+          const unlocked = techsIn(empire, field.id)
           return (
-            <div key={field.id} className="tech-row">
+            <div key={field.id} className="tech-block">
+            <div className="tech-row">
               <button className={`lock ${empire.tech.locks[field.id] ? 'on' : ''}`} onClick={() => onLock(field.id)}>
                 {empire.tech.locks[field.id] ? '🔒' : '🔓'}
               </button>
@@ -66,6 +69,8 @@ export function TechScreen({
                 {project?.startsWith('advanced:') && <option value={project}>Advanced {field.name}</option>}
                 {options.length === 0 && !project && <option value="">None</option>}
               </select>
+            </div>
+            <div className="tech-known muted">{unlocked.map((tech) => tech.name).join(' · ') || 'No discoveries yet'}{project && TECH_BY_ID[project] ? ` · researching ${TECH_BY_ID[project]!.name}` : ''}</div>
             </div>
           )
         })}

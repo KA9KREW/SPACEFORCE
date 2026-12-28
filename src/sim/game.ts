@@ -1,6 +1,6 @@
 import { generateGame } from './galaxy'
 import { rebalanceSliders } from './colony'
-import { orderFleet } from './fleet'
+import { orderFleet, recallFleet, redirectFleet } from './fleet'
 import { acceptColonize, cloneState, endTurn, resumeAfterUi, resumeTurn } from './turn'
 import {
   answerAudience,
@@ -8,6 +8,7 @@ import {
   declareWar,
   exchangeTech,
   getLink,
+  demandTribute,
   giveTribute,
   greeting,
   offerTrade,
@@ -30,6 +31,7 @@ import {
   fireAt,
   moveStack,
   retreatStack,
+  activateSpecial,
   waitStack,
 } from './combat'
 import type { Command, GameState, NewGameOptions } from './types'
@@ -78,6 +80,12 @@ export function applyCommand(state: GameState, command: Command): GameState {
     }
     case 'sendFleet':
       orderFleet(next, command.fleetId, command.destStarId, command.ships)
+      return next
+    case 'recallFleet':
+      recallFleet(next, command.fleetId)
+      return next
+    case 'redirectFleet':
+      redirectFleet(next, command.fleetId, command.destStarId)
       return next
     case 'sendTransports': {
       const from = colonyAt(next, command.fromStarId)
@@ -210,6 +218,9 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'combatDone':
       if (next.pendingBattle?.activeId === command.stackId) doneStack(next, command.stackId)
       return afterCombat(next)
+    case 'combatSpecial':
+      if (next.pendingBattle?.activeId === command.stackId) activateSpecial(next, command.stackId, command.special, command.targetId)
+      return afterCombat(next)
     case 'combatAuto':
       if (next.pendingBattle) aiAct(next)
       return afterCombat(next)
@@ -282,6 +293,11 @@ export function applyCommand(state: GameState, command: Command): GameState {
       if (next.pendingAudience) next.pendingAudience = { ...next.pendingAudience, text }
       return next
     }
+    case 'demandTribute': {
+      const text = demandTribute(next, next.playerId, command.targetId)
+      if (next.pendingAudience) next.pendingAudience = { ...next.pendingAudience, text }
+      return next
+    }
     case 'threaten': {
       const text = threaten(next, next.playerId, command.targetId)
       if (next.pendingAudience) next.pendingAudience = { ...next.pendingAudience, text }
@@ -332,6 +348,12 @@ export function deserializeGame(raw: string): GameState | null {
     parsed.spyQueue ??= []
     parsed.gnnUsed ??= []
     parsed.council ??= { convened: false, lastYear: 0 }
+    for (const colony of parsed.colonies ?? []) {
+      colony.shieldPaid ??= 0
+      colony.planetShield ??= 0
+      colony.relocStarId ??= null
+      colony.reserve ??= 0
+    }
     return parsed
   } catch {
     return null

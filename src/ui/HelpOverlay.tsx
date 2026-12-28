@@ -10,8 +10,8 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   game: {
     title: 'Control Screen',
     lines: [
-      'Click a star to inspect it. Click a friendly colony for the five sliders.',
-      'Select orbiting ships to open Fleet Deployment. Green lines are in range.',
+      'Click a star to inspect it. Click a friendly colony for the five sliders, TRANS, RELOC, and RESERVE.',
+      'Select orbiting ships to open Fleet Deployment. Green lines are in range. Recall or redirect fleets in transit.',
       'Enter or Space advances Next Turn when no modal is open.',
       '+ / − zoom the galaxy map. Esc closes the current submenu.',
       'Game · Design · Fleet · Map · Races · Planets · Tech · Next Turn',
@@ -35,7 +35,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   },
   combat: {
     title: 'Tactical Combat',
-    lines: ['Move, then Fire, or Fire then Move. Done ends the stack.', 'Retreat leaves the battle. Auto plays the current stack.', 'Auto-Resolve finishes the fight. Esc does not abandon combat.'],
+    lines: ['Move, then Fire, or Fire then Move. Specials uses cloak, repulsor, stasis, or black-hole gear.', 'Wait delays the stack. Retreat leaves the battle. Auto plays the current stack.', 'Auto-Resolve finishes the fight. Esc does not abandon combat.'],
   },
 }
 
@@ -57,15 +57,3 @@ export function HelpOverlay({ screen, onClose }: { screen: string; onClose: () =
   )
 }
 
-export function helpScreenFor(opts: {
-  screen: 'menu' | 'setup' | 'game'
-  overlay: string | null
-  combat: boolean
-  fleet: boolean
-}): string {
-  if (opts.combat) return 'combat'
-  if (opts.screen !== 'game') return opts.screen
-  if (opts.fleet) return 'fleet'
-  if (opts.overlay === 'design' || opts.overlay === 'tech' || opts.overlay === 'races') return opts.overlay
-  return 'game'
-}

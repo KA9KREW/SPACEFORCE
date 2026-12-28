@@ -10,7 +10,7 @@ const SPECIES_ART: Partial<Record<RaceId, string>> = {
   varkhul: 'assets/portraits/species/varkhul.webp',
 }
 
-export function moodFromRelations(relations: number): 'friendly' | 'tense' | 'hostile' {
+function moodFromRelations(relations: number): 'friendly' | 'tense' | 'hostile' {
   if (relations >= 19) return 'friendly'
   if (relations >= -18) return 'tense'
   return 'hostile'

@@ -438,6 +438,35 @@ export function giveTribute(state: GameState, actorId: string, targetId: string,
   return `Tribute of ${amount} BC accepted.`
 }
 
+export function demandTribute(state: GameState, actorId: string, targetId: string): string {
+  const actor = empireById(state, actorId)
+  const target = empireById(state, targetId)
+  if (!actor || !target || state.finalWar) return 'Diplomacy is closed.'
+  const view = getLink(state, targetId, actorId)
+  if (view.treaty === 'war') return 'They will not pay tribute while at war.'
+  const powerA = empirePower(state, actorId)
+  const powerB = empirePower(state, targetId)
+  const relative = powerA <= powerB ? 0 : Math.min(100, Math.round(((powerA - powerB) / Math.max(1, powerB)) * 100))
+  const rng = new Rng(state.rngState)
+  const sum = relative + view.relations + PERSONALITY_MOD[target.personality] + rng.int(1, 100)
+  state.rngState = rng.state
+  applyDp(state, targetId, actorId, -8)
+  if (sum >= 120) {
+    const gift = unknownTechs(target, actor)[0]
+    if (gift) {
+      grantTech(actor, gift)
+      return `${target.leaderName} yields ${TECH_BY_ID[gift]?.name} as tribute.`
+    }
+    const bribe = Math.min(target.treasury, Math.max(25, Math.floor(empireGross(state, targetId) * 0.15)))
+    target.treasury -= bribe
+    actor.treasury += bribe
+    return `${target.leaderName} pays ${bribe} BC in tribute.`
+  }
+  if (sum >= 80) return `${target.leaderName} refuses, but does not escalate.`
+  declareWar(state, targetId, actorId)
+  return `${target.leaderName} rejects the demand and declares war!`
+}
+
 export function threaten(state: GameState, actorId: string, targetId: string): string {
   const actor = empireById(state, actorId)
   const target = empireById(state, targetId)

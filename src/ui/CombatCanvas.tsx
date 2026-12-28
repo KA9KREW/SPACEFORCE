@@ -12,7 +12,7 @@ export function CombatCanvas({
   state: GameState
   battle: BattleState
   selectedId: string | null
-  mode: 'move' | 'fire'
+  mode: 'move' | 'fire' | 'special'
   onCell: (x: number, y: number) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)

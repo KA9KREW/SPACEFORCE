@@ -11,6 +11,7 @@ import {
   contactedEmpires,
   empireById,
   empireGross,
+  empirePower,
   fieldLevel,
   getLink,
   playerEmpire,
@@ -96,13 +97,38 @@ export function RacesScreen({
 
 function IntelReport({ state, targetId }: { state: GameState; targetId: string }) {
   const target = empireById(state, targetId)!
+  const player = playerEmpire(state)
   const colonies = state.colonies.filter((colony) => colony.ownerId === targetId)
+  const mine = state.colonies.filter((colony) => colony.ownerId === player.id)
   const ships = state.fleets.filter((fleet) => fleet.ownerId === targetId).reduce((sum, fleet) => sum + Object.values(fleet.ships).reduce((n, c) => n + c, 0), 0)
+  const myShips = state.fleets.filter((fleet) => fleet.ownerId === player.id).reduce((sum, fleet) => sum + Object.values(fleet.ships).reduce((n, c) => n + c, 0), 0)
+  const pop = colonies.reduce((sum, colony) => sum + colony.pop, 0)
+  const myPop = mine.reduce((sum, colony) => sum + colony.pop, 0)
+  const tech = fieldLevel(target, 'computers') + fieldLevel(target, 'construction') + fieldLevel(target, 'forceFields') + fieldLevel(target, 'planetology') + fieldLevel(target, 'propulsion') + fieldLevel(target, 'weapons')
+  const myTech = fieldLevel(player, 'computers') + fieldLevel(player, 'construction') + fieldLevel(player, 'forceFields') + fieldLevel(player, 'planetology') + fieldLevel(player, 'propulsion') + fieldLevel(player, 'weapons')
+  const rows: [string, number, number][] = [
+    ['Fleet', ships, myShips],
+    ['Tech', tech, myTech],
+    ['Planets', colonies.length, mine.length],
+    ['Pop', pop, myPop],
+    ['Production', empireGross(state, targetId), empireGross(state, player.id)],
+    ['Total Power', empirePower(state, targetId), empirePower(state, player.id)],
+  ]
   return (
     <div className="intel-box">
-      <div>Colonies {colonies.length} · Pop {colonies.reduce((sum, colony) => sum + colony.pop, 0)} · Ships {ships}</div>
+      <div>Colonies {colonies.length} · Pop {pop} · Ships {ships}</div>
       <div>Tech C{fieldLevel(target, 'computers')} N{fieldLevel(target, 'construction')} F{fieldLevel(target, 'forceFields')} P{fieldLevel(target, 'planetology')} D{fieldLevel(target, 'propulsion')} W{fieldLevel(target, 'weapons')}</div>
       <div className="muted">Gross {Math.floor(empireGross(state, targetId))} BC</div>
+      {rows.map(([label, theirs, ours]) => {
+        const max = Math.max(1, theirs, ours)
+        return (
+          <div key={label} className="report-row">
+            <span>{label}</span>
+            <i className="report-bar"><b style={{ width: `${(theirs / max) * 100}%` }} /></i>
+            <i className="report-bar mine"><b style={{ width: `${(ours / max) * 100}%` }} /></i>
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -136,8 +162,10 @@ export function AudiencePanel({
   const player = playerEmpire(state)
   const view = getLink(state, other.id, player.id)
   const trades = useMemo(() => tradeOptions(state, player.id, other.id), [state, player.id, other.id])
-  const gifts = unknownTechs(player, other).slice(0, 6)
-  const wants = unknownTechs(other, player).slice(0, 6)
+  const gifts = unknownTechs(player, other)
+  const wants = unknownTechs(other, player)
+  const [giveId, setGiveId] = useState(gifts[0] ?? '')
+  const [takeId, setTakeId] = useState(wants[0] ?? '')
   const incoming = offer.fromId !== player.id && offer.kind !== 'greeting'
   return (
     <div className="modal-back" data-testid="audience-modal">
@@ -169,13 +197,24 @@ export function AudiencePanel({
                   ))}
                 </div>
                 <div className="row">
-                  {gifts[0] && wants[0] && (
-                    <button className="btn" onClick={() => dispatch({ type: 'exchangeTech', targetId: other.id, giveId: gifts[0]!, takeId: wants[0]! })}>
-                      Swap {TECH_BY_ID[gifts[0]!]?.name} for {TECH_BY_ID[wants[0]!]?.name}
+                  {gifts.length > 0 && (
+                    <select value={giveId} onChange={(e) => setGiveId(e.target.value)}>
+                      {gifts.map((id) => <option key={id} value={id}>{TECH_BY_ID[id]?.name ?? id}</option>)}
+                    </select>
+                  )}
+                  {wants.length > 0 && (
+                    <select value={takeId} onChange={(e) => setTakeId(e.target.value)}>
+                      {wants.map((id) => <option key={id} value={id}>{TECH_BY_ID[id]?.name ?? id}</option>)}
+                    </select>
+                  )}
+                  {giveId && takeId && (
+                    <button className="btn" onClick={() => dispatch({ type: 'exchangeTech', targetId: other.id, giveId, takeId })}>
+                      Swap Tech
                     </button>
                   )}
-                  <button className="btn" onClick={() => dispatch({ type: 'giveTribute', targetId: other.id, bc: 50 })}>Tribute 50 BC</button>
-                  {gifts[0] && <button className="btn" onClick={() => dispatch({ type: 'giveTribute', targetId: other.id, techId: gifts[0] })}>Give Tech</button>}
+                  <button className="btn" onClick={() => dispatch({ type: 'giveTribute', targetId: other.id, bc: 50 })}>Offer Tribute 50 BC</button>
+                  {giveId && <button className="btn" onClick={() => dispatch({ type: 'giveTribute', targetId: other.id, techId: giveId })}>Give Tech</button>}
+                  <button className="btn" onClick={() => dispatch({ type: 'demandTribute', targetId: other.id })}>Demand Tribute</button>
                   <button className="btn" onClick={() => dispatch({ type: 'threaten', targetId: other.id })}>Threaten</button>
                   <button className="btn" onClick={() => dispatch({ type: 'breakTreaty', targetId: other.id, what: view.treaty === 'alliance' ? 'alliance' : view.treaty === 'nap' ? 'nap' : 'trade' })}>Break Treaty</button>
                 </div>

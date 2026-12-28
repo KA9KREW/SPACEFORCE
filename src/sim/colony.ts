@@ -15,7 +15,8 @@ import {
   starById,
   wasteGenerated,
 } from './query'
-import { terraformBonus } from './techEffects'
+import { orderFleet } from './fleet'
+import { planetaryShieldClass, planetaryShieldCost, terraformBonus } from './techEffects'
 import type { Colony, Empire, GameState, SliderId } from './types'
 import { SLIDER_IDS } from './types'
 
@@ -96,7 +97,7 @@ export function resolveColony(state: GameState, colony: Colony, events: string[]
   colony.reserve -= extra
   const production = net + extra
   const needed = ecoNeeded(colony, empire)
-  ensureClean(colony, needed, production)
+  if (!colony.locks.eco) ensureClean(colony, needed, production)
 
   const ecoSpend = (colony.sliders.eco / 100) * production
   const generated = wasteGenerated(colony, empire)
@@ -138,7 +139,20 @@ export function resolveColony(state: GameState, colony: Colony, events: string[]
   }
 
   const def = defOutput(state, colony, production)
-  colony.bases += Math.floor(def / 100)
+  const builtBases = Math.floor(def / 100)
+  colony.bases += builtBases
+  let defLeft = def - builtBases * 100
+  const shieldClass = planetaryShieldClass(empire)
+  const shieldCost = planetaryShieldCost(empire)
+  if (shieldClass > colony.planetShield && shieldCost > 0 && defLeft > 0) {
+    colony.shieldPaid += defLeft
+    defLeft = 0
+    if (colony.shieldPaid >= shieldCost) {
+      colony.planetShield = shieldClass
+      colony.shieldPaid = 0
+    }
+  }
+  if (defLeft > 0) empire.treasury += defLeft * 0.5
 
   const shipSpend = shipOutput(state, colony, production)
   const design = empire.designs.find((item) => item.id === colony.buildDesignId) ?? empire.designs[0]
@@ -187,6 +201,9 @@ function spawnShip(state: GameState, colony: Colony, designId: string): void {
     state.fleets.push(fleet)
   }
   fleet.ships[designId] = (fleet.ships[designId] ?? 0) + 1
+  if (colony.relocStarId && colony.relocStarId !== colony.starId) {
+    orderFleet(state, fleet.id, colony.relocStarId, { [designId]: 1 })
+  }
 }
 
 export function foundColony(state: Pick<GameState, 'stars' | 'colonies'>, starId: string, ownerId: string, name: string): Colony {

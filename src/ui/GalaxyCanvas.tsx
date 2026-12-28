@@ -31,8 +31,10 @@ export function GalaxyCanvas({
   const hoverRef = useRef(onHover)
   const clickRef = useRef(onClick)
   const [labels, setLabels] = useState<StarLabel[]>([])
-  hoverRef.current = onHover
-  clickRef.current = onClick
+  useEffect(() => {
+    hoverRef.current = onHover
+    clickRef.current = onClick
+  }, [onHover, onClick])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -60,7 +62,7 @@ export function GalaxyCanvas({
       viewRef.current = null
       if (zoomRef) zoomRef.current = null
     }
-  }, [])
+  }, [zoomRef])
 
   useEffect(() => {
     viewRef.current?.setState(state, menuMode)

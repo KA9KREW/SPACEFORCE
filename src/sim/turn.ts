@@ -9,7 +9,7 @@ import { collectCovertCosts, resolveSpies, runAiSpies } from './espionage'
 import { flushGnn, maybeDiplomaticNews, tickGnn } from './events'
 import { exploreArrivals, moveFleets } from './fleet'
 import { resolveInvasion } from './ground'
-import { colonyAt, empireById, empireGross, refreshExplored, starById } from './query'
+import { colonyAt, colonyGross, empireById, refreshExplored, starById, starContested } from './query'
 import { advanceEmpireResearch } from './research'
 import { Rng } from './rng'
 import type { GameState } from './types'
@@ -207,13 +207,9 @@ function collectTax(state: GameState): void {
     if (empire.taxRate <= 0) continue
     const gross = state.colonies
       .filter((colony) => colony.ownerId === empire.id)
-      .reduce((sum, colony) => sum + colonyGrossSafe(state, colony), 0)
-    empire.treasury += gross * empire.taxRate
+      .reduce((sum, colony) => sum + colonyGross(state, colony), 0)
+    empire.treasury += gross * empire.taxRate * 0.5
   }
-}
-
-function colonyGrossSafe(state: GameState, colony: GameState['colonies'][number]): number {
-  return empireGross(state, colony.ownerId) > 0 ? colony.pop * 0.5 + colony.factories : 0
 }
 
 function pruneEvents(state: GameState): void {
@@ -228,7 +224,7 @@ export function acceptColonize(state: GameState, accept: boolean): GameState {
   const fleet = next.fleets.find((item) => item.id === pending.fleetId)
   next.pendingColonize = null
   if (!accept || !star || !fleet) return next
-  if (colonyAt(next, star.id)) return next
+  if (colonyAt(next, star.id) || starContested(next, star.id, next.playerId)) return next
   const empire = empireById(next, next.playerId)!
   foundColony(next, star.id, empire.id, star.name)
   fleet.ships.colony = Math.max(0, (fleet.ships.colony ?? 1) - 1)

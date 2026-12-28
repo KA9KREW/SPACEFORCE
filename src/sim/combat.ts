@@ -74,6 +74,9 @@ function makeGuardianStack(state: GameState, x: number, y: number, id: string): 
     initiative: 12,
     scanner: true,
     repair: state.difficulty === 'impossible' ? 0.3 : state.difficulty === 'hard' ? 0.15 : 0,
+    specials: ['black-hole'],
+    cloaked: false,
+    skipTurn: false,
     weapons: [
       { id: 'death-ray', count: 1, heavy: false, ammo: 0 },
       { id: 'converter', count: 1, heavy: true, ammo: 0 },
@@ -117,6 +120,9 @@ function makeShipStack(state: GameState, fleetId: string, ownerId: string, desig
       initiative: 1,
       scanner: false,
       repair: 0,
+      specials: [],
+      cloaked: false,
+      skipTurn: false,
       weapons: [],
       moved: false,
       fired: false,
@@ -151,6 +157,9 @@ function makeShipStack(state: GameState, fleetId: string, ownerId: string, desig
     initiative: initiativeOf(design.maneuver, design.computer, scanner, bonus.initiative),
     scanner,
     repair,
+    specials: [...design.specials],
+    cloaked: design.specials.includes('cloak'),
+    skipTurn: false,
     weapons: design.weapons.map((mount) => {
       const def = WEAPON_BY_ID[mount.id]
       return { id: mount.id, count: mount.count, heavy: mount.heavy, ammo: (def?.ammo ?? 0) * mount.count }
@@ -216,6 +225,9 @@ export function createBattle(state: GameState, starId: string, attackerId: strin
         initiative: initiativeOf(0, battleComputer(owner), true, 0),
         scanner: true,
         repair: 0,
+        specials: [],
+        cloaked: false,
+        skipTurn: false,
         weapons: [{ id: bestBaseMissile(owner), count: 3, heavy: false, ammo: 99 }],
         moved: true,
         fired: false,
@@ -246,6 +258,9 @@ export function createBattle(state: GameState, starId: string, attackerId: strin
       initiative: -1,
       scanner: false,
       repair: 0,
+      specials: [],
+      cloaked: false,
+      skipTurn: false,
       weapons: [],
       moved: true,
       fired: true,
@@ -286,7 +301,7 @@ function activeStacks(battle: BattleState): CombatStack[] {
 function pickActive(state: GameState): void {
   const battle = state.pendingBattle
   if (!battle || battle.done) return
-  const ready = activeStacks(battle).filter((stack) => !stack.done)
+  const ready = activeStacks(battle).filter((stack) => !stack.done && !stack.skipTurn)
   ready.sort((a, b) => {
     const ai = a.waited ? 0 : a.initiative
     const bi = b.waited ? 0 : b.initiative
@@ -338,6 +353,7 @@ function endRound(state: GameState): void {
     stack.fired = false
     stack.done = stack.designId === 'planet'
     stack.waited = false
+    stack.skipTurn = false
   }
   saveRng(state, rng)
   battle.round += 1
@@ -447,6 +463,7 @@ export function fireAt(state: GameState, stackId: string, targetId: string): voi
     }
   }
   stack.fired = true
+  stack.cloaked = false
   saveRng(state, rng)
   battle.log.push(`${stack.name} fired at ${target.name}.`)
   if (stack.moved || stack.designId === 'base') stack.done = true
@@ -503,8 +520,55 @@ export function doneStack(state: GameState, stackId: string): void {
   pickActive(state)
 }
 
+const COMBAT_SPECIALS = ['repulsor', 'stasis', 'cloak', 'black-hole', 'pulsar', 'ion-pulsar'] as const
+
+export function usableSpecials(stack: CombatStack): string[] {
+  return stack.specials.filter((id) => (COMBAT_SPECIALS as readonly string[]).includes(id))
+}
+
+export function activateSpecial(state: GameState, stackId: string, special: string, targetId?: string): void {
+  const battle = state.pendingBattle
+  const stack = battle?.stacks.find((item) => item.id === stackId)
+  if (!battle || !stack || stack.done || !usableSpecials(stack).includes(special)) return
+  const target = targetId ? battle.stacks.find((item) => item.id === targetId) : nearestEnemy(battle, stack)
+  if (special === 'cloak') {
+    stack.cloaked = true
+    stack.done = true
+    battle.log.push(`${stack.name} cloaks.`)
+    pickActive(state)
+    return
+  }
+  if (special === 'black-hole' || special === 'pulsar' || special === 'ion-pulsar') {
+    battle.missiles = battle.missiles.filter((missile) => missile.targetId !== stack.id)
+    if (target && target.ownerId !== stack.ownerId) hurt(state, target, special === 'black-hole' ? 40 : 18, true, stack.ownerId)
+    stack.done = true
+    battle.log.push(`${stack.name} fires ${special}.`)
+    if (checkOver(state)) return
+    pickActive(state)
+    return
+  }
+  if (!target || target.ownerId === stack.ownerId) return
+  if (special === 'repulsor') {
+    const dx = Math.sign(target.x - stack.x) || 1
+    const dy = Math.sign(target.y - stack.y)
+    target.x = Math.max(0, Math.min(GRID_W - 1, target.x + dx))
+    target.y = Math.max(0, Math.min(GRID_H - 1, target.y + dy))
+    stack.done = true
+    battle.log.push(`${stack.name} repulses ${target.name}.`)
+    pickActive(state)
+    return
+  }
+  if (special === 'stasis') {
+    target.skipTurn = true
+    target.done = true
+    stack.done = true
+    battle.log.push(`${stack.name} holds ${target.name} in stasis.`)
+    pickActive(state)
+  }
+}
+
 function nearestEnemy(battle: BattleState, stack: CombatStack): CombatStack | null {
-  const foes = activeStacks(battle).filter((item) => item.ownerId !== stack.ownerId)
+  const foes = activeStacks(battle).filter((item) => item.ownerId !== stack.ownerId && !item.cloaked)
   foes.sort((a, b) => chebyshev(stack.x, stack.y, a.x, a.y) - chebyshev(stack.x, stack.y, b.x, b.y))
   return foes[0] ?? battle.stacks.find((item) => item.designId === 'planet' && item.ownerId !== stack.ownerId) ?? null
 }

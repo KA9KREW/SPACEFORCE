@@ -167,8 +167,12 @@ export function colonyNet(state: GameState, colony: Colony): number {
   const share = colonyGross(state, colony) / grossEmpire
   const maintenance = empireShipMaintenance(state, colony.ownerId) * share
   const empire = empireById(state, colony.ownerId)
-  const tax = empire ? empire.taxRate * colonyGross(state, colony) * 2 : 0
+  const tax = empire ? empire.taxRate * colonyGross(state, colony) : 0
   return Math.max(0, colonyGross(state, colony) - maintenance - tax)
+}
+
+export function starContested(state: GameState, starId: string, ownerId: string): boolean {
+  return state.fleets.some((fleet) => fleet.starId === starId && fleet.ownerId !== ownerId && shipCount(fleet) > 0)
 }
 
 export function wasteGenerated(colony: Colony, empire: Empire): number {

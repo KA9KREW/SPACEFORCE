@@ -145,6 +145,9 @@ export type CombatStack = {
   initiative: number
   scanner: boolean
   repair: number
+  specials: string[]
+  cloaked: boolean
+  skipTurn: boolean
   weapons: { id: string; count: number; heavy: boolean; ammo: number }[]
   moved: boolean
   fired: boolean
@@ -319,6 +322,8 @@ export type Command =
   | { type: 'setBuildDesign'; starId: string; designId: string }
   | { type: 'setReloc'; starId: string; destStarId: string | null }
   | { type: 'sendFleet'; fleetId: string; destStarId: string; ships: Record<string, number> }
+  | { type: 'recallFleet'; fleetId: string }
+  | { type: 'redirectFleet'; fleetId: string; destStarId: string }
   | { type: 'colonize'; accept: boolean }
   | { type: 'sendTransports'; fromStarId: string; toStarId: string; pop: number }
   | { type: 'transferReserve'; starId: string; amount: number }
@@ -349,6 +354,7 @@ export type Command =
   | { type: 'combatWait'; stackId: string }
   | { type: 'combatRetreat'; stackId: string }
   | { type: 'combatDone'; stackId: string }
+  | { type: 'combatSpecial'; stackId: string; special: string; targetId?: string }
   | { type: 'combatAuto' }
   | { type: 'combatResolve' }
   | { type: 'bombard'; accept: boolean }
@@ -364,6 +370,7 @@ export type Command =
   | { type: 'offerTrade'; targetId: string; amount: number }
   | { type: 'exchangeTech'; targetId: string; giveId: string; takeId: string }
   | { type: 'giveTribute'; targetId: string; bc?: number; techId?: string }
+  | { type: 'demandTribute'; targetId: string }
   | { type: 'threaten'; targetId: string }
   | { type: 'answerAudience'; accept: boolean }
   | { type: 'voteCouncil'; candidateId: string | null }

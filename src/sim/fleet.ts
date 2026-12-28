@@ -62,6 +62,33 @@ export function orderFleet(state: GameState, fleetId: string, destStarId: string
   return true
 }
 
+export function recallFleet(state: GameState, fleetId: string): boolean {
+  const fleet = state.fleets.find((item) => item.id === fleetId)
+  if (!fleet || !fleet.destStarId || !fleet.fromStarId) return false
+  const origin = starById(state, fleet.fromStarId)
+  const previousDest = fleet.destStarId
+  if (!origin) return false
+  fleet.destStarId = fleet.fromStarId
+  fleet.fromStarId = previousDest
+  fleet.remaining = Math.max(1, Math.ceil(Math.hypot(fleet.x - origin.x, fleet.y - origin.y) / Math.max(1, fleet.speed)))
+  fleet.arrived = false
+  return true
+}
+
+export function redirectFleet(state: GameState, fleetId: string, destStarId: string): boolean {
+  const fleet = state.fleets.find((item) => item.id === fleetId)
+  const dest = starById(state, destStarId)
+  if (!fleet || !dest) return false
+  if (fleet.starId) return orderFleet(state, fleetId, destStarId, fleet.ships)
+  if (!fleet.destStarId) return false
+  if (!canReach(state, { ...fleet, starId: fleet.fromStarId, destStarId: null }, dest)) return false
+  fleet.fromStarId = fleet.destStarId
+  fleet.destStarId = destStarId
+  fleet.remaining = Math.max(1, Math.ceil(Math.hypot(fleet.x - dest.x, fleet.y - dest.y) / Math.max(1, fleet.speed)))
+  fleet.arrived = false
+  return true
+}
+
 export function moveFleets(state: GameState): void {
   for (const fleet of state.fleets) fleet.arrived = false
   for (const fleet of state.fleets) {

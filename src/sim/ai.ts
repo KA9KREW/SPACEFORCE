@@ -1,5 +1,5 @@
 import { ENVIRONMENT_DEFS, MAX_DESIGNS, WEAPON_BY_ID } from '../data'
-import { canColonize, colonyAt, dist, empireById, fuelRange, nearestColonyDistance, raceOf, starById } from './query'
+import { canColonize, colonyAt, dist, empireById, fuelRange, nearestColonyDistance, raceOf, starById, starContested } from './query'
 import { orderFleet } from './fleet'
 import { foundColony } from './colony'
 import { canFitDesign, colonyEnvOf, designOptions, quoteDesign, type DesignDraft } from './design'
@@ -229,6 +229,7 @@ function tryColonize(state: GameState, empireId: string): void {
     if ((fleet.ships.colony ?? 0) <= 0) continue
     const star = starById(state, fleet.starId)
     if (!star || colonyAt(state, star.id) || !canColonize(empire, star)) continue
+    if (starContested(state, star.id, empireId)) continue
     if (!fleetCanSettle(state, fleet, star.id)) continue
     foundColony(state, star.id, empireId, star.name)
     fleet.ships.colony = (fleet.ships.colony ?? 1) - 1
@@ -267,6 +268,7 @@ export function playerColonizeReady(state: GameState): { starId: string; fleetId
     const star = starById(state, fleet.starId)
     const empire = empireById(state, player)
     if (!star || !empire || colonyAt(state, star.id) || !canColonize(empire, star)) continue
+    if (starContested(state, star.id, player)) continue
     if (!fleetCanSettle(state, fleet, star.id)) continue
     return { starId: star.id, fleetId: fleet.id }
   }

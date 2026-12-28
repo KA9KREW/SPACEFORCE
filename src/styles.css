@@ -69,7 +69,7 @@ button { cursor: pointer; }
 .swatch.on { border-color: #fff; }
 
 .play-screen { display: grid; grid-template-rows: 1fr auto auto; height: 100%; }
-.play-main { display: grid; grid-template-columns: 1fr minmax(250px, 320px); min-height: 0; }
+.play-main { display: grid; grid-template-columns: 1fr minmax(300px, 360px); min-height: 0; }
 .galaxy-stage { position: relative; min-width: 0; min-height: 0; height: 100%; }
 .galaxy-canvas { width: 100%; height: 100%; display: block; }
 .star-labels { position: absolute; inset: 0; pointer-events: none; }
@@ -79,10 +79,10 @@ button { cursor: pointer; }
   background: var(--panel);
   border-left: 1px solid var(--line);
   padding: 0.5rem;
-  overflow: hidden;
+  overflow: auto;
   min-height: 0;
 }
-.colony-panel, .fleet-panel, .star-info { display: grid; gap: 0.35rem; height: 100%; align-content: start; }
+.colony-panel, .fleet-panel, .star-info { display: grid; gap: 0.35rem; height: 100%; align-content: start; min-width: 0; width: 100%; }
 .planet-head {
   display: grid;
   grid-template-columns: 84px 1fr;
@@ -94,9 +94,9 @@ button { cursor: pointer; }
 }
 .planet-preview { width: 100%; height: 84px; display: block; background: #050814; border-radius: 8px; }
 .stat-row, .slider-row, .fleet-row, .row-line { display: flex; justify-content: space-between; gap: 0.35rem; align-items: center; }
-.slider-row { display: grid; grid-template-columns: 28px 36px 1fr 52px; }
-.slider-row em { font-style: normal; font-size: 0.82rem; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.slider-row input { width: 100%; }
+.slider-row { display: grid; grid-template-columns: 24px 32px minmax(0, 1fr) 58px; }
+.slider-row em { font-style: normal; font-size: 0.75rem; text-align: right; overflow: visible; white-space: nowrap; }
+.slider-row input { width: 100%; min-width: 0; }
 .lock { background: transparent; border: 0; padding: 0; }
 .eta { text-align: center; font-weight: 700; color: var(--good); }
 .eta.bad { color: var(--bad); }
@@ -120,6 +120,7 @@ button { cursor: pointer; }
 }
 .btn.bar { min-height: 36px; }
 .audio-row { display: grid; gap: 0.2rem; font-size: 0.9rem; }
+.colony-actions { display: grid; grid-template-columns: repeat(3, 1fr); }
 .help-list { margin: 0.4rem 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
 .help-modal { width: min(520px, calc(100% - 1rem)); }
 
@@ -177,7 +178,13 @@ button { cursor: pointer; }
 }
 .full-head { display: flex; gap: 0.4rem; align-items: center; }
 .full-head h2 { margin: 0; font-size: 1rem; }
-.tech-grid { display: grid; gap: 0.25rem; align-content: start; min-height: 0; }
+.tech-grid { display: grid; gap: 0.25rem; align-content: start; min-height: 0; overflow: auto; }
+.tech-block { display: grid; gap: 0.08rem; }
+.tech-known { font-size: 0.72rem; padding-left: 1.4rem; }
+.report-row { display: grid; grid-template-columns: 78px 1fr 1fr; gap: 0.25rem; align-items: center; font-size: 0.78rem; }
+.report-bar { display: block; height: 8px; background: #1a2438; border-radius: 4px; overflow: hidden; }
+.report-bar b { display: block; height: 100%; background: #ff6b6b; }
+.report-bar.mine b { background: #6ec8ff; }
 .tech-row { display: grid; grid-template-columns: 24px 92px 1fr 36px 42px 42px minmax(90px, 1.2fr); gap: 0.25rem; align-items: center; font-size: 0.86rem; }
 .tech-row select { background: #0c1424; border: 1px solid var(--line); border-radius: 4px; min-width: 0; }
 .tech-note { margin: 0; font-size: 0.78rem; }
@@ -264,7 +271,7 @@ button { cursor: pointer; }
 .combat-canvas { width: 100%; height: 100%; display: block; }
 .combat-labels { position: absolute; inset: 0; pointer-events: none; }
 .stack-badge { position: absolute; transform: translate(-50%, -120%); font-weight: 700; text-shadow: 0 1px 2px #000; }
-.combat-actions { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.2rem; padding: 0.2rem; }
+.combat-actions { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.2rem; padding: 0.2rem; }
 .assault { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 
 .races-screen { grid-template-rows: auto 1fr auto; }
@@ -319,19 +326,30 @@ button { cursor: pointer; }
 @keyframes portrait-pulse { 0%, 100% { box-shadow: inset 0 0 12px rgba(110,200,255,0.15); } 50% { box-shadow: inset 0 0 22px rgba(110,200,255,0.45); } }
 
 @media (max-width: 960px), (max-height: 520px) {
-  .play-main { grid-template-columns: 1fr minmax(210px, 248px); }
-  .setup-grid, .race-grid { grid-template-columns: repeat(2, 1fr); }
-  .menu-card, .setup-card { margin: 0.4rem auto; padding: 0.6rem; max-height: calc(100% - 0.8rem); overflow: auto; }
+  .play-main { grid-template-columns: 1fr minmax(248px, 272px); }
+  .setup-grid { grid-template-columns: repeat(5, 1fr); }
+  .race-grid { grid-template-columns: repeat(5, 1fr); }
+  .menu-card, .setup-card { margin: 0.25rem auto; padding: 0.4rem; max-height: calc(100% - 0.5rem); overflow: auto; }
+  .setup-card h1 { font-size: 1.05rem; margin: 0; }
+  .race-card { padding: 0.22rem; font-size: 0.78rem; }
+  .trait-box { padding: 0.3rem 0.45rem; font-size: 0.78rem; }
+  .trait-box ul { margin: 0.15rem 0 0; }
   .btn.bar { min-height: 34px; padding: 0.15rem 0.2rem; font-size: 0.82rem; }
   .bottom-bar { padding: 0.18rem; gap: 0.18rem; }
   .event-bar { padding: 0.1rem 0.45rem; font-size: 0.75rem; }
-  .planet-preview { height: 46px; }
-  .planet-head { grid-template-columns: 46px 1fr; gap: 0.3rem; font-size: 0.86rem; }
-  .side-panel { padding: 0.22rem 0.28rem; }
-  .colony-panel, .fleet-panel, .star-info { gap: 0.18rem; }
+  .planet-preview { height: 36px; }
+  .planet-head { grid-template-columns: 36px 1fr; gap: 0.22rem; font-size: 0.8rem; }
+  .side-panel { padding: 0.22rem 0.28rem; overflow: auto; }
+  .tech-known { display: none; }
+  .report-row { grid-template-columns: 62px 1fr 1fr; font-size: 0.68rem; }
+  .colony-panel, .fleet-panel, .star-info { gap: 0.1rem; }
+  .colony-panel .audio-row { font-size: 0.64rem; gap: 0.04rem; }
+  .colony-panel .audio-row input { height: 14px; }
+  .colony-panel .btn { min-height: 22px; }
   .stat-row { font-size: 0.82rem; }
-  .slider-row { grid-template-columns: 28px 28px 1fr 36px; font-size: 0.8rem; gap: 0.15rem; }
-  .slider-row input { height: 22px; }
+  .slider-row { grid-template-columns: 20px 24px minmax(0, 1fr) 52px; font-size: 0.74rem; gap: 0.1rem; }
+  .slider-row em { font-size: 0.64rem; }
+  .slider-row input { height: 16px; }
   .lock { min-width: 28px; min-height: 28px; }
   .build-row { font-size: 0.8rem; }
   .build-row select, .colony-panel .btn, .fleet-panel .btn { padding: 0.15rem 0.4rem; }
@@ -366,4 +384,9 @@ button { cursor: pointer; }
   .leader-portrait { width: 84px; height: 100px; }
   .race-row { font-size: 0.75rem; padding: 0.16rem; }
   .audience-modal, .gnn-modal { max-height: calc(100% - 0.4rem); }
+  .modal { max-height: calc(100% - 0.4rem); padding: 0.3rem; }
+  .modal .stack { gap: 0.14rem; }
+  .modal .btn { min-height: 22px; padding: 0.08rem 0.35rem; font-size: 0.78rem; }
+  .modal .audio-row { font-size: 0.72rem; gap: 0.08rem; }
+  .map-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 }

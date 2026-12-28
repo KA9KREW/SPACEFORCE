@@ -6,7 +6,9 @@ import {
   colonyAt,
   empireById,
   fleetsAt,
+  fuelRange,
   playerEmpire,
+  scannerRange,
   shipCount,
   starById,
 } from '../sim'
@@ -71,7 +73,8 @@ export function createGalaxyView(
   const starNodes: StarNode[] = []
   const fleetRoot = new THREE.Group()
   const lineRoot = new THREE.Group()
-  galaxyRoot.add(fleetRoot, lineRoot)
+  const rangeRoot = new THREE.Group()
+  galaxyRoot.add(fleetRoot, lineRoot, rangeRoot)
 
   let post: PostStack | null = null
   let state: GameState | null = null
@@ -114,9 +117,10 @@ export function createGalaxyView(
     token += 1
     const current = token
     clearAndDispose(galaxyRoot)
-    galaxyRoot.add(fleetRoot, lineRoot)
+    galaxyRoot.add(fleetRoot, lineRoot, rangeRoot)
     clearAndDispose(fleetRoot)
     clearAndDispose(lineRoot)
+    clearAndDispose(rangeRoot)
     starNodes.length = 0
     fleetPicks.length = 0
     if (!state) return
@@ -179,6 +183,28 @@ export function createGalaxyView(
     }
     rebuildFleets()
     rebuildLines()
+    rebuildRings()
+  }
+
+  function rebuildRings() {
+    clearAndDispose(rangeRoot)
+    if (!state || menuMode) return
+    const player = playerEmpire(state)
+    const star = starById(state, state.selectedStarId)
+    const colony = star ? colonyAt(state, star.id) : undefined
+    if (!star || !colony || colony.ownerId !== player.id) return
+    const pos = starPos(star, state.width, state.height)
+    const addRing = (radius: number, color: number) => {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(Math.max(0.4, radius), 0.03, 8, 64),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45 }),
+      )
+      ring.rotation.x = Math.PI / 2
+      ring.position.copy(pos)
+      rangeRoot.add(ring)
+    }
+    addRing(fuelRange(player), 0x6ec8ff)
+    addRing(scannerRange(player), 0xf4c56a)
   }
 
   function rebuildFleets() {

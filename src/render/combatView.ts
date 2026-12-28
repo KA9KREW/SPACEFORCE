@@ -9,7 +9,7 @@ import { bindWebGlRecovery, createRenderer, rendererPixelRatio } from './postfx'
 export type CombatLabel = { id: string; x: number; y: number; text: string; color: string }
 
 export type CombatViewHandle = {
-  setBattle: (state: GameState, battle: BattleState, selectedId: string | null, mode: 'move' | 'fire') => void
+  setBattle: (state: GameState, battle: BattleState, selectedId: string | null, mode: 'move' | 'fire' | 'special') => void
   cellAt: (clientX: number, clientY: number) => { x: number; y: number } | null
   resize: () => void
   dispose: () => void

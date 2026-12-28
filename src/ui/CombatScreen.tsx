@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { playSfx } from '../audio/sfx'
-import { stackCount, type Command, type GameState } from '../sim'
+import { stackCount, usableSpecials, type Command, type GameState } from '../sim'
 import { CombatCanvas } from './CombatCanvas'
 
 export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: (command: Command) => void }) {
   const battle = state.pendingBattle!
-  const [mode, setMode] = useState<'move' | 'fire'>('move')
+  const [mode, setMode] = useState<'move' | 'fire' | 'special'>('move')
   const active = battle.stacks.find((stack) => stack.id === battle.activeId) ?? null
+  const specials = active ? usableSpecials(active) : []
 
   const onCell = (x: number, y: number) => {
     if (!active) return
@@ -14,6 +15,10 @@ export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: 
     if (mode === 'fire' && occupant && occupant.ownerId !== active.ownerId) {
       playSfx(occupant.designId === 'planet' ? 'bombard' : 'laser')
       dispatch({ type: 'combatFire', stackId: active.id, targetId: occupant.id })
+      return
+    }
+    if (mode === 'special' && occupant && occupant.ownerId !== active.ownerId && specials[0]) {
+      dispatch({ type: 'combatSpecial', stackId: active.id, special: specials[0], targetId: occupant.id })
       return
     }
     if (mode === 'move') dispatch({ type: 'combatMove', stackId: active.id, x, y })
@@ -30,6 +35,14 @@ export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: 
       <div className="combat-actions">
         <button className={`btn ${mode === 'move' ? 'primary' : ''}`} onClick={() => setMode('move')}>Move</button>
         <button className={`btn ${mode === 'fire' ? 'primary' : ''}`} onClick={() => setMode('fire')}>Fire</button>
+        <button className={`btn ${mode === 'special' ? 'primary' : ''}`} disabled={!active || specials.length === 0} onClick={() => {
+          if (!active || !specials[0]) return
+          if (specials[0] === 'cloak' || specials[0] === 'black-hole' || specials[0] === 'pulsar' || specials[0] === 'ion-pulsar') {
+            dispatch({ type: 'combatSpecial', stackId: active.id, special: specials[0] })
+            return
+          }
+          setMode('special')
+        }}>Specials</button>
         <button className="btn" disabled={!active} onClick={() => active && dispatch({ type: 'combatWait', stackId: active.id })}>Wait</button>
         <button className="btn" disabled={!active} onClick={() => active && dispatch({ type: 'combatRetreat', stackId: active.id })}>Retreat</button>
         <button className="btn" onClick={() => dispatch({ type: 'combatAuto' })}>Auto</button>

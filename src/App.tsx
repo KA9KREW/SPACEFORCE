@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   BANNER_COLORS,
   DIFFICULTIES,
@@ -38,9 +38,12 @@ import {
   empireGross,
   factoryCost,
   fleetsAt,
+  fuelRange,
+  maxFactories,
   nearestColonyDistance,
   playerEmpire,
   productionBudget,
+  scannerRange,
   serializeGame,
   shipCount,
   starById,
@@ -58,13 +61,26 @@ import { InstallPrompt } from './ui/InstallPrompt'
 import { AudiencePanel, RacesScreen } from './ui/RacesScreen'
 import { CouncilModal, CouncilVerdictModal, GnnModal, SpyModals, VictoryScreen } from './ui/CampaignModals'
 import { enterImmersive, isTouchDevice, toggleFullscreen } from './ui/fullscreen'
-import { HelpOverlay, helpScreenFor } from './ui/HelpOverlay'
+import { HelpOverlay } from './ui/HelpOverlay'
 import type { GalaxyHit } from './render/galaxyView'
 
 type Screen = 'menu' | 'setup' | 'game'
 type Overlay = null | 'game' | 'design' | 'fleet' | 'map' | 'races' | 'planets' | 'tech' | 'planet' | 'save' | 'load' | 'reloc' | 'trans' | 'colonize'
 
 const SLIDER_LABEL: Record<SliderId, string> = { ship: 'Ship', def: 'Def', ind: 'Ind', eco: 'Eco', tech: 'Tech' }
+
+function helpScreenFor(opts: {
+  screen: 'menu' | 'setup' | 'game'
+  overlay: string | null
+  combat: boolean
+  fleet: boolean
+}): string {
+  if (opts.combat) return 'combat'
+  if (opts.screen !== 'game') return opts.screen
+  if (opts.fleet) return 'fleet'
+  if (opts.overlay === 'design' || opts.overlay === 'tech' || opts.overlay === 'races') return opts.overlay
+  return 'game'
+}
 
 function loadSave(): GameState | null {
   try {
@@ -83,7 +99,10 @@ export default function App() {
   const [hoverStarId, setHoverStarId] = useState<string | null>(null)
   const [previewDest, setPreviewDest] = useState<string | null>(null)
   const [sendCounts, setSendCounts] = useState<Record<string, number>>({})
-  const [mapMode, setMapMode] = useState<'colonies' | 'environments' | 'minerals'>('colonies')
+  const [mapMode, setMapMode] = useState<'colonies' | 'environments' | 'minerals' | 'fleets'>('colonies')
+  const [mapFilter, setMapFilter] = useState<'all' | 'habitable' | 'unexplored'>('all')
+  const [transPop, setTransPop] = useState(5)
+  const [reserveAmt, setReserveAmt] = useState(0)
   const [audioOn, setAudioOn] = useState(() => !isMuted())
   const [musicOn, setMusicOn] = useState(() => !isMusicMuted())
   const [sfxVol, setSfxVol] = useState(() => getSfxVolume())
@@ -186,20 +205,16 @@ export default function App() {
   }, [helpOpen, overlay, screen, state])
 
   useEffect(() => {
-    if (state?.pendingColonize) setOverlay('colonize')
-  }, [state?.pendingColonize])
-
-  useEffect(() => {
     setMusicMode(state?.pendingBattle ? 'combat' : 'galaxy')
   }, [state?.pendingBattle])
 
   useEffect(() => {
     if (state?.pendingTech) playSfx('research')
-  }, [state?.pendingTech?.id])
+  }, [state?.pendingTech])
 
   useEffect(() => {
     if (state?.pendingGnn) playSfx('gnn')
-  }, [state?.pendingGnn?.title])
+  }, [state?.pendingGnn])
 
   const selectedStar = state ? starById(state, state.selectedStarId) : undefined
   const selectedColony = state && selectedStar ? colonyAt(state, selectedStar.id) : undefined
@@ -211,12 +226,12 @@ export default function App() {
       : null
   const activeFleet = selectedFleet ?? (overlay === null && selectedColony?.ownerId !== player?.id ? orbitFleet : selectedFleet)
 
-  const previewInRange = useMemo(() => {
+  const previewInRange = (() => {
     if (!state || !activeFleet || !previewDest) return true
     const dest = starById(state, previewDest)
     if (!dest) return true
     return canReach(state, { ...activeFleet, ships: { ...activeFleet.ships, ...sendCounts } }, dest)
-  }, [state, activeFleet, previewDest, sendCounts])
+  })()
 
   const startGame = () => {
     unlockAudio()
@@ -253,11 +268,11 @@ export default function App() {
     }
     if (hit.fleetId) {
       const fleet = state.fleets.find((item) => item.id === hit.fleetId)
-      if (fleet?.ownerId === state.playerId && fleet.starId) {
+      if (fleet?.ownerId === state.playerId) {
         setSelectedFleetId(fleet.id)
         setSendCounts({ ...fleet.ships })
         setPreviewDest(null)
-        dispatch({ type: 'selectStar', starId: fleet.starId })
+        dispatch({ type: 'selectStar', starId: fleet.starId ?? fleet.destStarId })
         return
       }
     }
@@ -400,9 +415,19 @@ export default function App() {
                 setPreviewDest(null)
               }}
               onAccept={() => {
-                if (!previewDest || previewDest === selectedFleet.starId) return
+                if (!previewDest) return
                 playSfx('launch')
-                dispatch({ type: 'sendFleet', fleetId: selectedFleet.id, destStarId: previewDest, ships: { ...selectedFleet.ships, ...sendCounts } })
+                if (selectedFleet.destStarId) {
+                  dispatch({ type: 'redirectFleet', fleetId: selectedFleet.id, destStarId: previewDest })
+                } else {
+                  if (previewDest === selectedFleet.starId) return
+                  dispatch({ type: 'sendFleet', fleetId: selectedFleet.id, destStarId: previewDest, ships: { ...selectedFleet.ships, ...sendCounts } })
+                }
+                setSelectedFleetId(null)
+                setPreviewDest(null)
+              }}
+              onRecall={() => {
+                dispatch({ type: 'recallFleet', fleetId: selectedFleet.id })
                 setSelectedFleetId(null)
                 setPreviewDest(null)
               }}
@@ -416,6 +441,8 @@ export default function App() {
               onReloc={() => setOverlay('reloc')}
               onTrans={() => setOverlay('trans')}
               dispatch={dispatch}
+              reserveAmt={reserveAmt}
+              setReserveAmt={setReserveAmt}
             />
           ) : (
             <StarInfo state={state} starId={selectedStar?.id ?? hoverStarId} />
@@ -456,7 +483,9 @@ export default function App() {
           <div className="stack">
             <button className="btn" onClick={saveGame}>Save</button>
             <button className="btn" onClick={loadGame}>Load</button>
+            <button className="btn" onClick={loadGame}>Continue</button>
             <button className="btn" onClick={() => { setScreen('setup'); setOverlay(null) }}>New Game</button>
+            <button className="btn" onClick={() => { setScreen('menu'); setOverlay(null); setState(null) }}>Quit to Title</button>
             <button className="btn" data-testid="music-toggle" onClick={() => { const next = !musicOn; setMusicOn(next); setMusicMuted(!next); unlockAudio() }}>{musicOn ? 'Music On' : 'Music Off'}</button>
             <label className="audio-row">Music volume
               <input data-testid="music-volume" type="range" min={0} max={100} value={Math.round(musicVol * 100)} onChange={(e) => { const next = Number(e.target.value) / 100; setMusicVol(next); setMusicVolume(next); unlockAudio() }} />
@@ -539,64 +568,92 @@ export default function App() {
       {overlay === 'planets' && (
         <Modal title="Planets" onClose={() => setOverlay(null)} wide>
           <table className="data-table">
-            <thead><tr><th>Colony</th><th>Pop</th><th>Fact</th><th>Prod</th><th>Ship</th><th>Def</th><th>Ind</th><th>Eco</th><th>Tech</th></tr></thead>
+            <thead><tr><th>Colony</th><th>Pop</th><th>Fact</th><th>Bases</th><th>Prod</th><th>Waste</th><th>Build</th><th>Ship</th><th>Def</th><th>Ind</th><th>Eco</th><th>Tech</th></tr></thead>
             <tbody>
               {state.colonies.filter((c) => c.ownerId === player.id).map((colony) => (
                 <tr key={colony.starId} onClick={() => { dispatch({ type: 'selectStar', starId: colony.starId }); setOverlay(null) }}>
                   <td>{colony.name}</td>
                   <td>{colony.pop}</td>
                   <td>{colony.factories}</td>
+                  <td>{colony.bases}</td>
                   <td>{Math.floor(colonyNet(state, colony))}</td>
+                  <td>{Math.floor(colony.waste)}</td>
+                  <td>{player.designs.find((design) => design.id === colony.buildDesignId)?.name ?? colony.buildDesignId}</td>
                   {SLIDER_IDS.map((id) => <td key={id}>{colony.sliders[id]}</td>)}
                 </tr>
               ))}
             </tbody>
           </table>
-          <p>Empire gross {Math.floor(empireGross(state, player.id))} BC · Tax {Math.round(player.taxRate * 100)}%</p>
-          <input type="range" min={0} max={20} value={Math.round(player.taxRate * 100)} onChange={(e) => dispatch({ type: 'setTax', rate: Number(e.target.value) / 100 })} />
+          <p>Empire gross {Math.floor(empireGross(state, player.id))} BC · Tax {Math.round(player.taxRate * 100)}% · Reserve {Math.floor(player.treasury)} BC</p>
+          <label className="audio-row">Empire Reserve Tax
+            <input data-testid="tax-slider" type="range" min={0} max={20} value={Math.round(player.taxRate * 100)} onChange={(e) => dispatch({ type: 'setTax', rate: Number(e.target.value) / 100 })} />
+          </label>
         </Modal>
       )}
       {overlay === 'fleet' && (
         <Modal title="Fleets" onClose={() => setOverlay(null)} wide>
+          <p className="muted">
+            Totals:{' '}
+            {player.designs.map((design) => {
+              const total = state.fleets.filter((fleet) => fleet.ownerId === player.id).reduce((sum, fleet) => sum + (fleet.ships[design.id] ?? 0), 0)
+              return total > 0 ? `${total} ${design.name}` : null
+            }).filter(Boolean).join(' · ') || 'none'}
+          </p>
           {state.fleets.filter((fleet) => fleet.ownerId === player.id && shipCount(fleet) > 0).map((fleet) => {
             const star = starById(state, fleet.starId ?? fleet.destStarId)
+            const dest = starById(state, fleet.destStarId)
             return (
               <button
                 key={fleet.id}
                 className="row-line btnish"
                 onClick={() => {
-                  if (fleet.starId) dispatch({ type: 'selectStar', starId: fleet.starId })
-                  setSelectedFleetId(fleet.starId ? fleet.id : null)
+                  dispatch({ type: 'selectStar', starId: fleet.starId ?? fleet.destStarId })
+                  setSelectedFleetId(fleet.id)
                   setSendCounts({ ...fleet.ships })
                   setPreviewDest(null)
                   setOverlay(null)
                 }}
               >
                 <b>{star?.name ?? 'In transit'}</b>
-                <span>{Object.entries(fleet.ships).filter(([, n]) => n > 0).map(([id, n]) => `${n} ${id}`).join(', ')}</span>
-                <span>{fleet.destStarId ? `ETA ${fleet.remaining}` : 'Orbit'}</span>
+                <span>{Object.entries(fleet.ships).filter(([, n]) => n > 0).map(([id, n]) => `${n} ${player.designs.find((design) => design.id === id)?.name ?? id}`).join(', ')}</span>
+                <span>{fleet.destStarId ? `ETA ${fleet.remaining} → ${dest?.name ?? fleet.destStarId}` : 'Orbit'}</span>
               </button>
             )
           })}
+          <div className="row">
+            <button className="btn" onClick={() => setOverlay('design')}>Specs / Design</button>
+          </div>
         </Modal>
       )}
       {overlay === 'map' && (
         <Modal title="Galaxy Map" onClose={() => setOverlay(null)} wide>
           <div className="row">
-            {(['colonies', 'environments', 'minerals'] as const).map((mode) => (
+            {(['colonies', 'environments', 'minerals', 'fleets'] as const).map((mode) => (
               <button key={mode} className={`btn ${mapMode === mode ? 'primary' : ''}`} onClick={() => setMapMode(mode)}>{mode}</button>
             ))}
+            {(['all', 'habitable', 'unexplored'] as const).map((filter) => (
+              <button key={filter} className={`btn ${mapFilter === filter ? 'primary' : ''}`} onClick={() => setMapFilter(filter)}>{filter}</button>
+            ))}
           </div>
+          <p className="muted">Fuel range {fuelRange(player)} pc · Scanner {scannerRange(player).toFixed(1)} pc. Rings are drawn on the Control map around the selected colony.</p>
           <div className="map-grid">
-            {state.stars.filter((star) => player.explored.includes(star.id)).map((star) => {
+            {state.stars.filter((star) => {
+              if (mapFilter === 'unexplored') return !player.explored.includes(star.id)
+              if (!player.explored.includes(star.id) && mapFilter !== 'all') return false
+              if (mapFilter === 'habitable') return Boolean(star.planet)
+              return true
+            }).map((star) => {
+              const explored = player.explored.includes(star.id)
               const colony = colonyAt(state, star.id)
               const env = star.planet ? ENVIRONMENT_DEFS[star.planet.environment] : null
+              const fleets = state.fleets.filter((fleet) => fleet.starId === star.id || fleet.destStarId === star.id)
               return (
                 <button key={star.id} className="map-star" onClick={() => { dispatch({ type: 'selectStar', starId: star.id }); setOverlay(null) }}>
-                  <b>{star.name}</b>
-                  {mapMode === 'colonies' && <span style={{ color: colony ? empireById(state, colony.ownerId)?.color : '#89a' }}>{colony ? '▲' : '·'}</span>}
-                  {mapMode === 'environments' && <span style={{ color: env && canColonize(player, star) ? '#6dff8a' : '#ff6b6b' }}>{env?.letter ?? '-'}</span>}
-                  {mapMode === 'minerals' && <span>{star.planet ? SPECIAL_LABEL[star.planet.special] || 'Average' : 'None'}</span>}
+                  <b>{explored ? star.name : 'Unexplored'}</b>
+                  {mapMode === 'colonies' && <span style={{ color: colony ? empireById(state, colony.ownerId)?.color : '#89a' }}>{colony ? '▲' : explored ? '·' : '?'}</span>}
+                  {mapMode === 'environments' && <span style={{ color: env && canColonize(player, star) ? '#6dff8a' : '#ff6b6b' }}>{explored ? env?.letter ?? '-' : '?'}</span>}
+                  {mapMode === 'minerals' && <span>{explored ? (star.planet ? SPECIAL_LABEL[star.planet.special] || 'Average' : 'None') : '?'}</span>}
+                  {mapMode === 'fleets' && <span>{fleets.length ? `${fleets.length} fleet` : '—'}</span>}
                 </button>
               )
             })}
@@ -605,6 +662,9 @@ export default function App() {
             {mapMode === 'colonies' && state.empires.map((empire) => <span key={empire.id}><i className="swatch" style={{ background: empire.color }} /> {empire.name}</span>)}
             {mapMode === 'environments' && <span>Green letters can be colonized now. Red letters need later planetology.</span>}
             {mapMode === 'minerals' && <span>Rich / Ultra Rich boost industry. Poor worlds penalize it. Artifacts boost research.</span>}
+            {mapMode === 'fleets' && state.fleets.filter((fleet) => fleet.ownerId === player.id && fleet.destStarId).map((fleet) => (
+              <span key={fleet.id}>{starById(state, fleet.fromStarId)?.name} → {starById(state, fleet.destStarId)?.name} · ETA {fleet.remaining}</span>
+            ))}
           </div>
         </Modal>
       )}
@@ -619,6 +679,8 @@ export default function App() {
               <p>Population {friendlyColony.pop}</p>
               <p>Growth {friendlyColony.lastGrowth}</p>
               <p>Bases {friendlyColony.bases}</p>
+              <p>Shield {friendlyColony.planetShield}</p>
+              <p>Reserve {Math.floor(friendlyColony.reserve)} BC</p>
               <p>Orbit: {orbitFleet ? Object.entries(orbitFleet.ships).filter(([, n]) => n > 0).map(([id, n]) => `${n} ${id}`).join(', ') : 'none'}</p>
             </div>
           </div>
@@ -627,21 +689,26 @@ export default function App() {
       {overlay === 'reloc' && friendlyColony && (
         <Modal title="Relocation rally" onClose={() => setOverlay(null)}>
           <p>Newly built ships will rally toward this colony.</p>
+          <button className="btn" onClick={() => { dispatch({ type: 'setReloc', starId: friendlyColony.starId, destStarId: null }); setOverlay(null) }}>Clear rally</button>
           {state.colonies.filter((c) => c.ownerId === player.id).map((colony) => (
-            <button key={colony.starId} className="btn" onClick={() => { dispatch({ type: 'setReloc', starId: friendlyColony.starId, destStarId: colony.starId }); setOverlay(null) }}>{colony.name}</button>
+            <button key={colony.starId} className={`btn ${friendlyColony.relocStarId === colony.starId ? 'primary' : ''}`} onClick={() => { dispatch({ type: 'setReloc', starId: friendlyColony.starId, destStarId: colony.starId }); setOverlay(null) }}>{colony.name}</button>
           ))}
         </Modal>
       )}
       {overlay === 'trans' && friendlyColony && (
         <Modal title="Transport population" onClose={() => setOverlay(null)}>
+          <label className="audio-row">Colonists to send
+            <input data-testid="trans-pop" type="range" min={1} max={Math.max(1, friendlyColony.pop - 1)} value={Math.min(transPop, Math.max(1, friendlyColony.pop - 1))} onChange={(e) => setTransPop(Number(e.target.value))} />
+            <span>{Math.min(transPop, Math.max(1, friendlyColony.pop - 1))} million</span>
+          </label>
           {state.colonies.filter((c) => c.starId !== friendlyColony.starId).map((colony) => (
-            <button key={colony.starId} className="btn" onClick={() => { dispatch({ type: 'sendTransports', fromStarId: friendlyColony.starId, toStarId: colony.starId, pop: 5 }); setOverlay(null) }}>
-              Send 5 to {colony.name}{colony.ownerId === player.id ? '' : ' (invade)'}
+            <button key={colony.starId} className="btn" onClick={() => { dispatch({ type: 'sendTransports', fromStarId: friendlyColony.starId, toStarId: colony.starId, pop: Math.min(transPop, friendlyColony.pop - 1) }); setOverlay(null) }}>
+              Send to {colony.name}{colony.ownerId === player.id ? '' : ' (invade)'}
             </button>
           ))}
         </Modal>
       )}
-      {overlay === 'colonize' && state.pendingColonize && (
+      {state.pendingColonize && (
         <Modal title="Colonize world" onClose={() => undefined} locked>
           <div className="planet-modal">
             {starById(state, state.pendingColonize.starId)?.planet && (
@@ -690,6 +757,8 @@ function ColonyPanel({
   onReloc,
   onTrans,
   dispatch,
+  reserveAmt,
+  setReserveAmt,
 }: {
   state: GameState
   starId: string
@@ -698,6 +767,8 @@ function ColonyPanel({
   onReloc: () => void
   onTrans: () => void
   dispatch: (command: Command) => void
+  reserveAmt: number
+  setReserveAmt: (value: number) => void
 }) {
   const colony = colonyAt(state, starId)!
   const star = starById(state, starId)!
@@ -713,6 +784,7 @@ function ColonyPanel({
         </div>
       </button>
       <div className="stat-row"><span>Pop {colony.pop} / {star.planet?.maxPop}</span><span>Bases {colony.bases}</span></div>
+      <div className="stat-row"><span>Fact {colony.factories} / {star.planet ? maxFactories(colony, star, player) : 0}</span><span>Shield {colony.planetShield}</span></div>
       <div className="stat-row"><span>Prod {Math.floor(colonyNet(state, colony))}</span><span>({Math.floor(colonyGross(state, colony))})</span></div>
       {SLIDER_IDS.map((id) => (
         <div key={id} className="slider-row">
@@ -733,10 +805,14 @@ function ColonyPanel({
           {player.designs.map((design) => <option key={design.id} value={design.id}>{design.name}</option>)}
         </select>
       </label>
-      <div className="row">
+      <div className="row colony-actions">
         <button className="btn" onClick={onReloc}>RELOC</button>
         <button className="btn" onClick={onTrans}>TRANS</button>
+        <button className="btn" data-testid="reserve-apply" disabled={player.treasury <= 0} onClick={() => { dispatch({ type: 'transferReserve', starId, amount: Math.min(reserveAmt || Math.floor(player.treasury), Math.floor(player.treasury)) }); setReserveAmt(0) }}>RESERVE</button>
       </div>
+      <label className="audio-row">Reserve {Math.floor(colony.reserve)} / {Math.floor(player.treasury)} BC
+        <input data-testid="reserve-slider" type="range" min={0} max={Math.max(0, Math.floor(player.treasury))} value={Math.min(reserveAmt, Math.floor(player.treasury))} onChange={(e) => setReserveAmt(Number(e.target.value))} />
+      </label>
     </div>
   )
 }
@@ -753,7 +829,7 @@ function previewSlider(state: GameState, starId: string, slider: SliderId, budge
   }
   if (slider === 'def') return `${Math.floor(spend / 100)}b`
   if (slider === 'ind') return `${Math.floor(spend / Math.max(1, factoryCost(playerEmpire(state))))}f`
-  if (slider === 'eco') return `clean`
+  if (slider === 'eco') return 'clean'
   return `${Math.floor(spend)} RP`
 }
 
@@ -765,6 +841,7 @@ function FleetPanel({
   onCounts,
   onCancel,
   onAccept,
+  onRecall,
 }: {
   state: GameState
   fleetId: string
@@ -773,6 +850,7 @@ function FleetPanel({
   onCounts: (next: Record<string, number>) => void
   onCancel: () => void
   onAccept: () => void
+  onRecall: () => void
 }) {
   const fleet = state.fleets.find((item) => item.id === fleetId)!
   const empire = empireById(state, fleet.ownerId)!
@@ -780,12 +858,13 @@ function FleetPanel({
   const sameStar = Boolean(dest && fleet.starId && dest.id === fleet.starId)
   const counts = { ...fleet.ships, ...sendCounts }
   const sendingFleet = { ...fleet, ships: counts }
-  const inRange = dest && !sameStar ? canReach(state, sendingFleet, dest) : true
-  const eta = dest && fleet.starId && !sameStar ? travelEta(state, sendingFleet, dest) : 0
+  const inRange = dest && !sameStar ? canReach(state, { ...sendingFleet, starId: fleet.starId ?? fleet.fromStarId }, dest) : true
+  const eta = dest && !sameStar ? travelEta(state, { ...sendingFleet, starId: fleet.starId ?? fleet.fromStarId }, dest) : 0
   const sending = Object.values(counts).some((n) => n > 0)
   return (
     <div className="fleet-panel">
       <h3>Fleet Deployment</h3>
+      {fleet.destStarId && <p className="muted">In transit · ETA {fleet.remaining} · {starById(state, fleet.destStarId)?.name}</p>}
       {[...empire.designs.map((design) => design.id), 'transport'].map((designId) => {
         const design = empire.designs.find((item) => item.id === designId)
         const have = fleet.ships[designId] ?? 0
@@ -813,7 +892,8 @@ function FleetPanel({
       </div>
       <div className="row">
         <button className="btn" onClick={onCancel}>Cancel</button>
-        <button className="btn primary" disabled={!dest || sameStar || !inRange || !sending} onClick={onAccept}>Accept</button>
+        {fleet.destStarId && <button className="btn" onClick={onRecall}>Recall</button>}
+        <button className="btn primary" disabled={!dest || sameStar || !inRange || (!fleet.destStarId && !sending)} onClick={onAccept}>{fleet.destStarId ? 'Redirect' : 'Accept'}</button>
       </div>
     </div>
   )
