@@ -5,15 +5,19 @@ import {
   canReach,
   colonyAt,
   empireById,
+  flagshipHull,
+  fleetDestIntel,
+  fleetVisibleTo,
   fleetsAt,
   fuelRange,
   playerEmpire,
   scannerRange,
   shipCount,
   starById,
+  visibleColonyOwner,
 } from '../sim'
 import type { GameState } from '../sim'
-import { loadGuardianMesh, loadHullMesh, loadPlanetMesh } from './assets'
+import { brightenShipMaterials, loadGuardianMesh, loadPlanetMesh, loadRaceFlagshipMesh, proceduralShip } from './assets'
 import { applyPbrLighting } from './lighting'
 import type { StarLabel } from './labels'
 import { createNebula, tickNebula } from './nebula'
@@ -66,7 +70,10 @@ export function createGalaxyView(
   const nebula = createNebula()
   const starfield = createStarfield()
   scene.add(nebula, starfield)
-  applyPbrLighting(scene, renderer, 1.12)
+  applyPbrLighting(scene, renderer, 1.34)
+  scene.environmentIntensity = 1.28
+  const galaxyFill = new THREE.AmbientLight(0xd7e8ff, 0.42)
+  scene.add(galaxyFill)
 
   const galaxyRoot = new THREE.Group()
   scene.add(galaxyRoot)
@@ -116,6 +123,9 @@ export function createGalaxyView(
   function rebuild() {
     token += 1
     const current = token
+    for (const child of [...galaxyRoot.children]) {
+      if (child === fleetRoot || child === lineRoot || child === rangeRoot) galaxyRoot.remove(child)
+    }
     clearAndDispose(galaxyRoot)
     galaxyRoot.add(fleetRoot, lineRoot, rangeRoot)
     clearAndDispose(fleetRoot)
@@ -130,7 +140,7 @@ export function createGalaxyView(
       const pos = starPos(star, state.width, state.height)
       group.position.copy(pos)
       const explored = player.explored.includes(star.id) || menuMode
-      const colony = colonyAt(state, star.id)
+      const ownerId = menuMode ? colonyAt(state, star.id)?.ownerId ?? null : visibleColonyOwner(state, player, star.id)
       const color = STAR_COLOR_HEX[star.color]
       const glow = new THREE.Mesh(
         new THREE.SphereGeometry(explored ? 0.28 : 0.2, 16, 16),
@@ -155,10 +165,10 @@ export function createGalaxyView(
       const pick = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 8), new THREE.MeshBasicMaterial({ visible: false }))
       pick.userData.starId = star.id
       group.add(pick)
-      if (colony) {
+      if (ownerId) {
         const banner = new THREE.Mesh(
           new THREE.ConeGeometry(0.16, 0.42, 6),
-          new THREE.MeshBasicMaterial({ color: empireById(state, colony.ownerId)?.color ?? '#fff' }),
+          new THREE.MeshBasicMaterial({ color: empireById(state, ownerId)?.color ?? '#fff' }),
         )
         banner.position.set(0, 0.7, 0)
         group.add(banner)
@@ -170,9 +180,9 @@ export function createGalaxyView(
         const biome = star.planet.environment
         void loadPlanetMesh({
           biome,
-          radius: colony ? 0.62 : 0.42,
+          radius: ownerId ? 0.62 : 0.42,
           seed: star.x * 13 + star.y * 7,
-          colonized: Boolean(colony),
+          colonized: Boolean(ownerId),
         }).then((mesh) => {
           if (token !== current) return
           mesh.position.set(0.0, 0.05, 0)
@@ -220,42 +230,60 @@ export function createGalaxyView(
     }
     if (!state) return
     const current = token
+    const viewer = playerEmpire(state)
     for (const fleet of state.fleets) {
       if (shipCount(fleet) <= 0) continue
       const empire = empireById(state, fleet.ownerId)
       if (!empire) continue
-      if (!empire.isPlayer && fleet.starId && !playerEmpire(state).explored.includes(fleet.starId) && !menuMode) continue
+      if (!menuMode && !fleetVisibleTo(state, viewer, fleet)) continue
       const group = new THREE.Group()
       const star = fleet.starId ? starById(state, fleet.starId) : null
       if (star) {
         const pos = starPos(star, state.width, state.height)
-        group.position.set(pos.x + 1.15, pos.y + 0.15, pos.z)
+        group.position.set(pos.x + 1.55, pos.y + 0.22, pos.z)
       } else {
         group.position.set(fleet.x - state.width / 2, 0.2, fleet.y - state.height / 2)
       }
       const marker = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.22),
-        new THREE.MeshBasicMaterial({ color: empire.color }),
+        new THREE.SphereGeometry(0.55, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false }),
       )
       marker.userData.fleetId = fleet.id
       marker.userData.starId = fleet.starId
       group.add(marker)
       fleetPicks.push(marker)
-      const hull = (Object.entries(fleet.ships).find(([, n]) => n > 0)?.[0] ?? 'scout') as string
-      const design = empire.designs.find((item) => item.id === hull)
-      const hullId = design?.hull ?? 'small'
-      const loader = hull === 'guardian' ? loadGuardianMesh(empire.color) : loadHullMesh(hullId, empire.color)
+      const hull = flagshipHull(empire, fleet)
+      const fallback = proceduralShip(empire.color, hull === 'huge' ? 1.35 : hull === 'large' ? 1.15 : 0.95)
+      fallback.userData.flagship = true
+      group.add(fallback)
+      const loader = hull === 'guardian' ? loadGuardianMesh(empire.color) : loadRaceFlagshipMesh(empire.raceId, hull, empire.color)
       void loader.then((mesh) => {
         if (token !== current) return
-        mesh.scale.multiplyScalar(0.55)
+        mesh.scale.multiplyScalar(1.85)
+        brightenShipMaterials(mesh, 1.45)
+        mesh.userData.flagship = true
+        const previous = group.children.find((child) => child.userData.flagship)
+        if (previous) group.remove(previous)
         group.add(mesh)
       })
+      const glow = new THREE.PointLight(empire.color, 1.6, 3.2)
+      glow.position.set(-0.55, 0, 0)
+      group.add(glow)
+      const trail = new THREE.Mesh(
+        new THREE.ConeGeometry(0.08, 0.55, 8),
+        new THREE.MeshBasicMaterial({ color: empire.color, transparent: true, opacity: 0.55 }),
+      )
+      trail.rotation.z = Math.PI / 2
+      trail.position.set(-0.62, 0, 0)
+      trail.userData.engineTrail = true
+      group.add(trail)
       fleetRoot.add(group)
       group.userData.fleet = fleet
       group.userData.target = group.position.clone()
       const previous = lastFleetPos.get(fleet.id)
       if (previous) group.position.copy(previous)
       group.userData.bank = 0
+      group.userData.heading = headingForFleet(state, fleet)
     }
     if (state.pendingColonize) {
       const star = starById(state, state.pendingColonize.starId)
@@ -266,9 +294,10 @@ export function createGalaxyView(
         arrivalShip.userData.arrival = { baseY: 1.6, starY: 0.2 }
         galaxyRoot.add(arrivalShip)
         const current = token
-        void loadHullMesh('colony', playerEmpire(state).color).then((mesh) => {
+        void loadRaceFlagshipMesh(playerEmpire(state).raceId, 'colony', playerEmpire(state).color).then((mesh) => {
           if (token !== current || !arrivalShip) return
           mesh.scale.multiplyScalar(0.7)
+          brightenShipMaterials(mesh, 1.35)
           arrivalShip.add(mesh)
         })
       }
@@ -286,12 +315,14 @@ export function createGalaxyView(
       line.userData.pulse = true
       lineRoot.add(line)
     }
+    const viewer = playerEmpire(state)
     for (const fleet of state.fleets) {
       if (!fleet.destStarId || !fleet.fromStarId) continue
+      if (!menuMode && fleet.ownerId !== viewer.id && !fleetDestIntel(state, viewer, fleet)) continue
       const from = starById(state, fleet.fromStarId)
       const dest = starById(state, fleet.destStarId)
       if (!from || !dest) continue
-      addLine(starPos(from, state.width, state.height), starPos(dest, state.width, state.height), 0x3dff7a)
+      addLine(starPos(from, state.width, state.height), starPos(dest, state.width, state.height), fleet.ownerId === viewer.id ? 0x3dff7a : 0xffb347)
     }
     if (preview.from && preview.dest) {
       const from = starById(state, preview.from)
@@ -351,7 +382,10 @@ export function createGalaxyView(
         name: explored ? star.name : '',
         x: (proj.x * 0.5 + 0.5) * w,
         y: (-proj.y * 0.5 + 0.5) * h,
-        color: colonyAt(state!, star.id) ? empireById(state!, colonyAt(state!, star.id)!.ownerId)?.color ?? '#fff' : '#d7e6ff',
+        color: (() => {
+          const ownerId = menuMode ? colonyAt(state!, star.id)?.ownerId : visibleColonyOwner(state!, player, star.id)
+          return ownerId ? empireById(state!, ownerId)?.color ?? '#fff' : '#d7e6ff'
+        })(),
         visible: proj.z < 1 && explored,
       }
     })
@@ -378,9 +412,12 @@ export function createGalaxyView(
       }
     }
     for (const child of fleetRoot.children) {
-      const fleet = child.userData.fleet as { x: number; y: number; starId: string | null } | undefined
+      const fleet = child.userData.fleet as { x: number; y: number; starId: string | null; destStarId: string | null; fromStarId: string | null } | undefined
       if (fleet && state && !fleet.starId) {
-        child.userData.target = new THREE.Vector3(fleet.x - state.width / 2, 0.25, fleet.y - state.height / 2)
+        child.userData.target = new THREE.Vector3(fleet.x - state.width / 2, 0.25 + Math.sin(t * 2.4 + child.position.x) * 0.06, fleet.y - state.height / 2)
+        child.userData.heading = headingForFleet(state, fleet)
+      } else {
+        child.position.y = (child.userData.target?.y ?? child.position.y) + Math.sin(t * 1.8 + child.position.x) * 0.05
       }
       const target = child.userData.target as THREE.Vector3 | undefined
       if (target) {
@@ -390,7 +427,13 @@ export function createGalaxyView(
         child.userData.bank = THREE.MathUtils.lerp(child.userData.bank ?? 0, THREE.MathUtils.clamp(dx * 8, -0.45, 0.45), 0.12)
         child.rotation.z = child.userData.bank
       }
-      child.rotation.y += dt * 0.4
+      const heading = (child.userData.heading as number | undefined) ?? child.rotation.y
+      child.rotation.y = THREE.MathUtils.lerp(child.rotation.y, heading, 1 - Math.exp(-dt * 4.5))
+      const trail = child.children.find((item) => item.userData.engineTrail) as THREE.Mesh | undefined
+      if (trail) {
+        const mat = trail.material as THREE.MeshBasicMaterial
+        mat.opacity = fleet && !fleet.starId ? 0.45 + 0.25 * Math.sin(t * 8) : 0.22
+      }
     }
     if (arrivalShip) {
       const data = arrivalShip.userData.arrival as { baseY: number; starY: number }
@@ -433,7 +476,9 @@ export function createGalaxyView(
         state.fleets.length !== next.fleets.length ||
         state.colonies.length !== next.colonies.length ||
         state.selectedStarId !== next.selectedStarId ||
-        state.pendingColonize?.starId !== next.pendingColonize?.starId
+        state.pendingColonize?.starId !== next.pendingColonize?.starId ||
+        fleetSignature(state) !== fleetSignature(next) ||
+        playerEmpire(state).explored.length !== playerEmpire(next).explored.length
       state = next
       menuMode = menu
       if (changed) rebuild()
@@ -469,6 +514,21 @@ export function createGalaxyView(
       renderer.dispose()
     },
   }
+}
+
+function headingForFleet(state: GameState, fleet: { x: number; y: number; starId: string | null; destStarId: string | null; fromStarId: string | null }): number {
+  const dest = fleet.destStarId ? starById(state, fleet.destStarId) : null
+  const from = fleet.fromStarId ? starById(state, fleet.fromStarId) : null
+  const origin = from ?? { x: fleet.x, y: fleet.y }
+  const target = dest ?? { x: fleet.x + 1, y: fleet.y }
+  const dx = target.x - origin.x
+  const dz = target.y - origin.y
+  if (Math.hypot(dx, dz) < 0.001) return 0
+  return Math.atan2(-dz, dx)
+}
+
+function fleetSignature(state: GameState): string {
+  return state.fleets.map((fleet) => `${fleet.id}:${fleet.starId ?? ''}:${fleet.x.toFixed(2)}:${fleet.y.toFixed(2)}:${fleet.destStarId ?? ''}`).join('|')
 }
 
 void ENVIRONMENT_DEFS

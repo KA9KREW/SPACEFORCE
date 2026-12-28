@@ -1,4 +1,5 @@
 import { TECH_BY_ID, TECH_FIELDS, type TechField } from '../data'
+import { LockToggle } from './LockToggle'
 import {
   availableProjects,
   bulbFill,
@@ -46,9 +47,11 @@ export function TechScreen({
           return (
             <div key={field.id} className="tech-block">
             <div className="tech-row">
-              <button className={`lock ${empire.tech.locks[field.id] ? 'on' : ''}`} onClick={() => onLock(field.id)}>
-                {empire.tech.locks[field.id] ? '🔒' : '🔓'}
-              </button>
+              <LockToggle
+                locked={empire.tech.locks[field.id]}
+                onToggle={() => onLock(field.id)}
+                testId={`tech-lock-${field.id}`}
+              />
               <b>{field.name}</b>
               <input
                 type="range"

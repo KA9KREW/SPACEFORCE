@@ -272,8 +272,129 @@ export function scannerRange(empire: Empire): number {
   return 3.2
 }
 
+export function hasHyperspaceComms(empire: Empire): boolean {
+  return empire.tech.known.includes('relay')
+}
+
+export function fleetWorldPos(fleet: Fleet): { x: number; y: number } {
+  return { x: fleet.x, y: fleet.y }
+}
+
+const HULL_RANK: Record<string, number> = { huge: 5, large: 4, medium: 3, colony: 3, small: 1 }
+
+export function flagshipDesignId(empire: Empire, fleet: Fleet): string {
+  let bestId = 'scout'
+  let bestRank = -1
+  let bestCost = -1
+  for (const [designId, count] of Object.entries(fleet.ships)) {
+    if (count <= 0) continue
+    if (designId === 'guardian') return 'guardian'
+    const design = empire.designs.find((item) => item.id === designId)
+    const hull = designId === 'transport' ? 'medium' : (design?.hull ?? 'small')
+    const rank = HULL_RANK[hull] ?? 1
+    const cost = design?.cost ?? (designId === 'transport' ? 50 : 0)
+    if (rank > bestRank || (rank === bestRank && cost > bestCost)) {
+      bestRank = rank
+      bestCost = cost
+      bestId = designId
+    }
+  }
+  return bestId
+}
+
+export function flagshipHull(empire: Empire, fleet: Fleet): string {
+  const id = flagshipDesignId(empire, fleet)
+  if (id === 'guardian') return 'guardian'
+  if (id === 'transport') return 'medium'
+  return empire.designs.find((item) => item.id === id)?.hull ?? 'small'
+}
+
+function scannerOrigins(state: GameState, empire: Empire): { x: number; y: number }[] {
+  const origins: { x: number; y: number }[] = []
+  for (const colony of state.colonies) {
+    if (colony.ownerId !== empire.id) continue
+    const star = starById(state, colony.starId)
+    if (star) origins.push(star)
+  }
+  for (const fleet of state.fleets) {
+    if (fleet.ownerId !== empire.id || shipCount(fleet) <= 0) continue
+    origins.push(fleetWorldPos(fleet))
+  }
+  return origins
+}
+
+export function inScannerRange(state: GameState, empire: Empire, point: { x: number; y: number }): boolean {
+  const range = scannerRange(empire)
+  return scannerOrigins(state, empire).some((origin) => dist(origin, point) <= range + 0.05)
+}
+
+export function starInLiveScan(state: GameState, empire: Empire, starId: string): boolean {
+  const star = starById(state, starId)
+  if (!star) return false
+  if (state.fleets.some((fleet) => fleet.ownerId === empire.id && fleet.starId === starId && shipCount(fleet) > 0)) return true
+  return inScannerRange(state, empire, star)
+}
+
+export function snapshotStarIntel(state: GameState, empire: Empire, starId: string): void {
+  empire.intel ??= {}
+  const colony = colonyAt(state, starId)
+  empire.intel[starId] = { ownerId: colony?.ownerId ?? null, seenTurn: state.turn }
+}
+
+export function refreshStarIntel(state: GameState, empire: Empire): void {
+  empire.intel ??= {}
+  for (const star of state.stars) {
+    const visited = state.fleets.some((fleet) => fleet.ownerId === empire.id && fleet.starId === star.id && shipCount(fleet) > 0)
+    if (visited && !empire.explored.includes(star.id)) empire.explored.push(star.id)
+    if (!empire.explored.includes(star.id)) continue
+    if (starInLiveScan(state, empire, star.id) || visited) snapshotStarIntel(state, empire, star.id)
+  }
+}
+
+export function visibleColonyOwner(state: GameState, viewer: Empire, starId: string): string | null {
+  const colony = colonyAt(state, starId)
+  if (colony?.ownerId === viewer.id) return viewer.id
+  if (!viewer.explored.includes(starId)) return null
+  if (starInLiveScan(state, viewer, starId)) return colony?.ownerId ?? null
+  return viewer.intel?.[starId]?.ownerId ?? null
+}
+
+export function fleetVisibleTo(state: GameState, viewer: Empire, fleet: Fleet): boolean {
+  if (shipCount(fleet) <= 0) return false
+  if (fleet.ownerId === viewer.id) return true
+  if (fleet.starId && state.fleets.some((item) => item.ownerId === viewer.id && item.starId === fleet.starId && shipCount(item) > 0)) {
+    return true
+  }
+  return inScannerRange(state, viewer, fleetWorldPos(fleet))
+}
+
+export function visibleFleets(state: GameState, viewer: Empire): Fleet[] {
+  return state.fleets.filter((fleet) => fleetVisibleTo(state, viewer, fleet))
+}
+
+export function fleetDestIntel(
+  state: GameState,
+  viewer: Empire,
+  fleet: Fleet,
+): { destStarId: string; remaining: number } | null {
+  if (!fleet.destStarId) return null
+  if (fleet.ownerId === viewer.id) return { destStarId: fleet.destStarId, remaining: fleet.remaining }
+  if (!fleetVisibleTo(state, viewer, fleet)) return null
+  if (hasHyperspaceComms(viewer)) return { destStarId: fleet.destStarId, remaining: fleet.remaining }
+  const destColony = colonyAt(state, fleet.destStarId)
+  if (destColony?.ownerId === viewer.id && inScannerRange(state, viewer, fleetWorldPos(fleet))) {
+    return { destStarId: fleet.destStarId, remaining: fleet.remaining }
+  }
+  return null
+}
+
+export function knownColonies(state: GameState, viewer: Empire): Colony[] {
+  return state.colonies.filter((colony) => visibleColonyOwner(state, viewer, colony.starId) === colony.ownerId)
+}
+
 export function refreshExplored(state: GameState): void {
   for (const empire of state.empires) {
+    empire.intel ??= {}
     const range = scannerRange(empire)
     for (const colony of state.colonies) {
       if (colony.ownerId !== empire.id) continue
@@ -284,5 +405,6 @@ export function refreshExplored(state: GameState): void {
         if (dist(home, star) <= range + 0.05 && !empire.explored.includes(star.id)) empire.explored.push(star.id)
       }
     }
+    refreshStarIntel(state, empire)
   }
 }

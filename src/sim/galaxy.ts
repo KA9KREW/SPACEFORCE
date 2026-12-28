@@ -184,6 +184,7 @@ function makeEmpire(id: string, raceId: RaceId, color: string, leaderName: strin
     tech: startingTech(),
     designs: [],
     explored: [],
+    intel: {},
     personality: isPlayer ? 'honorable' : pickPersonality(rng, raceId),
     objective: rng.pick(OBJECTIVES),
     securityPct: isPlayer ? 0 : 4,

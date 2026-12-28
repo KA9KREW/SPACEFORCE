@@ -47,9 +47,20 @@ function cloneWithMaterials(root: THREE.Object3D): THREE.Group {
   const clone = root.clone(true) as THREE.Group
   clone.traverse((obj) => {
     const mesh = obj as THREE.Mesh
-    if (!mesh.isMesh || !mesh.material) return
-    if (Array.isArray(mesh.material)) mesh.material = mesh.material.map((mat) => mat.clone())
-    else mesh.material = mesh.material.clone()
+    if (!mesh.isMesh) return
+    if (mesh.geometry) mesh.geometry = mesh.geometry.clone()
+    if (!mesh.material) return
+    const cloneMat = (mat: THREE.Material) => {
+      const next = mat.clone()
+      const std = next as THREE.MeshStandardMaterial
+      for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'] as const) {
+        const tex = std[key]
+        if (tex) std[key] = tex.clone()
+      }
+      return next
+    }
+    if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(cloneMat)
+    else mesh.material = cloneMat(mesh.material)
   })
   return clone
 }
@@ -71,7 +82,7 @@ function normalizeLoadedHull(loaded: THREE.Group, scale: number): THREE.Group {
   return wrapper
 }
 
-function proceduralShip(color: string, scale: number): THREE.Group {
+export function proceduralShip(color: string, scale: number): THREE.Group {
   const group = new THREE.Group()
   const hull = new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.32, emissive: color, emissiveIntensity: 0.12 })
   const body = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.9, 8), hull)
@@ -97,6 +108,35 @@ const FACTION_MODEL_KEY: Record<string, string> = {
   ferrum: 'ferrum',
   varkhul: 'varkhul',
   lumen: 'lumen',
+}
+
+const RACE_SIGNATURE_MODEL: Record<string, { large: string; huge: string; signature: string }> = {
+  aetheri: { large: 'assets/models/aetheri-cruiser.glb', huge: 'assets/models/aetheri-titan.glb', signature: 'assets/models/aetheri-cruiser.glb' },
+  kithari: { large: 'assets/models/kith-cruiser.glb', huge: 'assets/models/kith-titan.glb', signature: 'assets/models/kith-cruiser.glb' },
+  ferrum: { large: 'assets/models/ferrum-cruiser.glb', huge: 'assets/models/ferrum-titan.glb', signature: 'assets/models/ferrum-cruiser.glb' },
+  varkhul: { large: 'assets/models/varkhul-cruiser.glb', huge: 'assets/models/varkhul-titan.glb', signature: 'assets/models/varkhul-cruiser.glb' },
+  lumen: { large: 'assets/models/lumen-cruiser.glb', huge: 'assets/models/lumen-titan.glb', signature: 'assets/models/lumen-cruiser.glb' },
+  terran: { large: 'models/cruiser.glb', huge: 'models/battleship.glb', signature: 'models/cruiser.glb' },
+  ursari: { large: 'models/battleship.glb', huge: 'models/titan.glb', signature: 'models/titan.glb' },
+  nyxari: { large: 'models/destroyer.glb', huge: 'models/cruiser.glb', signature: 'models/destroyer.glb' },
+  saurian: { large: 'assets/models/strike-fighter.glb', huge: 'models/cruiser.glb', signature: 'assets/models/strike-fighter.glb' },
+  lithari: { large: 'models/doomStar.glb', huge: 'models/doomStar.glb', signature: 'models/doomStar.glb' },
+}
+
+export function raceFlagshipPath(raceId: string, hull: string): string | undefined {
+  const ships = ASSETS.ships as Record<string, string>
+  const signature = RACE_SIGNATURE_MODEL[raceId]
+  if (hull === 'colony') return ships.colony
+  if (hull === 'guardian') return (ASSETS.monsters as Record<string, string>).guardian
+  if (signature) {
+    if (hull === 'huge') return signature.huge
+    if (hull === 'large') return signature.large
+    return signature.signature
+  }
+  if (hull === 'huge') return ships.battleship
+  if (hull === 'large') return ships.cruiser
+  if (hull === 'medium') return ships.destroyer
+  return ships.scout
 }
 
 export function hullSkins(hull: HullId, raceId?: string): HullSkin[] {
@@ -182,6 +222,39 @@ export function mappedModelPaths(): string[] {
 export async function loadMappedModel(path: string, factionColor: string, scale = 0.7): Promise<THREE.Group> {
   const loaded = await tryLoad(path)
   if (loaded) return normalizeLoadedHull(loaded, scale)
+  return proceduralShip(factionColor, scale)
+}
+
+export function brightenShipMaterials(root: THREE.Object3D, intensity = 1.28) {
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh
+    if (!mesh.isMesh || !mesh.material) return
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    for (const mat of mats) {
+      const std = mat as THREE.MeshStandardMaterial
+      if ('envMapIntensity' in std) std.envMapIntensity = intensity
+      if ('emissiveIntensity' in std && std.emissiveIntensity < 0.18) std.emissiveIntensity = 0.18
+    }
+  })
+}
+
+export async function loadRaceFlagshipMesh(raceId: string, hull: string, factionColor: string): Promise<THREE.Group> {
+  const scale = hull === 'huge' ? 1.15 : hull === 'large' ? 0.98 : hull === 'colony' ? 0.82 : hull === 'medium' ? 0.78 : 0.7
+  const path = raceFlagshipPath(raceId, hull)
+  if (path) {
+    const loaded = await tryLoad(path)
+    if (loaded) {
+      const group = normalizeLoadedHull(loaded, scale)
+      brightenShipMaterials(group)
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.46, 0.018, 8, 24),
+        new THREE.MeshBasicMaterial({ color: factionColor, transparent: true, opacity: 0.85 }),
+      )
+      ring.rotation.x = Math.PI / 2
+      group.add(ring)
+      return group
+    }
+  }
   return proceduralShip(factionColor, scale)
 }
 

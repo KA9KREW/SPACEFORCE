@@ -78,6 +78,11 @@ export type Fleet = {
   arrived: boolean
 }
 
+export type StarIntel = {
+  ownerId: string | null
+  seenTurn: number
+}
+
 export type Empire = {
   id: string
   raceId: RaceId
@@ -91,6 +96,7 @@ export type Empire = {
   tech: TechState
   designs: ShipDesign[]
   explored: string[]
+  intel: Record<string, StarIntel>
   personality: Personality
   objective: Objective
   securityPct: number

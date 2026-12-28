@@ -1,4 +1,4 @@
-import { canReach, dist, empireById, fleetWarp, shipCount, starById, travelEta } from './query'
+import { canReach, dist, empireById, fleetWarp, shipCount, snapshotStarIntel, starById, travelEta } from './query'
 import type { Fleet, GameState } from './types'
 
 export function splitFleet(state: GameState, fleet: Fleet, ships: Record<string, number>): Fleet {
@@ -158,6 +158,7 @@ export function exploreArrivals(state: GameState): void {
         })
       }
     }
+    snapshotStarIntel(state, empire, fleet.starId)
   }
 }
 

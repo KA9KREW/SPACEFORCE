@@ -354,6 +354,9 @@ export function deserializeGame(raw: string): GameState | null {
       colony.relocStarId ??= null
       colony.reserve ??= 0
     }
+    for (const empire of parsed.empires ?? []) {
+      empire.intel ??= {}
+    }
     return parsed
   } catch {
     return null

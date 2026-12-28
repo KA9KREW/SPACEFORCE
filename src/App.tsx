@@ -43,11 +43,16 @@ import {
   nearestColonyDistance,
   playerEmpire,
   productionBudget,
+  fleetDestIntel,
+  fleetVisibleTo,
+  knownColonies,
   scannerRange,
   serializeGame,
   shipCount,
   starById,
   travelEta,
+  visibleColonyOwner,
+  visibleFleets,
   type Command,
   type GameState,
   type SliderId,
@@ -62,6 +67,7 @@ import { AudiencePanel, RacesScreen } from './ui/RacesScreen'
 import { CouncilModal, CouncilVerdictModal, GnnModal, SpyModals, VictoryScreen } from './ui/CampaignModals'
 import { enterImmersive, isTouchDevice, toggleFullscreen } from './ui/fullscreen'
 import { HelpOverlay } from './ui/HelpOverlay'
+import { LockToggle } from './ui/LockToggle'
 import type { GalaxyHit } from './render/galaxyView'
 
 type Screen = 'menu' | 'setup' | 'game'
@@ -268,6 +274,7 @@ export default function App() {
     }
     if (hit.fleetId) {
       const fleet = state.fleets.find((item) => item.id === hit.fleetId)
+      if (fleet && fleet.ownerId !== state.playerId && !fleetVisibleTo(state, playerEmpire(state), fleet)) return
       if (fleet?.ownerId === state.playerId) {
         setSelectedFleetId(fleet.id)
         setSendCounts({ ...fleet.ships })
@@ -644,13 +651,13 @@ export default function App() {
               return true
             }).map((star) => {
               const explored = player.explored.includes(star.id)
-              const colony = colonyAt(state, star.id)
+              const ownerId = visibleColonyOwner(state, player, star.id)
               const env = star.planet ? ENVIRONMENT_DEFS[star.planet.environment] : null
-              const fleets = state.fleets.filter((fleet) => fleet.starId === star.id || fleet.destStarId === star.id)
+              const fleets = visibleFleets(state, player).filter((fleet) => fleet.starId === star.id)
               return (
                 <button key={star.id} className="map-star" onClick={() => { dispatch({ type: 'selectStar', starId: star.id }); setOverlay(null) }}>
                   <b>{explored ? star.name : 'Unexplored'}</b>
-                  {mapMode === 'colonies' && <span style={{ color: colony ? empireById(state, colony.ownerId)?.color : '#89a' }}>{colony ? '▲' : explored ? '·' : '?'}</span>}
+                  {mapMode === 'colonies' && <span style={{ color: ownerId ? empireById(state, ownerId)?.color : '#89a' }}>{ownerId ? '▲' : explored ? '·' : '?'}</span>}
                   {mapMode === 'environments' && <span style={{ color: env && canColonize(player, star) ? '#6dff8a' : '#ff6b6b' }}>{explored ? env?.letter ?? '-' : '?'}</span>}
                   {mapMode === 'minerals' && <span>{explored ? (star.planet ? SPECIAL_LABEL[star.planet.special] || 'Average' : 'None') : '?'}</span>}
                   {mapMode === 'fleets' && <span>{fleets.length ? `${fleets.length} fleet` : '—'}</span>}
@@ -701,7 +708,7 @@ export default function App() {
             <input data-testid="trans-pop" type="range" min={1} max={Math.max(1, friendlyColony.pop - 1)} value={Math.min(transPop, Math.max(1, friendlyColony.pop - 1))} onChange={(e) => setTransPop(Number(e.target.value))} />
             <span>{Math.min(transPop, Math.max(1, friendlyColony.pop - 1))} million</span>
           </label>
-          {state.colonies.filter((c) => c.starId !== friendlyColony.starId).map((colony) => (
+          {knownColonies(state, player).filter((c) => c.starId !== friendlyColony.starId).map((colony) => (
             <button key={colony.starId} className="btn" onClick={() => { dispatch({ type: 'sendTransports', fromStarId: friendlyColony.starId, toStarId: colony.starId, pop: Math.min(transPop, friendlyColony.pop - 1) }); setOverlay(null) }}>
               Send to {colony.name}{colony.ownerId === player.id ? '' : ' (invade)'}
             </button>
@@ -788,7 +795,11 @@ function ColonyPanel({
       <div className="stat-row"><span>Prod {Math.floor(colonyNet(state, colony))}</span><span>({Math.floor(colonyGross(state, colony))})</span></div>
       {SLIDER_IDS.map((id) => (
         <div key={id} className="slider-row">
-          <button className={`lock ${colony.locks[id] ? 'on' : ''}`} onClick={() => dispatch({ type: 'toggleLock', starId, slider: id })}>{colony.locks[id] ? '🔒' : '🔓'}</button>
+          <LockToggle
+            locked={colony.locks[id]}
+            onToggle={() => dispatch({ type: 'toggleLock', starId, slider: id })}
+            testId={`colony-lock-${id}`}
+          />
           <span>{SLIDER_LABEL[id]}</span>
           <input
             type="range"
@@ -904,15 +915,25 @@ function StarInfo({ state, starId }: { state: GameState; starId: string | null |
   const player = playerEmpire(state)
   if (!star) return <div className="star-info"><p>Select a star or colony.</p></div>
   const explored = player.explored.includes(star.id)
-  const colony = colonyAt(state, star.id)
+  const ownerId = visibleColonyOwner(state, player, star.id)
   const range = nearestColonyDistance(state, player.id, star)
+  const seenFleets = visibleFleets(state, player).filter((fleet) => fleet.starId === star.id)
   return (
     <div className="star-info">
       <h3>{explored ? star.name : 'Unexplored star'}</h3>
       <p>{star.color} star · {range.toFixed(1)} parsecs from nearest colony</p>
       {explored && star.planet && <p>{ENVIRONMENT_DEFS[star.planet.environment].name} · max pop {star.planet.maxPop} · {SPECIAL_LABEL[star.planet.special] || 'average minerals'}</p>}
       {explored && !star.planet && <p>No habitable planet.</p>}
-      {colony && <p>Colony of {empireById(state, colony.ownerId)?.name}</p>}
+      {ownerId && <p>Colony of {empireById(state, ownerId)?.name}</p>}
+      {seenFleets.filter((fleet) => fleet.ownerId !== player.id).map((fleet) => {
+        const dest = fleetDestIntel(state, player, fleet)
+        return (
+          <p key={fleet.id}>
+            {empireById(state, fleet.ownerId)?.name} fleet in orbit
+            {dest ? ` · ETA ${dest.remaining}` : ''}
+          </p>
+        )
+      })}
       {!explored && <p>Send a scout to chart this system.</p>}
     </div>
   )
