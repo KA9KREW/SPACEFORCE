@@ -89,6 +89,48 @@ const HULL_SCALE: Record<HullId, number> = {
   colony: 0.82,
 }
 
+export type HullSkin = { id: string; label: string; path: string }
+
+const FACTION_MODEL_KEY: Record<string, string> = {
+  aetheri: 'aetheri',
+  kithari: 'kith',
+  ferrum: 'ferrum',
+  varkhul: 'varkhul',
+  lumen: 'lumen',
+}
+
+export function hullSkins(hull: HullId, raceId?: string): HullSkin[] {
+  const ships = ASSETS.ships as Record<string, string>
+  const support = ASSETS.support as Record<string, string>
+  const faction = ASSETS.factionShips as Record<string, Record<string, string>>
+  const skins: HullSkin[] = []
+  const push = (id: string, label: string, path?: string) => {
+    if (path) skins.push({ id, label, path })
+  }
+  if (hull === 'small') {
+    push('scout', 'Scout', ships.scout)
+    push('strikeFighter', 'Strike', support.strikeFighter)
+  } else if (hull === 'medium') {
+    push('destroyer', 'Destroyer', ships.destroyer)
+  } else if (hull === 'large') {
+    push('cruiser', 'Cruiser', ships.cruiser)
+    const key = raceId ? FACTION_MODEL_KEY[raceId] : undefined
+    if (key) push(`${key}-cruiser`, 'Faction', faction[key]?.cruiser)
+  } else if (hull === 'huge') {
+    push('battleship', 'Battleship', ships.battleship)
+    push('titan', 'Titan', ships.titan)
+    const key = raceId ? FACTION_MODEL_KEY[raceId] : undefined
+    if (key) push(`${key}-titan`, 'Faction', faction[key]?.titan)
+  } else {
+    push('colony', 'Colony', ships.colony)
+  }
+  if (skins.length === 0) {
+    const model = HULL_DEFS[hull].model
+    push(model, HULL_DEFS[hull].name, ships[model])
+  }
+  return skins
+}
+
 export async function loadHullMesh(hull: HullId, factionColor: string): Promise<THREE.Group> {
   const model = HULL_DEFS[hull].model
   const ships = ASSETS.ships as Record<string, string>
@@ -107,6 +149,16 @@ export async function loadHullMesh(hull: HullId, factionColor: string): Promise<
     }
   }
   return proceduralShip(factionColor, HULL_SCALE[hull])
+}
+
+export async function loadPreviewHull(hull: HullId, factionColor: string, skinId?: string, raceId?: string): Promise<THREE.Group> {
+  const skins = hullSkins(hull, raceId)
+  const skin = skins.find((item) => item.id === skinId) ?? skins[0]
+  if (skin) {
+    const loaded = await tryLoad(skin.path)
+    if (loaded) return normalizeLoadedHull(loaded, 1)
+  }
+  return proceduralShip(factionColor, 1)
 }
 
 export async function loadPlanetMesh(opts: PlanetMeshOptions): Promise<THREE.Group> {

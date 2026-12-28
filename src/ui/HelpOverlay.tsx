@@ -23,7 +23,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   },
   design: {
     title: 'Ship Design',
-    lines: ['Cycle hull, computer, shield, ECM, armor, engines, weapons, and specials.', 'Build saves a legal design into one of six slots.', 'Scrap refunds 25% of remaining hulls. Esc or OK closes Design.'],
+    lines: ['Pick a slot or New, then set hull, systems, weapons, and specials.', 'Drag the ship preview to orbit. Wheel or pinch zooms.', 'Build saves a legal design into one of six slots. Scrap refunds 25% of remaining hulls. Esc closes Design.'],
   },
   tech: {
     title: 'Technology',

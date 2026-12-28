@@ -2,7 +2,17 @@ import { useEffect, useRef } from 'react'
 import type { HullId } from '../data'
 import { createShipPreview, type ShipPreviewHandle } from '../render/shipPreview'
 
-export function ShipPreview3D({ hull, color }: { hull: HullId; color: string }) {
+export function ShipPreview3D({
+  hull,
+  color,
+  skinId,
+  raceId,
+}: {
+  hull: HullId
+  color: string
+  skinId?: string
+  raceId?: string
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<ShipPreviewHandle | null>(null)
 
@@ -29,8 +39,8 @@ export function ShipPreview3D({ hull, color }: { hull: HullId; color: string }) 
   }, [])
 
   useEffect(() => {
-    viewRef.current?.setHull(hull, color)
-  }, [hull, color])
+    viewRef.current?.setHull(hull, color, skinId, raceId)
+  }, [hull, color, skinId, raceId])
 
-  return <canvas ref={canvasRef} className="ship-preview" />
+  return <canvas ref={canvasRef} className="ship-preview" data-testid="ship-preview" />
 }
