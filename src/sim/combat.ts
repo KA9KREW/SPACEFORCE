@@ -1,6 +1,8 @@
-import { HULL_DEFS, WEAPON_BY_ID, type HullId } from '../data'
+import { GUARDIAN_ID, HULL_DEFS, WEAPON_BY_ID, type HullId } from '../data'
+import { guardianDefense, guardianStackHp } from './orion'
 import { beamHitChance, chebyshev, initiativeOf, missileHitChance, raceCombatBonus, scaledDamage } from './combatMath'
 import { colonyAt, designWarp, empireById, starById } from './query'
+import { awardGuardianSpoils } from './orion'
 import { Rng } from './rng'
 import { baseHits, battleComputer, ecmLevel, shieldClass, transportHits } from './techEffects'
 import type { BattleState, CombatStack, GameState } from './types'
@@ -47,7 +49,47 @@ function designOf(state: GameState, ownerId: string, designId: string) {
   return empireById(state, ownerId)?.designs.find((design) => design.id === designId)
 }
 
+function makeGuardianStack(state: GameState, x: number, y: number, id: string): CombatStack {
+  const hp = guardianStackHp(state)
+  const defense = guardianDefense(state)
+  return {
+    id,
+    ownerId: GUARDIAN_ID,
+    fleetId: 'fleet-guardian',
+    designId: 'guardian',
+    name: 'Ancient Guardian',
+    hull: 'huge',
+    x,
+    y,
+    hullHp: [hp],
+    maxHp: hp,
+    shield: defense * 5,
+    computer: 10,
+    ecm: defense,
+    maneuver: 2,
+    speed: 2,
+    attack: 10,
+    beamDef: defense,
+    missileDef: defense,
+    initiative: 12,
+    scanner: true,
+    repair: state.difficulty === 'impossible' ? 0.3 : state.difficulty === 'hard' ? 0.15 : 0,
+    weapons: [
+      { id: 'death-ray', count: 1, heavy: false, ammo: 0 },
+      { id: 'converter', count: 1, heavy: true, ammo: 0 },
+      { id: 'cluster-x', count: 2, heavy: false, ammo: 20 },
+      { id: 'plasma-torpedo', count: 2, heavy: false, ammo: 10 },
+    ],
+    moved: false,
+    fired: false,
+    done: false,
+    waited: false,
+    retreated: false,
+  }
+}
+
 function makeShipStack(state: GameState, fleetId: string, ownerId: string, designId: string, count: number, x: number, y: number, id: string, nebula: boolean): CombatStack | null {
+  if (ownerId === GUARDIAN_ID || designId === 'guardian') return makeGuardianStack(state, x, y, id)
   const empire = empireById(state, ownerId)
   if (!empire || count <= 0) return null
   const bonus = raceCombatBonus(empire.raceId)
@@ -587,7 +629,19 @@ export function finishBattle(state: GameState): void {
   const colony = colonyAt(state, battle.starId)
   const baseStack = battle.stacks.find((stack) => stack.id === 'bases')
   if (colony && baseStack) colony.bases = stackCount(baseStack)
-  state.fleets = state.fleets.filter((fleet) => Object.values(fleet.ships).some((n) => n > 0))
+  if (battle.defenderId === GUARDIAN_ID || battle.attackerId === GUARDIAN_ID) {
+    const guardianLeft = battle.stacks.some((stack) => stack.ownerId === GUARDIAN_ID && stackCount(stack) > 0 && !stack.retreated)
+    if (!guardianLeft) {
+      const winner = battle.winnerId && battle.winnerId !== GUARDIAN_ID ? battle.winnerId : battle.attackerId
+      const rng = new Rng(state.rngState)
+      awardGuardianSpoils(state, winner, rng)
+      state.rngState = rng.state
+    } else {
+      const guardianFleet = state.fleets.find((fleet) => fleet.ownerId === GUARDIAN_ID)
+      if (guardianFleet) guardianFleet.ships = { guardian: 1 }
+    }
+  }
+  state.fleets = state.fleets.filter((fleet) => fleet.ownerId === GUARDIAN_ID || Object.values(fleet.ships).some((n) => n > 0))
   const attackerLeft = state.fleets.some((fleet) => fleet.ownerId === battle.attackerId && fleet.starId === battle.starId && combatShips(fleet.ships) > 0)
   const defenderLeft = state.fleets.some((fleet) => fleet.ownerId === battle.defenderId && fleet.starId === battle.starId && combatShips(fleet.ships) > 0)
   const basesLeft = colony?.bases ?? 0

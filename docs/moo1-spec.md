@@ -61,7 +61,7 @@ Homeworld start: Terran 100, pop 50, factories 30, 2 scouts, 1 colony ship.
 
 ## Milestone 1 loop
 
-New game → Control screen (3D map + colony or fleet panel) → scout / colonize / sliders → Next Turn. Milestone 2 adds the Tech screen, the six-slot ship designer, tactical combat, bombardment, and ground invasion. Diplomacy and spies land in Milestone 3.
+New game → Control screen (3D map + colony or fleet panel) → scout / colonize / sliders → Next Turn. Milestone 2 adds the Tech screen, the six-slot ship designer, tactical combat, bombardment, and ground invasion. Milestone 3 adds diplomacy, spies, the Galactic Council, Aethelgard, and GNN events.
 
 ## Milestone 2 — research, design, and combat
 
@@ -275,3 +275,39 @@ Rules follow Chapters 7–10 of the Official Strategy Guide. SpaceForce names ma
 - Shields subtract from each hit. Stack spillover applies only to streaming beams. Retreat returns ships to the nearest friendly colony.
 - Bombardment fires 10 beam volleys and full missile and bomb racks. Collateral is 0.25 population and 1 factory per 100 hits while bases remain, doubled after the bases fall.
 - Ground combat adds race, armor, hand weapons, and personal shields. The defender has a +15 edge. Each captured factory has a 2% salvage chance, capped at six techs.
+
+## Milestone 3 — diplomacy, spies, council, Aethelgard
+
+Rules follow Chapters 4, 5, 11, 12, and 14–15 of the Official Strategy Guide. Saves use `spaceforce-moo1-save-v3`.
+
+### Diplomacy (Chapter 11)
+
+- Contact occurs when any two colonies are within the greater of the two empires' fuel ranges.
+- Relations run from −100 to +100. Table 11-1 names each band. Permanent DP modifiers follow Table 11-2. Humans double positive DPs. On quiet turns the love nub gravitates 1 DP toward the Table 11-3 base.
+- Core Reaction = starting DP + 5 per tech tribute − 5 per oath-break + personality modifier (Pacifist +20 … Xenophobic −50; Erratic −40 to +40).
+- Non-aggression needs +15 DP and Core + treaty temp + d100 ≥ 75. Alliance needs +50 and ≥ 125. Peace needs ≥ 0. Trade needs ≥ 100 and cannot be signed at war.
+- Max trade is 25% of the smaller empire's gross, offered in 5% steps. New routes start at −30% profit and grow by `(d200 + relations + 25) / 60` points per turn, capped at +100%.
+- Tech exchange is 1-for-1. Acceptance uses Core + relations + Unfair Trade Advantage + d100 ≥ 100.
+- Cash tribute grants +12 DP per 100% of the recipient's gross. Tech tribute grants +6 DP and +5 Core, capped at +30.
+- Breaking a pact, alliance, or trade is an oath-break: −36 DP and −5 Core.
+
+### Spies (Chapter 12)
+
+- First spy costs `25 + 2 × computer level`. Each additional living spy in that empire doubles the cost. Nyxari pay half.
+- Spy sliders spend 0–10% of gross per rival. Internal Security spends 0–20% and adds +2 security per percent.
+- Step 1 Security: d100 + security + computer advantage (+20 Nyxari, −30 hiding). Step 2 Infiltration: d100 + spy computer advantage (+20 Nyxari); 85+ succeeds. Step 3 Espionage steal number is the best of 1..victim highest tech; Sabotage can destroy bases/factories or incite 2–10% rebels. Step 4 blames a confessing or identified spy unless a successful framer is present.
+- A colony revolts at ≥ 50% rebels and then produces nothing and casts no Council votes.
+
+### Galactic Council (Chapter 4)
+
+- Convenes once two-thirds of habitable stars (rounded down) are colonized and at least three empires remain, then every year divisible by 25.
+- Votes = ceil(population / 100), ignoring rebelling colonies. The two largest empires are nominated. Two-thirds of all possible votes, rounded down, wins.
+- AI votes for itself, then allies, then against a sole enemy, otherwise uses the relations coin-toss with Orion/Aethelgard, Terran, previous-vote, and human-player modifiers.
+- A player win is Diplomatic Victory. An AI win may be accepted (defeat) or rejected, starting the Final War: all rivals ally, share tech, and refuse diplomacy.
+- Conquest Victory eliminates every rival. Elimination Defeat is the loss of the last player colony.
+
+### Aethelgard and GNN
+
+- The commercial-clean Orion equivalent is **Aethelgard**, a Terran 120 Ultra Rich fertile world near the galactic center, locked while the Ancient Guardian lives.
+- Guardian HP is 6000/7000/8000/9000/10000 by difficulty. Victory awards Death Ray plus 2–3 techs of level 20–50 and opens colonization. Aethelgard research is 4×.
+- After turn 50, GNN event chance accumulates by difficulty (1%–2% per turn). Events include plague, rich/poor minerals, comet, space monster, rebellion, economic boom, and council warning.

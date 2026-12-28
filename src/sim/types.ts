@@ -2,10 +2,15 @@ import type {
   Difficulty,
   EnvironmentId,
   GalaxySize,
+  GnnEventKind,
+  Objective,
+  Personality,
   RaceId,
   HullId,
   ShipDesign,
   SpecialId,
+  SpyMission,
+  TreatyKind,
   WeaponMount,
   StarColor,
   TechField,
@@ -55,6 +60,8 @@ export type Colony = {
   reserve: number
   lastGrowth: number
   justColonized: boolean
+  rebels: number
+  plague: number
 }
 
 export type Fleet = {
@@ -84,6 +91,9 @@ export type Empire = {
   tech: TechState
   designs: ShipDesign[]
   explored: string[]
+  personality: Personality
+  objective: Objective
+  securityPct: number
 }
 
 export type GameEvent = {
@@ -191,8 +201,73 @@ export type InvasionReport = {
   rounds: GroundRound[]
 }
 
+export type DiploLink = {
+  contacted: boolean
+  relations: number
+  baseDp: number
+  treaty: TreatyKind
+  tradeBc: number
+  tradeProfit: number
+  peaceLeft: number
+  spies: number
+  spyBank: number
+  spySpend: number
+  spyMission: SpyMission
+  techTribute: number
+  oathBreak: number
+  wars: number
+  tempTreaty: number
+  tempPeace: number
+  tempTrade: number
+  tempExchange: number
+  tempDiplomat: number
+  lastVote: string | null
+  warDealt: number
+  warTaken: number
+  changed: boolean
+}
+
+export type AudienceOffer = {
+  fromId: string
+  toId: string
+  kind: 'greeting' | 'trade' | 'tech' | 'peace' | 'war' | 'warning' | 'tribute' | 'nap' | 'alliance'
+  text: string
+  tradeBc?: number
+  giveTech?: string
+  wantTech?: string
+  tributeBc?: number
+}
+
+export type CouncilState = {
+  candidateIds: [string, string]
+  votes: Record<string, string | null>
+  totals: Record<string, number>
+  needed: number
+  playerVoted: boolean
+  winnerId: string | null
+}
+
+export type GnnBroadcast = {
+  kind: GnnEventKind | 'news'
+  title: string
+  text: string
+  starId?: string
+}
+
+export type SpyReport = {
+  text: string
+  starId?: string
+}
+
+export type SabotagePick = {
+  targetId: string
+  spies: number
+}
+
+export type VictoryKind = 'diplomatic' | 'conquest' | 'defeat' | 'councilLoss'
+
 export type GameState = {
-  version: 2
+  version: 3
   seed: number
   rngState: number
   turn: number
@@ -217,6 +292,24 @@ export type GameState = {
   settledStars: string[]
   winnerId: string | null
   selectedStarId: string | null
+  links: Record<string, DiploLink>
+  pendingAudience: AudienceOffer | null
+  pendingCouncil: CouncilState | null
+  pendingCouncilVerdict: { winnerId: string } | null
+  pendingGnn: GnnBroadcast | null
+  gnnQueue: GnnBroadcast[]
+  pendingSpy: SpyReport | null
+  spyQueue: SpyReport[]
+  pendingSabotage: SabotagePick | null
+  pendingSteal: { targetId: string; fields: TechField[] } | null
+  council: { convened: boolean; lastYear: number }
+  finalWar: boolean
+  guardianAlive: boolean
+  ancientStarId: string | null
+  gnnChance: number
+  gnnUsed: GnnEventKind[]
+  victoryKind: VictoryKind | null
+  comet: { starId: string; turns: number; hp: number } | null
 }
 
 export type Command =
@@ -260,6 +353,44 @@ export type Command =
   | { type: 'combatResolve' }
   | { type: 'bombard'; accept: boolean }
   | { type: 'ackInvasion' }
+  | { type: 'setSecurity'; pct: number }
+  | { type: 'setSpySpend'; targetId: string; pct: number }
+  | { type: 'setSpyMission'; targetId: string; mission: SpyMission }
+  | { type: 'openAudience'; targetId: string }
+  | { type: 'closeAudience' }
+  | { type: 'proposeTreaty'; targetId: string; treaty: 'nap' | 'alliance' | 'peace' }
+  | { type: 'breakTreaty'; targetId: string; what: 'nap' | 'alliance' | 'peace' | 'trade' }
+  | { type: 'declareWar'; targetId: string }
+  | { type: 'offerTrade'; targetId: string; amount: number }
+  | { type: 'exchangeTech'; targetId: string; giveId: string; takeId: string }
+  | { type: 'giveTribute'; targetId: string; bc?: number; techId?: string }
+  | { type: 'threaten'; targetId: string }
+  | { type: 'answerAudience'; accept: boolean }
+  | { type: 'voteCouncil'; candidateId: string | null }
+  | { type: 'councilVerdict'; accept: boolean }
+  | { type: 'ackGnn' }
+  | { type: 'ackSpy' }
+  | { type: 'chooseSabotage'; starId: string; mode: 'bases' | 'factories' | 'revolt' }
+  | { type: 'chooseSteal'; field: TechField }
+  | { type: 'skipCovert' }
   | { type: 'endTurn' }
 
-export type { Difficulty, EnvironmentId, GalaxySize, HullId, RaceId, ShipDesign, SpecialId, StarColor, TechField, TechNotice, TechState, WeaponMount }
+export type {
+  Difficulty,
+  EnvironmentId,
+  GalaxySize,
+  GnnEventKind,
+  HullId,
+  Objective,
+  Personality,
+  RaceId,
+  ShipDesign,
+  SpecialId,
+  SpyMission,
+  StarColor,
+  TechField,
+  TechNotice,
+  TechState,
+  TreatyKind,
+  WeaponMount,
+}

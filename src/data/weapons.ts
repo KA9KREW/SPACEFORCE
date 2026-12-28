@@ -121,6 +121,7 @@ export const WEAPONS: WeaponDef[] = [
   beam('pulse-phasor', 'Pulse Phasor', 'Pulse Phasor', 38, 5, 20, 1, { shots: 3, size: 38, cost: 70, power: 28 }),
   beam('tri-focus', 'Tri-Focus', 'Tri-Focus Plasma Cannon', 45, 20, 50, 1, { size: 48, cost: 90, power: 36 }),
   beam('converter', 'Star Converter', 'Stellar Converter', 46, 10, 35, 3, { shots: 4, size: 60, cost: 120, power: 40 }),
+  beam('death-ray', 'Death Ray', 'Death Ray', 36, 200, 1000, 1, { size: 80, cost: 100, power: 50 }),
   beam('mauler', 'Mauler', 'Mauler Device', 48, 20, 100, 1, { size: 55, cost: 110, power: 40 }),
   missile('nuclear-missile', 'Nuclear Missile', 'Nuclear Missile', 1, 4, 2, 0, 0, { size: 12, cost: 6, power: 3 }),
   missile('swift-rocket', 'Swift Rocket', 'Hyper-V Rockets', 4, 6, 3, 0, 0),

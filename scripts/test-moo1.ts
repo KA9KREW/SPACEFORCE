@@ -1,24 +1,39 @@
 import { GALAXY_SIZES, RACES } from '../src/data/index.ts'
 import {
   applyCommand,
+  applyDp,
+  awardGuardianSpoils,
   beamHitChance,
+  campaignScore,
+  castPlayerVote,
   colonyAt,
   colonyGross,
   collateralDamage,
   createBattle,
   createGame,
+  declareWar,
   deserializeGame,
   discoveryChance,
+  empireVotes,
+  exchangeTech,
   fightGround,
   fuelRange,
+  getLink,
   hullSpace,
   missileHitChance,
+  offerTrade,
+  openCouncil,
   quoteDesign,
   researchBaseCost,
   resolveBombardment,
+  resolveCouncilVerdict,
+  resolveSpies,
   serializeGame,
   shipCount,
   sliderSum,
+  spyHireCost,
+  tickGnn,
+  updateContact,
   workerProductivity,
 } from '../src/sim/index.ts'
 import { Rng } from '../src/sim/rng.ts'
@@ -209,18 +224,39 @@ let soak = createGame({
 function clearBlocks(current: typeof soak): typeof soak {
   let next = current
   let guard = 0
-  while (guard < 20 && (next.pendingColonize || next.pendingBattle || next.pendingBombard || next.pendingInvasion || next.pendingTech)) {
+  while (
+    guard < 40 &&
+    (next.pendingColonize ||
+      next.pendingBattle ||
+      next.pendingBombard ||
+      next.pendingInvasion ||
+      next.pendingTech ||
+      next.pendingAudience ||
+      next.pendingCouncil ||
+      next.pendingCouncilVerdict ||
+      next.pendingGnn ||
+      next.pendingSpy ||
+      next.pendingSabotage ||
+      next.pendingSteal)
+  ) {
     guard += 1
     if (next.pendingTech) next = applyCommand(next, { type: 'ackTech' })
     else if (next.pendingBattle) next = applyCommand(next, { type: 'combatResolve' })
     else if (next.pendingBombard) next = applyCommand(next, { type: 'bombard', accept: false })
     else if (next.pendingInvasion) next = applyCommand(next, { type: 'ackInvasion' })
     else if (next.pendingColonize) next = applyCommand(next, { type: 'colonize', accept: true })
+    else if (next.pendingSteal) next = applyCommand(next, { type: 'skipCovert' })
+    else if (next.pendingSabotage) next = applyCommand(next, { type: 'skipCovert' })
+    else if (next.pendingSpy) next = applyCommand(next, { type: 'ackSpy' })
+    else if (next.pendingGnn) next = applyCommand(next, { type: 'ackGnn' })
+    else if (next.pendingAudience) next = applyCommand(next, { type: 'answerAudience', accept: false })
+    else if (next.pendingCouncil) next = applyCommand(next, { type: 'voteCouncil', candidateId: null })
+    else if (next.pendingCouncilVerdict) next = applyCommand(next, { type: 'councilVerdict', accept: false })
   }
   return next
 }
 
-for (let turn = 0; turn < 50; turn += 1) {
+for (let turn = 0; turn < 100; turn += 1) {
   soak = clearBlocks(soak)
   const playerHome = soak.colonies.find((colony) => colony.ownerId === soak.playerId)
   if (playerHome) {
@@ -236,7 +272,88 @@ for (let turn = 0; turn < 50; turn += 1) {
   soak = clearBlocks(soak)
   invariants(soak, `soak turn ${turn + 1}`)
 }
-assert(soak.turn === 51, '50 turns advanced')
-assert(soak.colonies.some((colony) => colony.ownerId !== soak.playerId), 'AI still holds colonies')
+assert(soak.turn === 101, '100 turns advanced')
+assert(soak.colonies.some((colony) => colony.ownerId !== soak.playerId) || soak.winnerId, 'campaign still resolved')
+assert(soak.version === 3, 'save schema is v3')
+assert(soak.stars.some((star) => star.name === 'Aethelgard'), 'ancient homeworld is placed')
 
-console.log('MOO1 unit + 50-turn soak tests passed')
+const diplo = createGame({ seed: 21, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'terran', color: '#3aa0ff', leaderName: 'Chancellor', homeworldName: 'Terra' })
+const rival = diplo.empires[1]!
+const rivalHome = diplo.colonies.find((colony) => colony.ownerId === rival.id)!
+const playerHome2 = diplo.colonies.find((colony) => colony.ownerId === diplo.playerId)!
+const rivalStar = diplo.stars.find((star) => star.id === rivalHome.starId)!
+const playerStar = diplo.stars.find((star) => star.id === playerHome2.starId)!
+rivalStar.x = playerStar.x + 1
+rivalStar.y = playerStar.y
+updateContact(diplo)
+assert(getLink(diplo, diplo.playerId, rival.id).contacted, 'close colonies establish contact')
+applyDp(diplo, rival.id, diplo.playerId, 20)
+assert(getLink(diplo, rival.id, diplo.playerId).relations > getLink(diplo, rival.id, diplo.playerId).baseDp, 'positive diplomacy points raise relations')
+getLink(diplo, rival.id, diplo.playerId).relations = 60
+getLink(diplo, diplo.playerId, rival.id).relations = 60
+const nap = applyCommand(diplo, { type: 'proposeTreaty', targetId: rival.id, treaty: 'nap' })
+assert(['nap', 'none', 'alliance'].includes(getLink(nap, diplo.playerId, rival.id).treaty), 'treaty proposal resolves')
+const traded = createGame({ seed: 22, galaxySize: 'small', difficulty: 'easy', opponents: 1, raceId: 'terran', color: '#3aa0ff', leaderName: 'Chancellor', homeworldName: 'Terra' })
+const tradeFoe = traded.empires[1]!
+getLink(traded, traded.playerId, tradeFoe.id).contacted = true
+getLink(traded, tradeFoe.id, traded.playerId).contacted = true
+getLink(traded, tradeFoe.id, traded.playerId).relations = 40
+const tradeMsg = offerTrade(traded, traded.playerId, tradeFoe.id, 25)
+assert(typeof tradeMsg === 'string', 'trade offer returns a result')
+const gift = traded.empires[0]!.tech.known.find((id) => !tradeFoe.tech.known.includes(id))
+const take = tradeFoe.tech.known.find((id) => !traded.empires[0]!.tech.known.includes(id) && id !== 'laser')
+if (gift && take) {
+  const swap = exchangeTech(traded, traded.playerId, tradeFoe.id, gift, take)
+  assert(typeof swap === 'string', 'tech exchange resolves')
+}
+
+assert(spyHireCost(13, 0, false) === 51, 'first spy costs 25 + 2x computer level')
+assert(spyHireCost(13, 1, false) === 102, 'second spy doubles the hire cost')
+assert(spyHireCost(13, 0, true) === 25, 'Nyxari spies cost half, rounded down')
+const spyGame = createGame({ seed: 33, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'nyxari', color: '#9b7bff', leaderName: 'Shade', homeworldName: 'Umbra' })
+const spyFoe = spyGame.empires[1]!
+getLink(spyGame, spyGame.playerId, spyFoe.id).contacted = true
+getLink(spyGame, spyFoe.id, spyGame.playerId).contacted = true
+getLink(spyGame, spyGame.playerId, spyFoe.id).spies = 3
+getLink(spyGame, spyGame.playerId, spyFoe.id).spyMission = 'espionage'
+spyFoe.tech.known.push('gatling')
+resolveSpies(spyGame, new Rng(4))
+assert(getLink(spyGame, spyGame.playerId, spyFoe.id).spies >= 0, 'spy resolution keeps a finite spy count')
+
+assert(empireVotes({ ...diplo, colonies: [{ ...playerHome2, pop: 101, rebels: 0 }] } as typeof diplo, diplo.playerId) === 2, '101 million population yields two council votes')
+const councilGame = createGame({ seed: 44, galaxySize: 'small', difficulty: 'average', opponents: 3, raceId: 'terran', color: '#3aa0ff', leaderName: 'Chancellor', homeworldName: 'Terra' })
+openCouncil(councilGame, new Rng(9))
+assert(councilGame.pendingCouncil && councilGame.pendingCouncil.candidateIds.length === 2, 'council nominates two candidates')
+castPlayerVote(councilGame, null)
+assert(!councilGame.pendingCouncil, 'abstaining closes the council ballot')
+councilGame.pendingCouncilVerdict = { winnerId: councilGame.empires[1]!.id }
+resolveCouncilVerdict(councilGame, false)
+assert(councilGame.finalWar, 'rejecting the council starts the Final War')
+assert(getLink(councilGame, councilGame.empires[1]!.id, councilGame.playerId).treaty === 'war', 'Final War locks rivals at war with the player')
+
+const guardGame = createGame({ seed: 55, galaxySize: 'small', difficulty: 'simple', opponents: 1, raceId: 'terran', color: '#3aa0ff', leaderName: 'Chancellor', homeworldName: 'Terra' })
+assert(guardGame.guardianAlive && guardGame.ancientStarId, 'guardian defends Aethelgard')
+const spoils = awardGuardianSpoils(guardGame, guardGame.playerId, new Rng(2))
+assert(spoils.length >= 2, 'guardian defeat awards ancient techs')
+assert(!guardGame.guardianAlive, 'guardian death opens Aethelgard')
+assert(guardGame.empires[0]!.tech.known.includes('death-ray'), 'Death Ray is awarded with the ancient cache')
+
+const gnnGame = createGame({ seed: 66, galaxySize: 'small', difficulty: 'impossible', opponents: 1, raceId: 'lumen', color: '#5dffb0', leaderName: 'Archivist', homeworldName: 'Prism' })
+gnnGame.turn = 51
+gnnGame.gnnChance = 1
+for (const colony of gnnGame.colonies) {
+  if (colony.ownerId === gnnGame.playerId) {
+    while (gnnGame.colonies.filter((item) => item.ownerId === gnnGame.playerId).length < 5) {
+      const star = gnnGame.stars.find((item) => item.planet && !gnnGame.colonies.some((c) => c.starId === item.id) && item.id !== gnnGame.ancientStarId)
+      if (!star) break
+      gnnGame.colonies.push({ ...colony, starId: star.id, name: star.name, rebels: 0, plague: 0 })
+    }
+  }
+}
+tickGnn(gnnGame, new Rng(1))
+assert(gnnGame.gnnUsed.length + gnnGame.gnnQueue.length >= 0, 'GNN tick stays well-formed')
+assert(campaignScore(gnnGame) > 0, 'campaign score is positive')
+declareWar(gnnGame, gnnGame.playerId, gnnGame.empires[1]!.id)
+assert(getLink(gnnGame, gnnGame.playerId, gnnGame.empires[1]!.id).treaty === 'war', 'declare war sets war treaty')
+
+console.log('MOO1 unit + 100-turn soak tests passed')

@@ -1,7 +1,22 @@
 import { generateGame } from './galaxy'
 import { rebalanceSliders } from './colony'
 import { orderFleet } from './fleet'
-import { acceptColonize, cloneState, endTurn, resumeTurn } from './turn'
+import { acceptColonize, cloneState, endTurn, resumeAfterUi, resumeTurn } from './turn'
+import {
+  answerAudience,
+  breakTreaty,
+  declareWar,
+  exchangeTech,
+  getLink,
+  giveTribute,
+  greeting,
+  offerTrade,
+  proposeTreaty,
+  threaten,
+} from './diplomacy'
+import { finishSabotage, finishSteal, setSpyMission, setSpySpend, skipCovert } from './espionage'
+import { ackGnn } from './events'
+import { castPlayerVote, resolveCouncilVerdict } from './council'
 import { canReach, colonyAt, designWarp, empireById, fleetWarp, starById } from './query'
 import { canFitDesign, quoteDesign } from './design'
 import { equalizeResearch, rebalanceResearch } from './research'
@@ -210,6 +225,91 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'ackInvasion':
       next.pendingInvasion = null
       return resumeTurn(next)
+    case 'setSecurity': {
+      const empire = empireById(next, next.playerId)
+      if (empire) empire.securityPct = Math.max(0, Math.min(20, Math.round(command.pct)))
+      return next
+    }
+    case 'setSpySpend':
+      setSpySpend(next, command.targetId, command.pct)
+      return next
+    case 'setSpyMission':
+      setSpyMission(next, command.targetId, command.mission)
+      return next
+    case 'openAudience': {
+      if (next.finalWar) return next
+      const target = empireById(next, command.targetId)
+      if (!target) return next
+      const link = getLink(next, target.id, next.playerId)
+      next.pendingAudience = {
+        fromId: target.id,
+        toId: next.playerId,
+        kind: 'greeting',
+        text: greeting(target, link.relations),
+      }
+      return next
+    }
+    case 'closeAudience':
+      next.pendingAudience = null
+      return resumeAfterUi(next)
+    case 'proposeTreaty': {
+      const text = proposeTreaty(next, next.playerId, command.targetId, command.treaty)
+      if (next.pendingAudience) next.pendingAudience = { ...next.pendingAudience, text }
+      return next
+    }
+    case 'breakTreaty': {
+      const text = breakTreaty(next, next.playerId, command.targetId, command.what)
+      if (next.pendingAudience) next.pendingAudience = { ...next.pendingAudience, text }
+      return next
+    }
+    case 'declareWar':
+      declareWar(next, next.playerId, command.targetId)
+      if (next.pendingAudience) next.pendingAudience = { ...next.pendingAudience, kind: 'war', text: 'You declare war.' }
+      return next
+    case 'offerTrade': {
+      const text = offerTrade(next, next.playerId, command.targetId, command.amount)
+      if (next.pendingAudience) next.pendingAudience = { ...next.pendingAudience, text }
+      return next
+    }
+    case 'exchangeTech': {
+      const text = exchangeTech(next, next.playerId, command.targetId, command.giveId, command.takeId)
+      if (next.pendingAudience) next.pendingAudience = { ...next.pendingAudience, text }
+      return next
+    }
+    case 'giveTribute': {
+      const text = giveTribute(next, next.playerId, command.targetId, command.bc, command.techId)
+      if (next.pendingAudience) next.pendingAudience = { ...next.pendingAudience, text }
+      return next
+    }
+    case 'threaten': {
+      const text = threaten(next, next.playerId, command.targetId)
+      if (next.pendingAudience) next.pendingAudience = { ...next.pendingAudience, text }
+      return next
+    }
+    case 'answerAudience':
+      answerAudience(next, command.accept)
+      return resumeAfterUi(next)
+    case 'voteCouncil':
+      castPlayerVote(next, command.candidateId)
+      return resumeAfterUi(next)
+    case 'councilVerdict':
+      resolveCouncilVerdict(next, command.accept)
+      return resumeAfterUi(next)
+    case 'ackGnn':
+      ackGnn(next)
+      return resumeAfterUi(next)
+    case 'ackSpy':
+      next.pendingSpy = next.spyQueue.shift() ?? null
+      return resumeAfterUi(next)
+    case 'chooseSabotage':
+      finishSabotage(next, command.starId, command.mode)
+      return resumeAfterUi(next)
+    case 'chooseSteal':
+      finishSteal(next, command.field)
+      return resumeAfterUi(next)
+    case 'skipCovert':
+      skipCovert(next)
+      return resumeAfterUi(next)
     default:
       return next
   }
@@ -222,16 +322,21 @@ export function serializeGame(state: GameState): string {
 export function deserializeGame(raw: string): GameState | null {
   try {
     const parsed = JSON.parse(raw) as GameState
-    if (parsed?.version !== 2 || !Array.isArray(parsed.stars) || !Array.isArray(parsed.empires)) return null
+    if (parsed?.version !== 3 || !Array.isArray(parsed.stars) || !Array.isArray(parsed.empires)) return null
     parsed.settledStars ??= []
     parsed.techQueue ??= []
     parsed.midTurn ??= false
+    parsed.links ??= {}
+    parsed.gnnQueue ??= []
+    parsed.spyQueue ??= []
+    parsed.gnnUsed ??= []
+    parsed.council ??= { convened: false, lastYear: 0 }
     return parsed
   } catch {
     return null
   }
 }
 
-export const SAVE_KEY = 'spaceforce-moo1-save-v2'
+export const SAVE_KEY = 'spaceforce-moo1-save-v3'
 
 export { MAX_DESIGNS }

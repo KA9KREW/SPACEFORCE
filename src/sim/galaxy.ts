@@ -4,9 +4,13 @@ import {
   GALAXY_SIZES,
   HOME_STAR_NAME,
   RACE_BY_ID,
+  OBJECTIVES,
+  PERSONALITIES,
+  RACE_PERSONALITY_WEIGHTS,
   RACES,
   STAR_COLOR_HEX,
   STAR_NAMES,
+  startingDp,
   startingTech,
   STARTING_FLEET,
   STARTING_WARP,
@@ -18,10 +22,13 @@ import {
 } from '../data'
 import { defaultLocks, defaultSliders, foundColony } from './colony'
 import { starterDesigns } from './design'
+import { emptyLink, linkKey } from './diplomacy'
+import { placeAncientHome } from './orion'
 import { rollTechTree } from './research'
 import { dist } from './query'
 import { Rng } from './rng'
-import type { Colony, Empire, Fleet, GameState, NewGameOptions, Planet, Star } from './types'
+import type { Colony, DiploLink, Empire, Fleet, GameState, NewGameOptions, Planet, Star } from './types'
+import type { Personality } from '../data'
 
 const SIZE_COLOR_WEIGHT: Record<GalaxySize, Record<StarColor, number>> = {
   small: { red: 7, green: 6, yellow: 4, blue: 4, white: 2, neutron: 1 },
@@ -133,7 +140,19 @@ function pickHomeStars(rng: Rng, stars: Star[], count: number, width: number, he
   return homes
 }
 
-function makeEmpire(id: string, raceId: RaceId, color: string, leaderName: string, homeworldName: string, isPlayer: boolean): Empire {
+function pickPersonality(rng: Rng, raceId: RaceId): Personality {
+  const weights = RACE_PERSONALITY_WEIGHTS[raceId]
+  const entries = PERSONALITIES.map((id) => ({ id, w: weights[id] ?? 1 }))
+  const total = entries.reduce((sum, item) => sum + item.w, 0)
+  let roll = rng.next() * total
+  for (const item of entries) {
+    roll -= item.w
+    if (roll <= 0) return item.id
+  }
+  return 'honorable'
+}
+
+function makeEmpire(id: string, raceId: RaceId, color: string, leaderName: string, homeworldName: string, isPlayer: boolean, rng: Rng): Empire {
   const race = RACE_BY_ID[raceId]
   return {
     id,
@@ -148,6 +167,9 @@ function makeEmpire(id: string, raceId: RaceId, color: string, leaderName: strin
     tech: startingTech(),
     designs: [],
     explored: [],
+    personality: isPlayer ? 'honorable' : pickPersonality(rng, raceId),
+    objective: rng.pick(OBJECTIVES),
+    securityPct: isPlayer ? 0 : 4,
   }
 }
 
@@ -161,13 +183,13 @@ export function generateGame(options: NewGameOptions): GameState {
   const usedRaces = new Set<RaceId>([options.raceId])
   const aiRaces = rng.shuffle(RACES.map((race) => race.id).filter((id) => id !== options.raceId))
   const empires: Empire[] = [
-    makeEmpire('emp-0', options.raceId, options.color, options.leaderName || RACE_BY_ID[options.raceId].defaultLeader, options.homeworldName || RACE_BY_ID[options.raceId].homeworld, true),
+    makeEmpire('emp-0', options.raceId, options.color, options.leaderName || RACE_BY_ID[options.raceId].defaultLeader, options.homeworldName || RACE_BY_ID[options.raceId].homeworld, true, rng),
   ]
   for (let i = 0; i < opponents; i += 1) {
     const raceId = aiRaces[i] ?? RACES[(i + 1) % RACES.length]!.id
     usedRaces.add(raceId)
     const race = RACE_BY_ID[raceId]
-    empires.push(makeEmpire(`emp-${i + 1}`, raceId, race.color, race.defaultLeader, race.homeworld, false))
+    empires.push(makeEmpire(`emp-${i + 1}`, raceId, race.color, race.defaultLeader, race.homeworld, false, rng))
   }
 
   const colonies: Colony[] = []
@@ -206,9 +228,17 @@ export function generateGame(options: NewGameOptions): GameState {
     empire.designs = starterDesigns(empire)
   }
 
+  const links: Record<string, DiploLink> = {}
+  for (const a of empires) {
+    for (const b of empires) {
+      if (a.id === b.id) continue
+      links[linkKey(a.id, b.id)] = emptyLink(startingDp(a.raceId, b.raceId))
+    }
+  }
+
   const playerHome = homes[0]
-  return {
-    version: 2,
+  const state: GameState = {
+    version: 3,
     seed,
     rngState: rng.state,
     turn: 1,
@@ -233,7 +263,28 @@ export function generateGame(options: NewGameOptions): GameState {
     settledStars: [],
     winnerId: null,
     selectedStarId: playerHome?.id ?? stars[0]?.id ?? null,
+    links,
+    pendingAudience: null,
+    pendingCouncil: null,
+    pendingCouncilVerdict: null,
+    pendingGnn: null,
+    gnnQueue: [],
+    pendingSpy: null,
+    spyQueue: [],
+    pendingSabotage: null,
+    pendingSteal: null,
+    council: { convened: false, lastYear: 0 },
+    finalWar: false,
+    guardianAlive: true,
+    ancientStarId: null,
+    gnnChance: 0,
+    gnnUsed: [],
+    victoryKind: null,
+    comet: null,
   }
+  placeAncientHome(state, rng)
+  state.rngState = rng.state
+  return state
 }
 
 export { STAR_COLOR_HEX, defaultLocks, defaultSliders }

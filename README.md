@@ -1,6 +1,6 @@
 # SpaceForce
 
-A commercial-clean, faithful reboot of *Master of Orion* (1993). Milestone 1 is the playable core loop: generate a galaxy, scout, colonize, manage five colony sliders, move fleets, and resolve turns.
+A commercial-clean, faithful reboot of *Master of Orion* (1993). Milestone 3 completes the campaign loop: diplomacy, spies, the Galactic Council, Aethelgard, GNN events, and victory or defeat.
 
 The previous MOO1+MOO2 hybrid lives on the `legacy-hybrid` branch.
 

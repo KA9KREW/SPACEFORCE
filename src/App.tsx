@@ -43,6 +43,8 @@ import { DesignScreen } from './ui/DesignScreen'
 import { CombatScreen } from './ui/CombatScreen'
 import { PlanetPreview } from './ui/PlanetPreview'
 import { InstallPrompt } from './ui/InstallPrompt'
+import { AudiencePanel, RacesScreen } from './ui/RacesScreen'
+import { CouncilModal, CouncilVerdictModal, GnnModal, SpyModals, VictoryScreen } from './ui/CampaignModals'
 import { enterImmersive, isTouchDevice } from './ui/fullscreen'
 import type { GalaxyHit } from './render/galaxyView'
 
@@ -92,6 +94,19 @@ export default function App() {
           dispatch({ type: 'ackTech' })
           return
         }
+        if (state?.pendingGnn) {
+          dispatch({ type: 'ackGnn' })
+          return
+        }
+        if (state?.pendingSpy) {
+          dispatch({ type: 'ackSpy' })
+          return
+        }
+        if (state?.pendingAudience) {
+          dispatch({ type: state.pendingAudience.fromId === state.playerId || state.pendingAudience.kind === 'greeting' ? 'closeAudience' : 'answerAudience', accept: false })
+          return
+        }
+        if (state?.pendingCouncil || state?.pendingCouncilVerdict || state?.winnerId) return
         setOverlay(null)
         setPreviewDest(null)
         setSelectedFleetId(null)
@@ -367,18 +382,20 @@ export default function App() {
           onScrap={(designId) => dispatch({ type: 'scrapDesign', designId })}
         />
       )}
-      {overlay === 'races' && (
-        <Modal title="Races" onClose={() => setOverlay(null)}>
-          <p className="muted">Diplomacy and spies arrive in Milestone 3.</p>
-          {state.empires.map((empire) => (
-            <div key={empire.id} className="row-line">
-              <i className="swatch" style={{ background: empire.color }} />
-              <b>{empire.name}</b>
-              <span>{empire.leaderName}</span>
-              <span>{state.colonies.filter((c) => c.ownerId === empire.id).length} colonies</span>
-            </div>
-          ))}
-        </Modal>
+      {overlay === 'races' && !state.pendingAudience && (
+        <RacesScreen state={state} dispatch={dispatch} onClose={() => setOverlay(null)} />
+      )}
+      {state.pendingAudience && <AudiencePanel state={state} dispatch={dispatch} />}
+      {state.pendingCouncil && <CouncilModal state={state} dispatch={dispatch} />}
+      {state.pendingCouncilVerdict && <CouncilVerdictModal state={state} dispatch={dispatch} />}
+      {state.pendingGnn && !state.pendingCouncil && <GnnModal state={state} dispatch={dispatch} />}
+      <SpyModals state={state} dispatch={dispatch} />
+      {state.winnerId && (
+        <VictoryScreen
+          state={state}
+          onAgain={() => { setScreen('setup'); setState(null) }}
+          onMenu={() => { setScreen('menu'); setState(null) }}
+        />
       )}
       {overlay === 'tech' && (
         <TechScreen

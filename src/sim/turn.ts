@@ -1,10 +1,15 @@
+import { GUARDIAN_ID } from '../data'
 import { playerColonizeReady, runAi } from './ai'
 import { resolveBombardment } from './bombard'
 import { autoResolveBattle, combatShips, createBattle } from './combat'
 import { foundColony, resolveColony } from './colony'
+import { checkVictory, openCouncil, shouldConveneCouncil } from './council'
+import { runAiDiplomacy, tickTrade, tickTreaties, tradeIncome, updateContact } from './diplomacy'
+import { collectCovertCosts, resolveSpies, runAiSpies } from './espionage'
+import { flushGnn, maybeDiplomaticNews, tickGnn } from './events'
 import { exploreArrivals, moveFleets } from './fleet'
 import { resolveInvasion } from './ground'
-import { colonyAt, empireById, starById } from './query'
+import { colonyAt, empireById, empireGross, starById } from './query'
 import { advanceEmpireResearch } from './research'
 import { Rng } from './rng'
 import type { GameState } from './types'
@@ -25,7 +30,22 @@ export function endTurn(state: GameState): GameState {
 }
 
 function blocked(state: GameState): boolean {
-  return Boolean(state.pendingColonize || state.pendingBattle || state.pendingBombard || state.pendingInvasion || state.pendingTech || state.midTurn)
+  return Boolean(
+    state.pendingColonize ||
+      state.pendingBattle ||
+      state.pendingBombard ||
+      state.pendingInvasion ||
+      state.pendingTech ||
+      state.pendingAudience ||
+      state.pendingCouncil ||
+      state.pendingCouncilVerdict ||
+      state.pendingGnn ||
+      state.pendingSpy ||
+      state.pendingSabotage ||
+      state.pendingSteal ||
+      state.winnerId ||
+      state.midTurn,
+  )
 }
 
 export function resumeTurn(state: GameState): GameState {
@@ -36,12 +56,28 @@ export function resumeTurn(state: GameState): GameState {
   return finishTurn(state)
 }
 
+export function resumeAfterUi(state: GameState): GameState {
+  flushGnn(state)
+  if (!state.pendingSpy && state.spyQueue.length > 0) state.pendingSpy = state.spyQueue.shift() ?? null
+  return state
+}
+
 function openEncounters(state: GameState): boolean {
   const stars = new Set(state.fleets.filter((fleet) => fleet.starId).map((fleet) => fleet.starId!))
   for (const starId of stars) {
     const fleets = state.fleets.filter((fleet) => fleet.starId === starId && Object.values(fleet.ships).some((n) => n > 0))
     const owners = [...new Set(fleets.map((fleet) => fleet.ownerId))]
     if (state.settledStars.includes(starId)) continue
+    if (state.guardianAlive && starId === state.ancientStarId) {
+      const challenger = fleets.find((fleet) => fleet.ownerId !== GUARDIAN_ID && combatShips(fleet.ships) > 0)
+      if (challenger) {
+        createBattle(state, starId, challenger.ownerId, GUARDIAN_ID)
+        if (challenger.ownerId === state.playerId && state.pendingBattle) return true
+        if (state.pendingBattle) autoResolveBattle(state)
+        state.settledStars.push(starId)
+        continue
+      }
+    }
     const colony = colonyAt(state, starId)
     let attackerId: string | null = null
     let defenderId: string | null = null
@@ -97,8 +133,18 @@ function finishTurn(state: GameState): GameState {
   resolveColonies(state)
   const rng = new Rng(state.rngState)
   for (const empire of state.empires) advanceEmpireResearch(state, empire, rng)
-  state.rngState = rng.state
   collectTax(state)
+  collectCovert(state)
+  updateContact(state)
+  tickTrade(state, rng)
+  runAiSpies(state)
+  resolveSpies(state, rng)
+  tickTreaties(state, rng)
+  runAiDiplomacy(state, rng)
+  tickGnn(state, rng)
+  maybeDiplomaticNews(state, rng)
+  spreadRebellion(state, rng)
+  state.rngState = rng.state
   state.turn += 1
   state.year += 1
   const pending = playerColonizeReady(state)
@@ -112,9 +158,32 @@ function finishTurn(state: GameState): GameState {
       starId: pending.starId,
     })
   }
-  checkLastEmpire(state)
+  if (shouldConveneCouncil(state)) openCouncil(state, rng)
+  state.rngState = rng.state
+  flushGnn(state)
+  if (!state.pendingSpy && state.spyQueue.length > 0) state.pendingSpy = state.spyQueue.shift() ?? null
+  checkVictory(state)
   pruneEvents(state)
   return state
+}
+
+function collectCovert(state: GameState): void {
+  collectCovertCosts(state)
+  for (const empire of state.empires) {
+    empire.treasury += tradeIncome(state, empire.id)
+  }
+}
+
+function spreadRebellion(state: GameState, rng: Rng): void {
+  for (const empire of state.empires) {
+    const owned = state.colonies.filter((colony) => colony.ownerId === empire.id)
+    const revolts = owned.filter((colony) => colony.rebels >= Math.ceil(colony.pop * 0.5) && colony.rebels > 0).length
+    if (revolts <= 0) continue
+    for (const colony of owned) {
+      if (colony.rebels > 0) continue
+      if (rng.chance(revolts * 0.01)) colony.rebels = Math.max(1, Math.floor(colony.pop / 2))
+    }
+  }
 }
 
 function resolveColonies(state: GameState): void {
@@ -142,14 +211,7 @@ function collectTax(state: GameState): void {
 }
 
 function colonyGrossSafe(state: GameState, colony: GameState['colonies'][number]): number {
-  const empire = empireById(state, colony.ownerId)
-  if (!empire) return 0
-  return colony.pop * 0.5 + colony.factories
-}
-
-function checkLastEmpire(state: GameState): void {
-  const living = state.empires.filter((empire) => state.colonies.some((colony) => colony.ownerId === empire.id))
-  if (living.length === 1) state.winnerId = living[0]!.id
+  return empireGross(state, colony.ownerId) > 0 ? colony.pop * 0.5 + colony.factories : 0
 }
 
 function pruneEvents(state: GameState): void {

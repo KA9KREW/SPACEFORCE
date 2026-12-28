@@ -78,6 +78,17 @@ export function resolveColony(state: GameState, colony: Colony, events: string[]
   const empire = empireById(state, colony.ownerId)
   const star = starById(state, colony.starId)
   if (!empire || !star?.planet) return
+  if (colony.rebels >= Math.ceil(colony.pop * 0.5) && colony.rebels > 0) {
+    events.push(`${colony.name} is in revolt and produces nothing.`)
+    colony.lastGrowth = 0
+    return
+  }
+  if (colony.plague > 0) {
+    const lost = Math.max(1, Math.floor(colony.pop * (0.05 + (colony.plague % 6) * 0.01)))
+    colony.pop = Math.max(1, colony.pop - lost)
+    colony.plague -= 1
+    events.push(`Plague on ${colony.name} killed ${lost} million.`)
+  }
   const planet = star.planet
   const bonus = difficultyBonus(state, empire)
   const net = colonyNet(state, colony) * bonus
@@ -199,6 +210,8 @@ export function foundColony(state: Pick<GameState, 'stars' | 'colonies'>, starId
     reserve: 0,
     lastGrowth: 0,
     justColonized: true,
+    rebels: 0,
+    plague: 0,
   }
   state.colonies.push(colony)
   void star

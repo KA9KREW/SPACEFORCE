@@ -1,5 +1,6 @@
 import { WEAPON_BY_ID } from '../data'
 import { beamHitChance, collateralDamage, scaledDamage } from './combatMath'
+import { noteBombardment } from './diplomacy'
 import { colonyAt, empireById } from './query'
 import { Rng } from './rng'
 import { baseHits, battleComputer, ecmLevel, shieldClass } from './techEffects'
@@ -18,7 +19,8 @@ export function resolveBombardment(state: GameState, starId: string, attackerId:
   const attacker = empireById(state, attackerId)
   const report: BombardReport = { hits: 0, popLost: 0, factoriesLost: 0, basesLost: 0, destroyed: false }
   if (!colony || !attacker || colony.ownerId === attackerId) return report
-  const defender = empireById(state, colony.ownerId)
+  const defenderId = colony.ownerId
+  const defender = empireById(state, defenderId)
   const rng = new Rng(state.rngState)
   const basesBefore = colony.bases
   let basePool = colony.bases * (defender ? baseHits(defender) : 50)
@@ -63,5 +65,6 @@ export function resolveBombardment(state: GameState, starId: string, attackerId:
     report.destroyed = true
   }
   state.rngState = rng.state
+  noteBombardment(state, attackerId, defenderId)
   return report
 }

@@ -156,7 +156,12 @@ export function empireShipMaintenance(state: GameState, empireId: string): numbe
   return cost
 }
 
+export function colonyRebelling(colony: Colony): boolean {
+  return colony.rebels > 0 && colony.rebels >= Math.ceil(colony.pop * 0.5)
+}
+
 export function colonyNet(state: GameState, colony: Colony): number {
+  if (colonyRebelling(colony)) return 0
   const grossEmpire = empireGross(state, colony.ownerId)
   if (grossEmpire <= 0) return 0
   const share = colonyGross(state, colony) / grossEmpire
@@ -222,7 +227,8 @@ export function researchOutput(state: GameState, colony: Colony, production: num
   const star = starById(state, colony.starId)
   if (!empire || !star?.planet) return 0
   const spend = sliderSpend(colony, 'tech', production)
-  return spend * raceOf(empire).research * researchMultiplier(star.planet.special)
+  const ancient = star.name === 'Aethelgard' ? 4 : 1
+  return spend * raceOf(empire).research * researchMultiplier(star.planet.special) * ancient
 }
 
 export function industryOutput(state: GameState, colony: Colony, production: number): number {
