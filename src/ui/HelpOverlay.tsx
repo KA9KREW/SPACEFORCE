@@ -10,7 +10,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   game: {
     title: 'Control Screen',
     lines: [
-      'Click a star to inspect it. Click a friendly colony for the five sliders, TRANS, RELOC, and RESERVE.',
+      'Click a star to inspect it. Explored worlds show a live planet view. Friendly colonies keep the five sliders, TRANS, RELOC, and RESERVE.',
       'Select orbiting ships to open Fleet Deployment. Green lines are in range. Recall or redirect fleets in transit.',
       'Enter or Space advances Next Turn when no modal is open.',
       '+ / − zoom the galaxy map. Esc closes the current submenu.',
@@ -19,7 +19,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   },
   fleet: {
     title: 'Fleet Deployment',
-    lines: ['Use « ‹ › » to choose how many ships to send.', 'Pick a destination star. ETA shows turns to arrival.', 'Accept launches the fleet. Cancel or Esc closes the panel.'],
+    lines: ['Use « ‹ › » to choose how many ships to send. Click a ship name to inspect it in 3D.', 'Pick a destination star. ETA shows turns to arrival.', 'Accept launches the fleet. Cancel or Esc closes the panel.', 'Fleet opens a ship view: pick a design or fleet, then a class, to read its specs.'],
   },
   design: {
     title: 'Ship Design',

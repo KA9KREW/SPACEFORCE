@@ -191,6 +191,23 @@ export async function createAaaPlanetMesh(opts: PlanetMeshOptions): Promise<THRE
     group.add(shield)
   }
 
+  if (opts.rings) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(radius * 1.48, radius * 0.028, 8, 72),
+      new THREE.MeshBasicMaterial({
+        color: shielded ? 0x7af0ff : 0xcbb892,
+        transparent: true,
+        opacity: shielded ? 0.42 : 0.28,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    )
+    ring.rotation.x = Math.PI / 2.35
+    ring.rotation.z = 0.18
+    group.add(ring)
+    group.userData.ring = ring
+  }
+
   group.userData.aaa = true
   group.userData.body = body
   group.userData.clouds = clouds
@@ -202,8 +219,20 @@ export async function createAaaPlanetMesh(opts: PlanetMeshOptions): Promise<THRE
 export function tickAaaPlanet(group: THREE.Group, dt: number) {
   const body = group.userData.body as THREE.Mesh | undefined
   const clouds = group.userData.clouds as THREE.Mesh | undefined
+  const shield = group.userData.shield as THREE.Group | undefined
+  const ring = group.userData.ring as THREE.Mesh | undefined
   if (body) body.rotation.y += dt * 0.12
   if (clouds) clouds.rotation.y += dt * 0.19
+  if (ring) ring.rotation.z += dt * 0.04
+  if (shield) {
+    const dome = shield.userData.dome as THREE.Mesh | undefined
+    const mat = dome?.material as THREE.MeshBasicMaterial | undefined
+    if (mat) {
+      const pulse = 0.1 + 0.07 * (0.5 + 0.5 * Math.sin(performance.now() * 0.0034))
+      mat.opacity = pulse
+    }
+    shield.rotation.y += dt * 0.08
+  }
 }
 
 export function planetMapUrl(biome: EnvironmentId): string {

@@ -7,11 +7,13 @@ export function ShipPreview3D({
   color,
   skinId,
   raceId,
+  className = 'ship-preview',
 }: {
   hull: HullId
   color: string
   skinId?: string
   raceId?: string
+  className?: string
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<ShipPreviewHandle | null>(null)
@@ -42,5 +44,5 @@ export function ShipPreview3D({
     viewRef.current?.setHull(hull, color, skinId, raceId)
   }, [hull, color, skinId, raceId])
 
-  return <canvas ref={canvasRef} className="ship-preview" data-testid="ship-preview" />
+  return <canvas ref={canvasRef} className={className} data-testid="ship-preview" />
 }

@@ -142,17 +142,85 @@ button { cursor: pointer; }
   overflow: auto;
   min-height: 0;
 }
-.colony-panel, .fleet-panel, .star-info { display: grid; gap: 0.35rem; height: 100%; align-content: start; min-width: 0; width: 100%; }
+.colony-panel, .fleet-panel, .star-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  height: 100%;
+  min-width: 0;
+  width: 100%;
+  min-height: 0;
+}
+.colony-panel, .star-info { overflow: hidden; }
+.colony-panel > :not(.planet-showcase),
+.star-info > :not(.planet-showcase) { flex-shrink: 0; }
+.fleet-panel { overflow: hidden; }
+.fleet-panel > :not(.fleet-deploy-preview) { flex-shrink: 0; }
 .planet-head {
   display: grid;
-  grid-template-columns: 84px 1fr;
-  gap: 0.45rem;
+  grid-template-columns: 1fr;
+  gap: 0.12rem;
   background: transparent;
   border: 0;
   text-align: left;
   padding: 0;
 }
+.planet-head b { font-size: 1.05rem; letter-spacing: 0.02em; }
+.env-badge {
+  display: inline-block;
+  margin-top: 0.08rem;
+  padding: 0.04rem 0.38rem;
+  border: 1px solid #3d5a86;
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+}
+.colony-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.18rem;
+  font-size: 0.78rem;
+  color: var(--text);
+}
+.colony-stats span {
+  background: #0c1424;
+  border: 1px solid #243552;
+  border-radius: 4px;
+  padding: 0.08rem 0.18rem;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .planet-preview { width: 100%; height: 84px; display: block; background: #050814; border-radius: 8px; }
+.planet-showcase {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 148px;
+  border: 1px solid #2a4a72;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #02050d;
+}
+.planet-showcase-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #02050d; }
+.planet-showcase-readout {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: grid;
+  gap: 0.06rem;
+  max-width: 58%;
+  padding: 0.22rem 0.38rem;
+  border-radius: 6px;
+  background: rgba(4, 10, 20, 0.62);
+  color: #d7e6ff;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  pointer-events: none;
+  text-align: right;
+}
+.planet-showcase-readout b { color: #f2f7ff; font-size: 0.78rem; }
 .stat-row, .slider-row, .fleet-row, .row-line { display: flex; justify-content: space-between; gap: 0.35rem; align-items: center; }
 .slider-row { display: grid; grid-template-columns: 24px 32px minmax(0, 1fr) 58px; }
 .slider-row em { font-style: normal; font-size: 0.75rem; text-align: right; overflow: visible; white-space: nowrap; }
@@ -226,6 +294,29 @@ button { cursor: pointer; }
 .modal h2 { margin: 0; font-size: 1.15rem; }
 .planet-modal { display: grid; grid-template-columns: 180px 1fr; gap: 0.7rem; }
 .planet-modal .planet-preview { height: 160px; }
+.fleet-modal { width: min(920px, calc(100% - 1rem)); max-height: calc(100% - 0.6rem); overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.fleet-board { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(220px, 0.95fr); gap: 0.5rem; min-height: 0; height: min(520px, calc(100vh - 8rem)); }
+.fleet-lists { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 0.32rem; min-height: 0; overflow: hidden; }
+.fleet-design-summary, .fleet-class-row { display: flex; flex-wrap: wrap; gap: 0.22rem; }
+.fleet-design-summary .btn, .fleet-class-row .btn { padding: 0.12rem 0.38rem; min-height: 24px; font-size: 0.78rem; }
+.fleet-roster { display: grid; gap: 0.22rem; align-content: start; min-height: 0; overflow: auto; }
+.fleet-roster .btnish.on, .fleet-row.on { outline: 1px solid var(--accent); }
+.fleet-view-pane { display: grid; grid-template-rows: minmax(160px, 1fr) auto; gap: 0.35rem; min-height: 0; }
+.fleet-ship-view { min-height: 180px; height: 100%; }
+.ship-specs { display: grid; gap: 0.18rem; font-size: 0.82rem; }
+.ship-spec-grid { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 0.08rem 0.4rem; }
+.ship-spec-grid span, .ship-spec-list span { color: var(--muted); }
+.ship-spec-grid em { font-style: normal; }
+.ship-spec-list { margin: 0; }
+.fleet-design-pick {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  font-weight: 700;
+}
+.fleet-deploy-preview { flex: 1 1 auto; min-height: 88px; height: 96px; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 .data-table th, .data-table td { border-bottom: 1px solid var(--line); padding: 0.25rem; text-align: left; }
 .map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 0.3rem; margin-top: 0.5rem; }
@@ -415,11 +506,24 @@ button { cursor: pointer; }
   .bottom-bar { padding: 0.18rem; gap: 0.18rem; }
   .event-bar { padding: 0.1rem 0.45rem; font-size: 0.75rem; }
   .planet-preview { height: 36px; }
-  .planet-head { grid-template-columns: 36px 1fr; gap: 0.22rem; font-size: 0.8rem; }
-  .side-panel { padding: 0.22rem 0.28rem; overflow: auto; }
+  .planet-head { grid-template-columns: 1fr; gap: 0.08rem; font-size: 0.8rem; }
+  .planet-head b { font-size: 0.86rem; }
+  .env-badge { font-size: 0.64rem; padding: 0.02rem 0.28rem; }
+  .colony-stats { font-size: 0.62rem; gap: 0.08rem; }
+  .colony-stats span { padding: 0.02rem 0.08rem; }
+  .planet-showcase { flex: 1 1 56px; min-height: 52px; max-height: 78px; }
+  .planet-showcase-readout { font-size: 0.52rem; padding: 0.1rem 0.22rem; top: 0.16rem; right: 0.16rem; max-width: 62%; }
+  .planet-showcase-readout b { font-size: 0.56rem; }
+  .side-panel { padding: 0.22rem 0.28rem; overflow: hidden; }
   .tech-known { display: none; }
   .report-row { grid-template-columns: 62px 1fr 1fr; font-size: 0.68rem; }
   .colony-panel, .fleet-panel, .star-info { gap: 0.1rem; }
+  .fleet-board { grid-template-columns: minmax(0, 1.1fr) minmax(150px, 0.9fr); height: min(280px, calc(100vh - 5.2rem)); gap: 0.22rem; }
+  .fleet-view-pane { grid-template-rows: minmax(88px, 1fr) auto; gap: 0.16rem; }
+  .fleet-ship-view { min-height: 88px; }
+  .ship-specs { font-size: 0.62rem; gap: 0.08rem; }
+  .fleet-deploy-preview { min-height: 48px; height: 52px; }
+  .fleet-design-summary .btn, .fleet-class-row .btn { min-height: 20px; font-size: 0.64rem; padding: 0.04rem 0.24rem; }
   .colony-panel .audio-row { font-size: 0.64rem; gap: 0.04rem; }
   .colony-panel .audio-row input { height: 14px; }
   .colony-panel .btn { min-height: 22px; }
@@ -439,6 +543,7 @@ button { cursor: pointer; }
   .fleet-row { font-size: 0.8rem; }
   .fleet-row .btn { padding: 0.15rem 0.32rem; min-width: 28px; min-height: 28px; }
   .planet-modal { grid-template-columns: 120px 1fr; }
+  .fleet-modal { max-height: calc(100% - 0.3rem); }
   .tech-row { grid-template-columns: 18px 72px 1fr 28px 32px 32px minmax(70px, 1fr); font-size: 0.72rem; }
   .combat-actions .btn { min-height: 32px; padding: 0.12rem; font-size: 0.75rem; }
   .full-panel { padding: 0.2rem; gap: 0.15rem; }
