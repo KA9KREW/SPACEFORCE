@@ -311,3 +311,10 @@ Rules follow Chapters 4, 5, 11, 12, and 14–15 of the Official Strategy Guide. 
 - The commercial-clean Orion equivalent is **Aethelgard**, a Terran 120 Ultra Rich fertile world near the galactic center, locked while the Ancient Guardian lives.
 - Guardian HP is 6000/7000/8000/9000/10000 by difficulty. Victory awards Death Ray plus 2–3 techs of level 20–50 and opens colonization. Aethelgard research is 4×.
 - After turn 50, GNN event chance accumulates by difficulty (1%–2% per turn). Events include plague, rich/poor minerals, comet, space monster, rebellion, economic boom, and council warning.
+
+## Milestone 4 — polish, QA, and ergonomics
+
+- Each homeworld is guaranteed a colonizable world within colony-ship range. Colony scanners refresh explored stars. AI empires expand, design upgraded hulls, research, spy, and fight.
+- Control hotkeys: Esc closes the current submenu, F1 opens Quick Help, Enter/Space advances Next Turn, +/− zoom the galaxy.
+- Game menu splits Music and SFX mute/volume and exposes Fullscreen. Saves remain `spaceforce-moo1-save-v3`.
+- Phone landscape keeps 844×390 HUD unclipped. PWA icons ship as 192/512 PNG plus the existing manifest. No service worker is registered, so GitHub Pages never caches a stale bundle.

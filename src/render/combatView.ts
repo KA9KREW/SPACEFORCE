@@ -2,8 +2,9 @@ import * as THREE from 'three'
 import type { HullId } from '../data'
 import type { BattleState, GameState } from '../sim'
 import { GRID_H, GRID_W, inWeaponRange, reachable, stackCount } from '../sim'
-import { loadHullMesh, loadPlanetMesh } from './assets'
+import { loadGuardianMesh, loadHullMesh, loadPlanetMesh } from './assets'
 import { disposeObject3D, disposeScene } from './dispose'
+import { bindWebGlRecovery, createRenderer, rendererPixelRatio } from './postfx'
 
 export type CombatLabel = { id: string; x: number; y: number; text: string; color: string }
 
@@ -14,11 +15,17 @@ export type CombatViewHandle = {
   dispose: () => void
 }
 
-const CELL = 1
+type FxBit = {
+  object: THREE.Object3D
+  born: number
+  life: number
+  kind: string
+  from?: THREE.Vector3
+  to?: THREE.Vector3
+}
 
 export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: CombatLabel[]) => void): CombatViewHandle {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  const renderer = createRenderer(canvas)
   renderer.setClearColor(0x050814, 1)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80)
@@ -61,12 +68,29 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
   let alive = true
   let frame = 0
   let token = 0
+  let contextLost = false
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
+  const bits: FxBit[] = []
+  const clock = new THREE.Clock()
+  const lastPos = new Map<string, THREE.Vector3>()
+
+  const unbindContext = bindWebGlRecovery(
+    canvas,
+    () => {
+      contextLost = true
+    },
+    () => {
+      contextLost = false
+      renderer.setPixelRatio(rendererPixelRatio())
+      resize()
+    },
+  )
 
   const resize = () => {
     const width = Math.max(1, canvas.clientWidth)
     const height = Math.max(1, canvas.clientHeight)
+    renderer.setPixelRatio(rendererPixelRatio())
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
@@ -77,8 +101,45 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
     return { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight }
   }
 
+  const spawnFx = (shot: BattleState['fx'][number], now: number) => {
+    const from = new THREE.Vector3(shot.fromX + 0.5, 0.4, shot.fromY + 0.5)
+    const to = new THREE.Vector3(shot.toX + 0.5, 0.4, shot.toY + 0.5)
+    if (shot.kind === 'missile' || shot.kind === 'torpedo') {
+      const bolt = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffcc66 }),
+      )
+      bolt.position.copy(from)
+      fx.add(bolt)
+      bits.push({ object: bolt, born: now, life: 0.55, kind: 'missile', from, to })
+      return
+    }
+    const color = shot.kind === 'bomb' ? 0xff6644 : 0x7ad7ff
+    const geo = new THREE.BufferGeometry().setFromPoints([from, to])
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 }))
+    fx.add(line)
+    bits.push({ object: line, born: now, life: 0.28, kind: 'beam' })
+    if (shot.kind === 'explode' || shot.kind === 'shield' || shot.hit) {
+      const burst = new THREE.Mesh(
+        new THREE.SphereGeometry(shot.kind === 'shield' ? 0.28 : 0.18, 10, 10),
+        new THREE.MeshBasicMaterial({
+          color: shot.kind === 'shield' ? 0x66ccff : 0xffaa55,
+          transparent: true,
+          opacity: 0.75,
+          depthWrite: false,
+        }),
+      )
+      burst.position.copy(to)
+      fx.add(burst)
+      bits.push({ object: burst, born: now, life: shot.kind === 'shield' ? 0.45 : 0.4, kind: shot.kind === 'shield' ? 'shield' : 'explode' })
+    }
+  }
+
   const rebuild = () => {
     const id = ++token
+    for (const child of ships.children) {
+      if (child.userData.stackId) lastPos.set(child.userData.stackId as string, child.position.clone())
+    }
     while (ships.children.length) {
       const child = ships.children.pop()
       if (child) disposeObject3D(child)
@@ -116,6 +177,7 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
       if (stack.retreated || stackCount(stack) <= 0) continue
       const empire = game.empires.find((item) => item.id === stack.ownerId)
       const color = empire?.color ?? '#ffffff'
+      const dest = new THREE.Vector3(stack.x + 0.5, stack.designId === 'planet' ? 0.45 : 0.35, stack.y + 0.5)
       if (stack.designId === 'planet') {
         const star = game.stars.find((item) => item.id === battle?.starId)
         void loadPlanetMesh({ biome: star?.planet?.environment ?? 'terran', radius: 0.42, colonized: true }).then((mesh) => {
@@ -123,46 +185,61 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
             disposeObject3D(mesh)
             return
           }
-          mesh.position.set(stack.x + 0.5, 0.45, stack.y + 0.5)
+          mesh.position.copy(dest)
+          mesh.userData.stackId = stack.id
           ships.add(mesh)
         })
         continue
       }
       const hull = (stack.hull === 'base' ? 'small' : stack.hull) as HullId
-      void loadHullMesh(hull, color).then((mesh) => {
+      const loader = stack.designId === 'guardian' ? loadGuardianMesh('#f4c56a') : loadHullMesh(hull, color)
+      void loader.then((mesh) => {
         if (!alive || id !== token) {
           disposeObject3D(mesh)
           return
         }
-        mesh.position.set(stack.x + 0.5, 0.35, stack.y + 0.5)
+        const previous = lastPos.get(stack.id)
+        mesh.position.copy(previous ?? dest)
         mesh.userData.spin = true
+        mesh.userData.stackId = stack.id
+        mesh.userData.target = dest
         ships.add(mesh)
       })
-    }
-    for (const shot of battle.fx.slice(-12)) {
-      const color = shot.kind === 'missile' || shot.kind === 'torpedo' ? 0xffcc66 : shot.kind === 'bomb' ? 0xff6644 : 0x7ad7ff
-      const geo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(shot.fromX + 0.5, 0.4, shot.fromY + 0.5),
-        new THREE.Vector3(shot.toX + 0.5, 0.4, shot.toY + 0.5),
-      ])
-      fx.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color })))
-      if (shot.kind === 'explode' || shot.kind === 'shield') {
-        const burst = new THREE.Mesh(
-          new THREE.SphereGeometry(shot.kind === 'shield' ? 0.35 : 0.22, 8, 8),
-          new THREE.MeshBasicMaterial({ color: shot.kind === 'shield' ? 0x66ccff : 0xffaa55, transparent: true, opacity: 0.7 }),
-        )
-        burst.position.set(shot.toX + 0.5, 0.4, shot.toY + 0.5)
-        fx.add(burst)
-      }
     }
   }
 
   const tick = () => {
     if (!alive) return
     frame = requestAnimationFrame(tick)
+    if (contextLost) return
+    const dt = clock.getDelta()
+    const now = clock.elapsedTime
     ships.traverse((obj) => {
       if (obj.userData.spin) obj.rotation.y += 0.01
+      const target = obj.userData.target as THREE.Vector3 | undefined
+      if (target) obj.position.lerp(target, 1 - Math.exp(-dt * 6))
     })
+    for (let i = bits.length - 1; i >= 0; i -= 1) {
+      const bit = bits[i]!
+      const age = now - bit.born
+      const u = Math.min(1, age / bit.life)
+      if (bit.kind === 'missile' && bit.from && bit.to) bit.object.position.lerpVectors(bit.from, bit.to, u)
+      if (bit.kind === 'beam') {
+        const mat = (bit.object as THREE.Line).material as THREE.LineBasicMaterial
+        mat.opacity = 1 - u
+      }
+      if (bit.kind === 'shield' || bit.kind === 'explode') {
+        bit.object.scale.setScalar(1 + u * (bit.kind === 'shield' ? 1.8 : 2.4))
+        const mesh = bit.object as THREE.Mesh
+        const mat = mesh.material as THREE.MeshBasicMaterial
+        mat.opacity = 0.75 * (1 - u)
+      }
+      if (age >= bit.life) {
+        fx.remove(bit.object)
+        disposeObject3D(bit.object)
+        bits.splice(i, 1)
+      }
+    }
     renderer.render(scene, camera)
     if (battle) {
       const labels: CombatLabel[] = []
@@ -182,13 +259,12 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
   return {
     setBattle(state, next, selectedId, mode) {
       game = state
+      const previousFx = battle?.fx.length ?? 0
       battle = next
       void selectedId
       void mode
-      while (fx.children.length) {
-        const child = fx.children.pop()
-        if (child) disposeObject3D(child)
-      }
+      const now = clock.elapsedTime
+      for (const shot of next.fx.slice(previousFx)) spawnFx(shot, now)
       rebuild()
     },
     cellAt(clientX, clientY) {
@@ -207,10 +283,9 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
     dispose() {
       alive = false
       cancelAnimationFrame(frame)
+      unbindContext()
       disposeScene(scene)
       renderer.dispose()
     },
   }
 }
-
-void CELL

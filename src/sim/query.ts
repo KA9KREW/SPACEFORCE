@@ -260,3 +260,25 @@ export function fleetsAt(state: GameState, starId: string, ownerId?: string): Fl
 export function explored(empire: Empire, starId: string): boolean {
   return empire.explored.includes(starId)
 }
+
+export function scannerRange(empire: Empire): number {
+  if (empire.tech.known.includes('scan-far')) return 9
+  if (empire.tech.known.includes('scan-wide')) return 7
+  if (empire.tech.known.includes('scan-deep')) return 5
+  return 3.2
+}
+
+export function refreshExplored(state: GameState): void {
+  for (const empire of state.empires) {
+    const range = scannerRange(empire)
+    for (const colony of state.colonies) {
+      if (colony.ownerId !== empire.id) continue
+      const home = starById(state, colony.starId)
+      if (!home) continue
+      if (!empire.explored.includes(home.id)) empire.explored.push(home.id)
+      for (const star of state.stars) {
+        if (dist(home, star) <= range + 0.05 && !empire.explored.includes(star.id)) empire.explored.push(star.id)
+      }
+    }
+  }
+}

@@ -9,7 +9,7 @@ import { collectCovertCosts, resolveSpies, runAiSpies } from './espionage'
 import { flushGnn, maybeDiplomaticNews, tickGnn } from './events'
 import { exploreArrivals, moveFleets } from './fleet'
 import { resolveInvasion } from './ground'
-import { colonyAt, empireById, empireGross, starById } from './query'
+import { colonyAt, empireById, empireGross, refreshExplored, starById } from './query'
 import { advanceEmpireResearch } from './research'
 import { Rng } from './rng'
 import type { GameState } from './types'
@@ -22,6 +22,7 @@ export function endTurn(state: GameState): GameState {
   runAi(next)
   moveFleets(next)
   exploreArrivals(next)
+  refreshExplored(next)
   if (openEncounters(next)) {
     next.midTurn = true
     return next
@@ -162,6 +163,7 @@ function finishTurn(state: GameState): GameState {
   state.rngState = rng.state
   flushGnn(state)
   if (!state.pendingSpy && state.spyQueue.length > 0) state.pendingSpy = state.spyQueue.shift() ?? null
+  refreshExplored(state)
   checkVictory(state)
   pruneEvents(state)
   return state
@@ -237,6 +239,7 @@ export function acceptColonize(state: GameState, accept: boolean): GameState {
     starId: star.id,
   })
   next.selectedStarId = star.id
+  refreshExplored(next)
   return next
 }
 

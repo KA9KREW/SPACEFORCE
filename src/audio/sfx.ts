@@ -18,9 +18,12 @@ type SfxName =
   | 'stellarCharge'
   | 'stellarFire'
   | 'stellarBoom'
+  | 'launch'
+  | 'colonize'
 
 let ctx: AudioContext | null = null
 let muted = false
+let volume = 0.85
 
 function AudioContextCtor(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -60,8 +63,9 @@ export function unlockAudio() {
 
 function envGain(ac: AudioContext, duration: number, peak = 0.12) {
   const gain = ac.createGain()
+  const scaled = Math.max(0.0001, peak * volume)
   gain.gain.setValueAtTime(0.0001, ac.currentTime)
-  gain.gain.exponentialRampToValueAtTime(peak, ac.currentTime + 0.012)
+  gain.gain.exponentialRampToValueAtTime(scaled, ac.currentTime + 0.012)
   gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + duration)
   gain.connect(ac.destination)
   return gain
@@ -103,6 +107,14 @@ export function isMuted() {
   return muted
 }
 
+export function setSfxVolume(next: number) {
+  volume = Math.max(0, Math.min(1, next))
+}
+
+export function getSfxVolume() {
+  return volume
+}
+
 export function setMusicMuted(next: boolean) {
   setMusicMutedFlag(next)
 }
@@ -110,6 +122,8 @@ export function setMusicMuted(next: boolean) {
 export function isMusicMuted() {
   return musicMutedFlag()
 }
+
+export { setMusicVolume, getMusicVolume } from './music'
 
 export { setMusicMode } from './music'
 
@@ -191,6 +205,15 @@ export function playSfx(name: SfxName) {
       noiseBurst(0.7, 0.24, 80)
       tone(70, 0.6, 'triangle', 0.1, 32)
       tone(140, 0.4, 'sawtooth', 0.06, 40)
+      break
+    case 'launch':
+      tone(180, 0.22, 'sawtooth', 0.06, 420)
+      tone(90, 0.28, 'triangle', 0.05, 60)
+      break
+    case 'colonize':
+      tone(330, 0.14, 'sine', 0.07)
+      window.setTimeout(() => tone(440, 0.16, 'triangle', 0.06), 80)
+      window.setTimeout(() => tone(554, 0.22, 'sine', 0.07), 170)
       break
     default:
       break

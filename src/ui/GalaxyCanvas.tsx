@@ -12,6 +12,7 @@ type Props = {
   onHover: (starId: string | null) => void
   onClick: (hit: GalaxyHit) => void
   focusStarId?: string | null
+  zoomRef?: { current: ((direction: number) => void) | null }
 }
 
 export function GalaxyCanvas({
@@ -23,6 +24,7 @@ export function GalaxyCanvas({
   onHover,
   onClick,
   focusStarId,
+  zoomRef,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<GalaxyViewHandle | null>(null)
@@ -35,21 +37,28 @@ export function GalaxyCanvas({
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const view = createGalaxyView(
-      canvas,
-      (id) => hoverRef.current(id),
-      (hit) => clickRef.current(hit),
-      (next) => setLabels(next),
-    )
+    let view: GalaxyViewHandle | null = null
+    try {
+      view = createGalaxyView(
+        canvas,
+        (id) => hoverRef.current(id),
+        (hit) => clickRef.current(hit),
+        (next) => setLabels(next),
+      )
+    } catch {
+      view = null
+    }
     viewRef.current = view
-    const onResize = () => view.resize()
+    if (zoomRef) zoomRef.current = (direction) => view?.zoomBy(direction)
+    const onResize = () => view?.resize()
     window.addEventListener('resize', onResize)
     window.visualViewport?.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
       window.visualViewport?.removeEventListener('resize', onResize)
-      view.dispose()
+      view?.dispose()
       viewRef.current = null
+      if (zoomRef) zoomRef.current = null
     }
   }, [])
 

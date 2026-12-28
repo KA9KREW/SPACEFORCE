@@ -12,7 +12,7 @@ export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: 
     if (!active) return
     const occupant = battle.stacks.find((stack) => stack.x === x && stack.y === y && stackCount(stack) > 0 && !stack.retreated)
     if (mode === 'fire' && occupant && occupant.ownerId !== active.ownerId) {
-      playSfx('laser')
+      playSfx(occupant.designId === 'planet' ? 'bombard' : 'laser')
       dispatch({ type: 'combatFire', stackId: active.id, targetId: occupant.id })
       return
     }

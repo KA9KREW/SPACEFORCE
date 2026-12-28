@@ -129,7 +129,7 @@ export function DesignScreen({
         {empire.designs.map((design) => (
           <div key={design.id} className="design-card">
             <b>{design.name}</b> · {design.hull} · {design.cost} BC · warp {design.warp}
-            <button className="btn" onClick={() => onScrap(design.id)}>Scrap</button>
+            <button className="btn" disabled={empire.designs.length <= 1} onClick={() => onScrap(design.id)}>Scrap</button>
           </div>
         ))}
       </div>

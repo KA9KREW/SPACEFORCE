@@ -23,7 +23,13 @@ async function tryLoad(path: string): Promise<THREE.Group | null> {
   if (pending) return pending
   const job = (async () => {
     try {
-      const gltf = await loader.loadAsync(url)
+      const response = await fetch(url)
+      if (!response.ok) {
+        cache.set(url, null)
+        return null
+      }
+      const buffer = await response.arrayBuffer()
+      const gltf = await loader.parseAsync(buffer, url.slice(0, url.lastIndexOf('/') + 1))
       cache.set(url, gltf.scene)
       return gltf.scene
     } catch {
@@ -105,6 +111,47 @@ export async function loadHullMesh(hull: HullId, factionColor: string): Promise<
 
 export async function loadPlanetMesh(opts: PlanetMeshOptions): Promise<THREE.Group> {
   return createAaaPlanetMesh(opts)
+}
+
+export function mappedModelPaths(): string[] {
+  const paths = new Set<string>()
+  const walk = (value: unknown) => {
+    if (typeof value === 'string' && value.endsWith('.glb')) paths.add(value)
+    else if (value && typeof value === 'object') Object.values(value).forEach(walk)
+  }
+  walk(ASSETS.ships)
+  walk(ASSETS.factionShips)
+  walk(ASSETS.support)
+  walk(ASSETS.monsters)
+  walk(ASSETS.invaders)
+  return [...paths].filter((path) => !path.includes('/planets/') && !path.endsWith('/rift.glb'))
+}
+
+export async function loadMappedModel(path: string, factionColor: string, scale = 0.7): Promise<THREE.Group> {
+  const loaded = await tryLoad(path)
+  if (loaded) return normalizeLoadedHull(loaded, scale)
+  return proceduralShip(factionColor, scale)
+}
+
+export async function loadGuardianMesh(factionColor = '#f4c56a'): Promise<THREE.Group> {
+  const monsters = ASSETS.monsters as Record<string, string>
+  const path = monsters.guardian
+  if (path) {
+    const loaded = await tryLoad(path)
+    if (loaded) return normalizeLoadedHull(loaded, 1.35)
+  }
+  return proceduralShip(factionColor, 1.35)
+}
+
+export async function preloadMappedModels(): Promise<{ loaded: number; missing: string[] }> {
+  const missing: string[] = []
+  let loaded = 0
+  for (const path of mappedModelPaths()) {
+    const mesh = await tryLoad(path)
+    if (mesh) loaded += 1
+    else missing.push(path)
+  }
+  return { loaded, missing }
 }
 
 export function releaseAssetCache() {

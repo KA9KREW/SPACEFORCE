@@ -5,11 +5,11 @@ export function createNebula(): THREE.Group {
   const mat = new THREE.MeshBasicMaterial({
     color: 0x1a2a55,
     transparent: true,
-    opacity: 0.08,
+    opacity: 0.035,
     depthWrite: false,
   })
-  const cloud = new THREE.Mesh(new THREE.SphereGeometry(18, 16, 16), mat)
-  cloud.position.set(-8, -4, 6)
+  const cloud = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 16), mat)
+  cloud.position.set(-10, -6, 8)
   group.add(cloud)
   return group
 }

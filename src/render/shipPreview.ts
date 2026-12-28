@@ -14,7 +14,7 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 40)
-  camera.position.set(0, 0.25, 1.55)
+  camera.position.set(0.15, 0.35, 1.15)
   scene.add(new THREE.AmbientLight(0xffffff, 0.7))
   const key = new THREE.DirectionalLight(0xffffff, 1.1)
   key.position.set(2, 3, 4)

@@ -11,7 +11,7 @@ import {
   starById,
 } from '../sim'
 import type { GameState } from '../sim'
-import { loadHullMesh, loadPlanetMesh } from './assets'
+import { loadGuardianMesh, loadHullMesh, loadPlanetMesh } from './assets'
 import { applyPbrLighting } from './lighting'
 import type { StarLabel } from './labels'
 import { createNebula, tickNebula } from './nebula'
@@ -26,6 +26,7 @@ export type GalaxyViewHandle = {
   setState: (state: GameState | null, menuMode: boolean) => void
   setPreview: (fromStarId: string | null, destStarId: string | null, inRange: boolean) => void
   focusStar: (starId: string) => void
+  zoomBy: (direction: number) => void
   resize: () => void
   dispose: () => void
 }
@@ -80,6 +81,8 @@ export function createGalaxyView(
   let token = 0
   let preview: { from: string | null; dest: string | null; inRange: boolean } = { from: null, dest: null, inRange: true }
   const fleetPicks: THREE.Object3D[] = []
+  const lastFleetPos = new Map<string, THREE.Vector3>()
+  let arrivalShip: THREE.Group | null = null
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
   const clock = new THREE.Clock()
@@ -126,10 +129,25 @@ export function createGalaxyView(
       const colony = colonyAt(state, star.id)
       const color = STAR_COLOR_HEX[star.color]
       const glow = new THREE.Mesh(
-        new THREE.SphereGeometry(explored ? 0.28 : 0.2, 12, 12),
+        new THREE.SphereGeometry(explored ? 0.28 : 0.2, 16, 16),
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: explored ? 0.95 : 0.45 }),
       )
       group.add(glow)
+      const corona = new THREE.Mesh(
+        new THREE.SphereGeometry(explored ? 0.52 : 0.36, 16, 16),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: explored ? 0.22 : 0.1, depthWrite: false }),
+      )
+      corona.userData.corona = true
+      group.add(corona)
+      if (state.selectedStarId === star.id) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.78, 0.035, 8, 28),
+          new THREE.MeshBasicMaterial({ color: 0xf4c56a, transparent: true, opacity: 0.9 }),
+        )
+        ring.rotation.x = Math.PI / 2
+        ring.userData.selected = true
+        group.add(ring)
+      }
       const pick = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 8), new THREE.MeshBasicMaterial({ visible: false }))
       pick.userData.starId = star.id
       group.add(pick)
@@ -164,8 +182,16 @@ export function createGalaxyView(
   }
 
   function rebuildFleets() {
+    for (const child of fleetRoot.children) {
+      const fleet = child.userData.fleet as { id?: string } | undefined
+      if (fleet?.id) lastFleetPos.set(fleet.id, child.position.clone())
+    }
     clearAndDispose(fleetRoot)
     fleetPicks.length = 0
+    if (arrivalShip) {
+      galaxyRoot.remove(arrivalShip)
+      arrivalShip = null
+    }
     if (!state) return
     const current = token
     for (const fleet of state.fleets) {
@@ -192,13 +218,34 @@ export function createGalaxyView(
       const hull = (Object.entries(fleet.ships).find(([, n]) => n > 0)?.[0] ?? 'scout') as string
       const design = empire.designs.find((item) => item.id === hull)
       const hullId = design?.hull ?? 'small'
-      void loadHullMesh(hullId, empire.color).then((mesh) => {
+      const loader = hull === 'guardian' ? loadGuardianMesh(empire.color) : loadHullMesh(hullId, empire.color)
+      void loader.then((mesh) => {
         if (token !== current) return
         mesh.scale.multiplyScalar(0.55)
         group.add(mesh)
       })
       fleetRoot.add(group)
       group.userData.fleet = fleet
+      group.userData.target = group.position.clone()
+      const previous = lastFleetPos.get(fleet.id)
+      if (previous) group.position.copy(previous)
+      group.userData.bank = 0
+    }
+    if (state.pendingColonize) {
+      const star = starById(state, state.pendingColonize.starId)
+      if (star) {
+        const pos = starPos(star, state.width, state.height)
+        arrivalShip = new THREE.Group()
+        arrivalShip.position.set(pos.x, 1.6, pos.z)
+        arrivalShip.userData.arrival = { baseY: 1.6, starY: 0.2 }
+        galaxyRoot.add(arrivalShip)
+        const current = token
+        void loadHullMesh('colony', playerEmpire(state).color).then((mesh) => {
+          if (token !== current || !arrivalShip) return
+          mesh.scale.multiplyScalar(0.7)
+          arrivalShip.add(mesh)
+        })
+      }
     }
   }
 
@@ -296,13 +343,41 @@ export function createGalaxyView(
     tickNebula(nebula, t)
     for (const node of starNodes) {
       if (node.planet) tickAaaPlanet(node.planet, dt)
+      for (const child of node.group.children) {
+        if (child.userData.corona) {
+          const pulse = 1 + 0.06 * Math.sin(t * 2.2 + node.group.position.x)
+          child.scale.setScalar(pulse)
+        }
+        if (child.userData.selected) child.rotation.z += dt * 0.8
+      }
     }
     for (const child of fleetRoot.children) {
       const fleet = child.userData.fleet as { x: number; y: number; starId: string | null } | undefined
       if (fleet && state && !fleet.starId) {
-        child.position.set(fleet.x - state.width / 2, 0.25, fleet.y - state.height / 2)
+        child.userData.target = new THREE.Vector3(fleet.x - state.width / 2, 0.25, fleet.y - state.height / 2)
+      }
+      const target = child.userData.target as THREE.Vector3 | undefined
+      if (target) {
+        const before = child.position.clone()
+        child.position.lerp(target, 1 - Math.exp(-dt * 3.2))
+        const dx = child.position.x - before.x
+        child.userData.bank = THREE.MathUtils.lerp(child.userData.bank ?? 0, THREE.MathUtils.clamp(dx * 8, -0.45, 0.45), 0.12)
+        child.rotation.z = child.userData.bank
       }
       child.rotation.y += dt * 0.4
+    }
+    if (arrivalShip) {
+      const data = arrivalShip.userData.arrival as { baseY: number; starY: number }
+      arrivalShip.position.y = data.starY + (data.baseY - data.starY) * (0.5 + 0.5 * Math.cos(t * 1.4))
+      arrivalShip.rotation.y += dt * 0.7
+    }
+    if (state?.pendingColonize || state?.colonies.some((colony) => colony.justColonized)) {
+      for (const node of starNodes) {
+        const arriving = state.pendingColonize?.starId === node.id || state.colonies.some((colony) => colony.starId === node.id && colony.justColonized)
+        if (!arriving || !node.planet) continue
+        node.planet.position.y = 0.05 + Math.sin(t * 3) * 0.04
+        node.planet.rotation.y += dt * 0.4
+      }
     }
     const pulse = 0.55 + 0.45 * Math.sin(t * 6)
     for (const line of lineRoot.children) {
@@ -331,7 +406,8 @@ export function createGalaxyView(
         state.stars.length !== next.stars.length ||
         state.fleets.length !== next.fleets.length ||
         state.colonies.length !== next.colonies.length ||
-        state.selectedStarId !== next.selectedStarId
+        state.selectedStarId !== next.selectedStarId ||
+        state.pendingColonize?.starId !== next.pendingColonize?.starId
       state = next
       menuMode = menu
       if (changed) rebuild()
@@ -350,6 +426,12 @@ export function createGalaxyView(
       if (!star) return
       const pos = starPos(star, state.width, state.height)
       controls.target.copy(pos)
+    },
+    zoomBy(direction) {
+      const offset = camera.position.clone().sub(controls.target)
+      const dist = offset.length()
+      const next = THREE.MathUtils.clamp(dist * (direction > 0 ? 0.86 : 1.16), controls.minDistance, controls.maxDistance)
+      camera.position.copy(controls.target).add(offset.normalize().multiplyScalar(next))
     },
     resize,
     dispose() {

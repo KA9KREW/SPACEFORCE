@@ -179,6 +179,7 @@ export function applyCommand(state: GameState, command: Command): GameState {
       if (!empire) return next
       const design = empire.designs.find((item) => item.id === command.designId)
       if (!design) return next
+      if (empire.designs.length <= 1) return next
       let refund = 0
       for (const fleet of next.fleets) {
         if (fleet.ownerId !== empire.id) continue

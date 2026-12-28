@@ -277,6 +277,65 @@ assert(soak.colonies.some((colony) => colony.ownerId !== soak.playerId) || soak.
 assert(soak.version === 3, 'save schema is v3')
 assert(soak.stars.some((star) => star.name === 'Aethelgard'), 'ancient homeworld is placed')
 
+const soakSeeds = [11, 42, 99, 1234, 7777]
+let contactedSeeds = 0
+let spySeeds = 0
+let battleSeeds = 0
+let designedSeeds = 0
+for (const seed of soakSeeds) {
+  let campaign = createGame({
+    seed,
+    galaxySize: 'medium',
+    difficulty: 'average',
+    opponents: 3,
+    raceId: 'terran',
+    color: '#f4f0e4',
+    leaderName: 'Chancellor',
+    homeworldName: 'Terra',
+  })
+  const startAiColonies = campaign.colonies.filter((colony) => colony.ownerId !== campaign.playerId).length
+  const startAiKnown = campaign.empires.filter((empire) => !empire.isPlayer).map((empire) => empire.tech.known.length)
+  let battles = 0
+  for (let turn = 0; turn < 200; turn += 1) {
+    campaign = clearBlocks(campaign)
+    if (campaign.winnerId) break
+    const playerHome = campaign.colonies.find((colony) => colony.ownerId === campaign.playerId)
+    if (playerHome) {
+      campaign = applyCommand(campaign, { type: 'setSlider', starId: playerHome.starId, slider: 'ship', value: 35 })
+      campaign = applyCommand(campaign, { type: 'setBuildDesign', starId: playerHome.starId, designId: turn % 6 === 0 ? 'colony' : 'scout' })
+    }
+    const fleet = campaign.fleets.find((item) => item.ownerId === campaign.playerId && item.starId && ((item.ships.scout ?? 0) > 0 || (item.ships.colony ?? 0) > 0))
+    if (fleet?.starId) {
+      const dest = campaign.stars.find((star) => !campaign.empires[0]!.explored.includes(star.id) && star.planet)
+      if (dest) {
+        const ships = (fleet.ships.colony ?? 0) > 0 && turn % 6 === 0 ? { colony: 1 } : { scout: 1 }
+        campaign = applyCommand(campaign, { type: 'sendFleet', fleetId: fleet.id, destStarId: dest.id, ships })
+      }
+    }
+    campaign = applyCommand(campaign, { type: 'endTurn' })
+    if (campaign.pendingBattle) battles += 1
+    campaign = clearBlocks(campaign)
+    invariants(campaign, `seed ${seed} turn ${turn + 1}`)
+  }
+  const ai = campaign.empires.filter((empire) => !empire.isPlayer)
+  const aiColonies = campaign.colonies.filter((colony) => colony.ownerId !== campaign.playerId).length
+  assert(campaign.winnerId || campaign.turn >= 200, `seed ${seed} reached a valid end state`)
+  assert(aiColonies > startAiColonies, `seed ${seed} AI empires expanded`)
+  assert(ai.some((empire) => empire.designs.length > 3), `seed ${seed} AI designed upgraded ships`)
+  assert(ai.every((empire, index) => empire.tech.known.length > startAiKnown[index]!), `seed ${seed} AI researched technology`)
+  if (ai.some((empire) => empire.designs.length > 3)) designedSeeds += 1
+  if (Object.values(campaign.links).some((link) => link.contacted)) contactedSeeds += 1
+  if (Object.values(campaign.links).some((link) => link.spies > 0 || link.spySpend > 0)) spySeeds += 1
+  if (battles > 0) battleSeeds += 1
+  const living = campaign.empires.filter((empire) => campaign.colonies.some((colony) => colony.ownerId === empire.id))
+  assert(living.length >= 1, `seed ${seed} still has a living empire`)
+  if (campaign.winnerId) assert(campaign.victoryKind, `seed ${seed} victory kind is set`)
+}
+assert(designedSeeds === soakSeeds.length, 'every seed produced upgraded AI designs')
+assert(contactedSeeds >= 3, `diplomacy contact occurred on ${contactedSeeds} seeds`)
+assert(spySeeds >= 3, `spying occurred on ${spySeeds} seeds`)
+assert(battleSeeds >= 1, `combat occurred on ${battleSeeds} seeds`)
+
 const diplo = createGame({ seed: 21, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'terran', color: '#3aa0ff', leaderName: 'Chancellor', homeworldName: 'Terra' })
 const rival = diplo.empires[1]!
 const rivalHome = diplo.colonies.find((colony) => colony.ownerId === rival.id)!
@@ -356,4 +415,4 @@ assert(campaignScore(gnnGame) > 0, 'campaign score is positive')
 declareWar(gnnGame, gnnGame.playerId, gnnGame.empires[1]!.id)
 assert(getLink(gnnGame, gnnGame.playerId, gnnGame.empires[1]!.id).treaty === 'war', 'declare war sets war treaty')
 
-console.log('MOO1 unit + 100-turn soak tests passed')
+console.log('MOO1 unit + 200-turn multi-seed soak tests passed')

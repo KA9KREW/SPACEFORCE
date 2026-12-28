@@ -25,7 +25,7 @@ import { starterDesigns } from './design'
 import { emptyLink, linkKey } from './diplomacy'
 import { placeAncientHome } from './orion'
 import { rollTechTree } from './research'
-import { dist } from './query'
+import { dist, refreshExplored } from './query'
 import { Rng } from './rng'
 import type { Colony, DiploLink, Empire, Fleet, GameState, NewGameOptions, Planet, Star } from './types'
 import type { Personality } from '../data'
@@ -140,6 +140,23 @@ function pickHomeStars(rng: Rng, stars: Star[], count: number, width: number, he
   return homes
 }
 
+function ensureColonizableNeighbor(stars: Star[], home: Star): void {
+  const neighbors = stars
+    .filter((star) => star.id !== home.id && dist(home, star) <= 3.05)
+    .sort((a, b) => dist(home, a) - dist(home, b))
+  const ready = neighbors.find((star) => star.planet && !ENVIRONMENT_DEFS[star.planet.environment].hostile && !star.orion)
+  if (ready) return
+  const target = neighbors.find((star) => !star.orion) ?? stars.filter((star) => star.id !== home.id).sort((a, b) => dist(home, a) - dist(home, b))[0]
+  if (!target) return
+  target.planet = {
+    environment: 'arid',
+    maxPop: 60,
+    baseMaxPop: 60,
+    special: 'none',
+    fertile: false,
+  }
+}
+
 function pickPersonality(rng: Rng, raceId: RaceId): Personality {
   const weights = RACE_PERSONALITY_WEIGHTS[raceId]
   const entries = PERSONALITIES.map((id) => ({ id, w: weights[id] ?? 1 }))
@@ -199,6 +216,7 @@ export function generateGame(options: NewGameOptions): GameState {
     star.color = 'yellow'
     star.planet = makePlanet(rng, 'yellow', false, true)
     star.name = index === 0 ? HOME_STAR_NAME : star.name
+    ensureColonizableNeighbor(stars, star)
     const colony = foundColony({ stars, colonies }, star.id, empire.id, empire.homeworldName)
     colony.pop = 50
     colony.factories = 30
@@ -283,6 +301,7 @@ export function generateGame(options: NewGameOptions): GameState {
     comet: null,
   }
   placeAncientHome(state, rng)
+  refreshExplored(state)
   state.rngState = rng.state
   return state
 }

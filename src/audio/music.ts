@@ -6,6 +6,7 @@ let galaxyBus: GainNode | null = null
 let combatBus: GainNode | null = null
 let started = false
 let muted = false
+let volume = 0.9
 let mode: MusicMode = 'galaxy'
 let timer = 0
 let nextGalaxy = 0
@@ -129,7 +130,7 @@ export function startMusic(ac: AudioContext) {
   if (started) return
   started = true
   master = ac.createGain()
-  master.gain.value = muted ? 0 : 0.9
+  master.gain.value = muted ? 0 : volume
   master.connect(ac.destination)
   galaxyBus = ac.createGain()
   combatBus = ac.createGain()
@@ -147,12 +148,24 @@ export function setMusicMuted(next: boolean) {
   muted = next
   if (master && ctx) {
     master.gain.cancelScheduledValues(ctx.currentTime)
-    master.gain.setTargetAtTime(next ? 0 : 0.9, ctx.currentTime, 0.12)
+    master.gain.setTargetAtTime(next ? 0 : volume, ctx.currentTime, 0.12)
   }
 }
 
 export function isMusicMuted() {
   return muted
+}
+
+export function setMusicVolume(next: number) {
+  volume = Math.max(0, Math.min(1, next))
+  if (master && ctx && !muted) {
+    master.gain.cancelScheduledValues(ctx.currentTime)
+    master.gain.setTargetAtTime(volume, ctx.currentTime, 0.08)
+  }
+}
+
+export function getMusicVolume() {
+  return volume
 }
 
 export function setMusicMode(next: MusicMode) {

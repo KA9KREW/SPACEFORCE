@@ -9,16 +9,21 @@ export function ShipPreview3D({ hull, color }: { hull: HullId; color: string }) 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const view = createShipPreview(canvas)
+    let view: ShipPreviewHandle | null = null
+    try {
+      view = createShipPreview(canvas)
+    } catch {
+      view = null
+    }
     viewRef.current = view
-    const onResize = () => view.resize()
+    const onResize = () => view?.resize()
     const observer = new ResizeObserver(onResize)
     observer.observe(canvas)
     window.addEventListener('resize', onResize)
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', onResize)
-      view.dispose()
+      view?.dispose()
       viewRef.current = null
     }
   }, [])

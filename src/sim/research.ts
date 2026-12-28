@@ -101,8 +101,17 @@ export function rollTechTree(rng: Rng, empire: Empire): void {
       }
       for (const tech of picked) tree.push(tech.id)
     }
-    if (hasGuarantee(tree, 'planetShield') && hasGuarantee(tree, 'robotic') && hasGuarantee(tree, 'missile') && hasGuarantee(tree, 'fuel')) break
+    if (
+      hasGuarantee(tree, 'planetShield') &&
+      hasGuarantee(tree, 'robotic') &&
+      hasGuarantee(tree, 'missile') &&
+      hasGuarantee(tree, 'fuel') &&
+      tree.some((id) => id === 'fuel-6' || id === 'fuel-7' || id === 'fuel-8')
+    ) {
+      break
+    }
   }
+  if (!tree.some((id) => id === 'fuel-6' || id === 'fuel-7' || id === 'fuel-8')) tree.push('fuel-6')
   empire.tech.tree = tree
   ensureProjects(empire)
 }

@@ -535,7 +535,7 @@ export function runAiDiplomacy(state: GameState, rng: Rng): void {
         (ai.personality === 'aggressive' || ai.personality === 'ruthless' || ai.objective === 'militarist') &&
         myPower > theirPower * 1.3 &&
         link.relations < 0 &&
-        rng.chance(0.08)
+        rng.chance(state.turn > 70 ? 0.16 : 0.08)
       if (wantsWar) {
         if (other.isPlayer && !state.pendingAudience) {
           state.pendingAudience = { fromId: ai.id, toId: other.id, kind: 'war', text: `${ai.leaderName} declares war on your empire!` }

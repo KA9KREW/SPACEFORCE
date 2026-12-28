@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BANNER_COLORS,
   DIFFICULTIES,
@@ -10,7 +10,19 @@ import {
   type GalaxySize,
   type RaceId,
 } from './data'
-import { playSfx, setMuted, unlockAudio, isMuted } from './audio/sfx'
+import {
+  getMusicVolume,
+  getSfxVolume,
+  isMusicMuted,
+  isMuted,
+  playSfx,
+  setMusicMode,
+  setMusicMuted,
+  setMusicVolume,
+  setMuted,
+  setSfxVolume,
+  unlockAudio,
+} from './audio/sfx'
 import {
   SAVE_KEY,
   SLIDER_IDS,
@@ -45,7 +57,8 @@ import { PlanetPreview } from './ui/PlanetPreview'
 import { InstallPrompt } from './ui/InstallPrompt'
 import { AudiencePanel, RacesScreen } from './ui/RacesScreen'
 import { CouncilModal, CouncilVerdictModal, GnnModal, SpyModals, VictoryScreen } from './ui/CampaignModals'
-import { enterImmersive, isTouchDevice } from './ui/fullscreen'
+import { enterImmersive, isTouchDevice, toggleFullscreen } from './ui/fullscreen'
+import { HelpOverlay, helpScreenFor } from './ui/HelpOverlay'
 import type { GalaxyHit } from './render/galaxyView'
 
 type Screen = 'menu' | 'setup' | 'game'
@@ -72,6 +85,11 @@ export default function App() {
   const [sendCounts, setSendCounts] = useState<Record<string, number>>({})
   const [mapMode, setMapMode] = useState<'colonies' | 'environments' | 'minerals'>('colonies')
   const [audioOn, setAudioOn] = useState(() => !isMuted())
+  const [musicOn, setMusicOn] = useState(() => !isMusicMuted())
+  const [sfxVol, setSfxVol] = useState(() => getSfxVolume())
+  const [musicVol, setMusicVol] = useState(() => getMusicVolume())
+  const [helpOpen, setHelpOpen] = useState(false)
+  const galaxyZoom = useRef<((direction: number) => void) | null>(null)
   const [setup, setSetup] = useState({
     galaxySize: 'medium' as GalaxySize,
     difficulty: 'average' as Difficulty,
@@ -87,8 +105,21 @@ export default function App() {
   }
 
   useEffect(() => {
+    const typing = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      return Boolean(target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.isContentEditable))
+    }
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'F1') {
+        event.preventDefault()
+        setHelpOpen((open) => !open)
+        return
+      }
       if (event.key === 'Escape') {
+        if (helpOpen) {
+          setHelpOpen(false)
+          return
+        }
         if (state?.pendingColonize || state?.pendingBattle || state?.pendingBombard || state?.pendingInvasion) return
         if (state?.pendingTech) {
           dispatch({ type: 'ackTech' })
@@ -102,23 +133,73 @@ export default function App() {
           dispatch({ type: 'ackSpy' })
           return
         }
+        if (state?.pendingSteal || state?.pendingSabotage) {
+          dispatch({ type: 'skipCovert' })
+          return
+        }
         if (state?.pendingAudience) {
           dispatch({ type: state.pendingAudience.fromId === state.playerId || state.pendingAudience.kind === 'greeting' ? 'closeAudience' : 'answerAudience', accept: false })
           return
         }
         if (state?.pendingCouncil || state?.pendingCouncilVerdict || state?.winnerId) return
-        setOverlay(null)
+        if (overlay) {
+          setOverlay(null)
+          return
+        }
         setPreviewDest(null)
         setSelectedFleetId(null)
+        return
+      }
+      if (typing(event)) return
+      if ((event.key === '+' || event.key === '=' || event.key === '-' || event.key === '_') && screen === 'game' && !state?.pendingBattle) {
+        event.preventDefault()
+        galaxyZoom.current?.(event.key === '-' || event.key === '_' ? -1 : 1)
+        return
+      }
+      if ((event.key === 'Enter' || event.key === ' ') && screen === 'game' && !overlay && !helpOpen) {
+        if (
+          state?.pendingColonize ||
+          state?.pendingBattle ||
+          state?.pendingBombard ||
+          state?.pendingInvasion ||
+          state?.pendingTech ||
+          state?.pendingAudience ||
+          state?.pendingCouncil ||
+          state?.pendingCouncilVerdict ||
+          state?.pendingGnn ||
+          state?.pendingSpy ||
+          state?.pendingSabotage ||
+          state?.pendingSteal ||
+          state?.winnerId
+        ) {
+          return
+        }
+        event.preventDefault()
+        playSfx('turn')
+        setSelectedFleetId(null)
+        setPreviewDest(null)
+        dispatch({ type: 'endTurn' })
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state?.pendingColonize, state?.pendingBattle, state?.pendingBombard, state?.pendingInvasion, state?.pendingTech])
+  }, [helpOpen, overlay, screen, state])
 
   useEffect(() => {
     if (state?.pendingColonize) setOverlay('colonize')
-  }, [state?.pendingColonize, overlay])
+  }, [state?.pendingColonize])
+
+  useEffect(() => {
+    setMusicMode(state?.pendingBattle ? 'combat' : 'galaxy')
+  }, [state?.pendingBattle])
+
+  useEffect(() => {
+    if (state?.pendingTech) playSfx('research')
+  }, [state?.pendingTech?.id])
+
+  useEffect(() => {
+    if (state?.pendingGnn) playSfx('gnn')
+  }, [state?.pendingGnn?.title])
 
   const selectedStar = state ? starById(state, state.selectedStarId) : undefined
   const selectedColony = state && selectedStar ? colonyAt(state, selectedStar.id) : undefined
@@ -157,6 +238,7 @@ export default function App() {
   const loadGame = () => {
     const saved = loadSave()
     if (!saved) return
+    unlockAudio()
     setState(saved)
     setScreen('game')
     setOverlay(null)
@@ -207,6 +289,7 @@ export default function App() {
             <button className="btn" disabled={!hasSave} onClick={loadGame}>Load</button>
           </div>
         </div>
+        {helpOpen && <HelpOverlay screen="menu" onClose={() => setHelpOpen(false)} />}
         <InstallPrompt />
       </div>
     )
@@ -270,6 +353,7 @@ export default function App() {
           </div>
           <button className="btn primary wide" onClick={startGame}>Begin Campaign</button>
         </div>
+        {helpOpen && <HelpOverlay screen="setup" onClose={() => setHelpOpen(false)} />}
       </div>
     )
   }
@@ -280,6 +364,7 @@ export default function App() {
     return (
       <div className="app combat-app">
         <CombatScreen state={state} dispatch={dispatch} />
+        {helpOpen && <HelpOverlay screen="combat" onClose={() => setHelpOpen(false)} />}
       </div>
     )
   }
@@ -300,6 +385,7 @@ export default function App() {
           onHover={setHoverStarId}
           onClick={onGalaxyClick}
           focusStarId={state.selectedStarId}
+          zoomRef={galaxyZoom}
         />
         <div className="side-panel">
           {showFleetPanel && selectedFleet ? (
@@ -315,6 +401,7 @@ export default function App() {
               }}
               onAccept={() => {
                 if (!previewDest || previewDest === selectedFleet.starId) return
+                playSfx('launch')
                 dispatch({ type: 'sendFleet', fleetId: selectedFleet.id, destStarId: previewDest, ships: { ...selectedFleet.ships, ...sendCounts } })
                 setSelectedFleetId(null)
                 setPreviewDest(null)
@@ -370,7 +457,16 @@ export default function App() {
             <button className="btn" onClick={saveGame}>Save</button>
             <button className="btn" onClick={loadGame}>Load</button>
             <button className="btn" onClick={() => { setScreen('setup'); setOverlay(null) }}>New Game</button>
-            <button className="btn" onClick={() => { const next = !audioOn; setAudioOn(next); setMuted(!next); unlockAudio() }}>{audioOn ? 'Audio On' : 'Audio Off'}</button>
+            <button className="btn" data-testid="music-toggle" onClick={() => { const next = !musicOn; setMusicOn(next); setMusicMuted(!next); unlockAudio() }}>{musicOn ? 'Music On' : 'Music Off'}</button>
+            <label className="audio-row">Music volume
+              <input data-testid="music-volume" type="range" min={0} max={100} value={Math.round(musicVol * 100)} onChange={(e) => { const next = Number(e.target.value) / 100; setMusicVol(next); setMusicVolume(next); unlockAudio() }} />
+            </label>
+            <button className="btn" data-testid="sfx-toggle" onClick={() => { const next = !audioOn; setAudioOn(next); setMuted(!next); unlockAudio() }}>{audioOn ? 'SFX On' : 'SFX Off'}</button>
+            <label className="audio-row">SFX volume
+              <input data-testid="sfx-volume" type="range" min={0} max={100} value={Math.round(sfxVol * 100)} onChange={(e) => { const next = Number(e.target.value) / 100; setSfxVol(next); setSfxVolume(next); unlockAudio() }} />
+            </label>
+            <button className="btn" data-testid="fullscreen-toggle" onClick={() => { void toggleFullscreen() }}>Fullscreen</button>
+            <button className="btn" onClick={() => setHelpOpen(true)}>Quick Help (F1)</button>
           </div>
         </Modal>
       )}
@@ -554,12 +650,18 @@ export default function App() {
             <div>
               <p>A colony ship has arrived at {starById(state, state.pendingColonize.starId)?.name}.</p>
               <div className="row">
-                <button className="btn primary" onClick={() => { dispatch({ type: 'colonize', accept: true }); setOverlay(null) }}>Found Colony</button>
+                <button className="btn primary" onClick={() => { playSfx('colonize'); dispatch({ type: 'colonize', accept: true }); setOverlay(null) }}>Found Colony</button>
                 <button className="btn" onClick={() => { dispatch({ type: 'colonize', accept: false }); setOverlay(null) }}>Leave</button>
               </div>
             </div>
           </div>
         </Modal>
+      )}
+      {helpOpen && (
+        <HelpOverlay
+          screen={helpScreenFor({ screen, overlay, combat: Boolean(state.pendingBattle), fleet: showFleetPanel })}
+          onClose={() => setHelpOpen(false)}
+        />
       )}
       <InstallPrompt enabled={screen === 'game'} />
     </div>
