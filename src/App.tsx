@@ -6,7 +6,6 @@ import {
   GALAXY_SIZES,
   RACES,
   SPECIAL_LABEL,
-  TECH_FIELDS,
   type Difficulty,
   type GalaxySize,
   type RaceId,
@@ -25,6 +24,7 @@ import {
   deserializeGame,
   empireById,
   empireGross,
+  factoryCost,
   fleetsAt,
   nearestColonyDistance,
   playerEmpire,
@@ -38,6 +38,9 @@ import {
   type SliderId,
 } from './sim'
 import { GalaxyCanvas } from './ui/GalaxyCanvas'
+import { TechScreen } from './ui/TechScreen'
+import { DesignScreen } from './ui/DesignScreen'
+import { CombatScreen } from './ui/CombatScreen'
 import { PlanetPreview } from './ui/PlanetPreview'
 import { InstallPrompt } from './ui/InstallPrompt'
 import { enterImmersive, isTouchDevice } from './ui/fullscreen'
@@ -84,7 +87,11 @@ export default function App() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (state?.pendingColonize) return
+        if (state?.pendingColonize || state?.pendingBattle || state?.pendingBombard || state?.pendingInvasion) return
+        if (state?.pendingTech) {
+          dispatch({ type: 'ackTech' })
+          return
+        }
         setOverlay(null)
         setPreviewDest(null)
         setSelectedFleetId(null)
@@ -92,7 +99,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state?.pendingColonize])
+  }, [state?.pendingColonize, state?.pendingBattle, state?.pendingBombard, state?.pendingInvasion, state?.pendingTech])
 
   useEffect(() => {
     if (state?.pendingColonize) setOverlay('colonize')
@@ -254,6 +261,14 @@ export default function App() {
 
   if (!state || !player) return null
 
+  if (state.pendingBattle) {
+    return (
+      <div className="app combat-app">
+        <CombatScreen state={state} dispatch={dispatch} />
+      </div>
+    )
+  }
+
   const showFleetPanel = Boolean(selectedFleetId && selectedFleet)
   const friendlyColony = selectedColony && selectedColony.ownerId === player.id ? selectedColony : null
   const budget = friendlyColony ? productionBudget(state, friendlyColony) : 0
@@ -345,16 +360,12 @@ export default function App() {
         </Modal>
       )}
       {overlay === 'design' && (
-        <Modal title="Ship Design" onClose={() => setOverlay(null)}>
-          <p className="muted">Interactive designer arrives in Milestone 2. Starting designs:</p>
-          {player.designs.map((design) => (
-            <div key={design.id} className="design-card">
-              <b>{design.name}</b> · {design.hull} · {design.cost} BC · warp {design.warp} · range +{design.rangeBonus}
-              <div className="muted">Slots: computer {design.computer} / shield {design.shield} / ECM {design.ecm} / armor {design.armor} / engine {design.engine} / maneuver {design.maneuver}</div>
-              <div className="muted">Specials: {design.specials.join(', ') || 'none'}</div>
-            </div>
-          ))}
-        </Modal>
+        <DesignScreen
+          state={state}
+          onClose={() => setOverlay(null)}
+          onSave={(draft) => dispatch({ type: 'saveDesign', draft })}
+          onScrap={(designId) => dispatch({ type: 'scrapDesign', designId })}
+        />
       )}
       {overlay === 'races' && (
         <Modal title="Races" onClose={() => setOverlay(null)}>
@@ -370,15 +381,46 @@ export default function App() {
         </Modal>
       )}
       {overlay === 'tech' && (
-        <Modal title="Technology" onClose={() => setOverlay(null)}>
-          <p className="muted">Interactive research allocation arrives in Milestone 2. Current levels:</p>
-          {TECH_FIELDS.map((field) => (
-            <div key={field.id} className="row-line">
-              <b>{field.name}</b>
-              <span>Level {player.tech[field.id]}</span>
-              <span>{Math.floor(player.tech.research[field.id])} RP</span>
+        <TechScreen
+          state={state}
+          onClose={() => setOverlay(null)}
+          onSlider={(field, value) => dispatch({ type: 'setResearchSlider', field, value })}
+          onLock={(field) => dispatch({ type: 'toggleResearchLock', field })}
+          onEqual={() => dispatch({ type: 'equalizeResearch' })}
+          onProject={(field, techId) => dispatch({ type: 'setProject', field, techId })}
+        />
+      )}
+      {state.pendingTech && (
+        <Modal title="Breakthrough" onClose={() => dispatch({ type: 'ackTech' })} locked>
+          <p><b>{state.pendingTech.name}</b></p>
+          <p className="muted">{state.pendingTech.field}</p>
+          <button className="btn primary" onClick={() => dispatch({ type: 'ackTech' })}>OK</button>
+        </Modal>
+      )}
+      {state.pendingBombard && (
+        <Modal title="Orbital bombardment" onClose={() => undefined} locked>
+          <p>Your fleet holds orbit over {starById(state, state.pendingBombard.starId)?.name}. Bombard the colony?</p>
+          <div className="row">
+            <button className="btn primary" onClick={() => dispatch({ type: 'bombard', accept: true })}>Bomb</button>
+            <button className="btn" onClick={() => dispatch({ type: 'bombard', accept: false })}>Hold</button>
+          </div>
+        </Modal>
+      )}
+      {state.pendingInvasion && (
+        <Modal title="Ground assault" onClose={() => dispatch({ type: 'ackInvasion' })} locked>
+          <div className="assault" data-testid="invasion-panel">
+            <div>
+              <b>Attacker</b>
+              <p>{state.pendingInvasion.attackerTroops} → {state.pendingInvasion.attackerLeft}</p>
             </div>
-          ))}
+            <div>
+              <b>Defender</b>
+              <p>{state.pendingInvasion.defenderTroops} → {state.pendingInvasion.defenderLeft}</p>
+            </div>
+          </div>
+          <p>{state.pendingInvasion.captured ? 'Colony captured.' : 'The assault failed.'}</p>
+          {state.pendingInvasion.salvage.length > 0 && <p>Salvaged: {state.pendingInvasion.salvage.join(', ')}</p>}
+          <button className="btn primary" onClick={() => dispatch({ type: 'ackInvasion' })}>Continue</button>
         </Modal>
       )}
       {overlay === 'planets' && (
@@ -479,9 +521,9 @@ export default function App() {
       )}
       {overlay === 'trans' && friendlyColony && (
         <Modal title="Transport population" onClose={() => setOverlay(null)}>
-          {state.colonies.filter((c) => c.ownerId === player.id && c.starId !== friendlyColony.starId).map((colony) => (
+          {state.colonies.filter((c) => c.starId !== friendlyColony.starId).map((colony) => (
             <button key={colony.starId} className="btn" onClick={() => { dispatch({ type: 'sendTransports', fromStarId: friendlyColony.starId, toStarId: colony.starId, pop: 5 }); setOverlay(null) }}>
-              Send 5 to {colony.name}
+              Send 5 to {colony.name}{colony.ownerId === player.id ? '' : ' (invade)'}
             </button>
           ))}
         </Modal>
@@ -591,7 +633,7 @@ function previewSlider(state: GameState, starId: string, slider: SliderId, budge
     return `${turns}t`
   }
   if (slider === 'def') return `${Math.floor(spend / 100)}b`
-  if (slider === 'ind') return `${Math.floor(spend / 10)}f`
+  if (slider === 'ind') return `${Math.floor(spend / Math.max(1, factoryCost(playerEmpire(state))))}f`
   if (slider === 'eco') return `clean`
   return `${Math.floor(spend)} RP`
 }
@@ -625,20 +667,21 @@ function FleetPanel({
   return (
     <div className="fleet-panel">
       <h3>Fleet Deployment</h3>
-      {empire.designs.map((design) => {
-        const have = fleet.ships[design.id] ?? 0
-        if (have <= 0 && (counts[design.id] ?? 0) <= 0) return null
-        const send = counts[design.id] ?? have
+      {[...empire.designs.map((design) => design.id), 'transport'].map((designId) => {
+        const design = empire.designs.find((item) => item.id === designId)
+        const have = fleet.ships[designId] ?? 0
+        if (have <= 0 && (counts[designId] ?? 0) <= 0) return null
+        const send = counts[designId] ?? have
         return (
-          <div key={design.id} className="fleet-row">
-            <b>{design.name}</b>
+          <div key={designId} className="fleet-row">
+            <b>{design?.name ?? 'Transport'}</b>
             <span>{have}</span>
             <div className="row">
-              <button className="btn" onClick={() => onCounts({ ...counts, [design.id]: 0 })}>«</button>
-              <button className="btn" onClick={() => onCounts({ ...counts, [design.id]: Math.max(0, send - 1) })}>‹</button>
+              <button className="btn" onClick={() => onCounts({ ...counts, [designId]: 0 })}>«</button>
+              <button className="btn" onClick={() => onCounts({ ...counts, [designId]: Math.max(0, send - 1) })}>‹</button>
               <b>{send}</b>
-              <button className="btn" onClick={() => onCounts({ ...counts, [design.id]: Math.min(have, send + 1) })}>›</button>
-              <button className="btn" onClick={() => onCounts({ ...counts, [design.id]: have })}>»</button>
+              <button className="btn" onClick={() => onCounts({ ...counts, [designId]: Math.min(have, send + 1) })}>›</button>
+              <button className="btn" onClick={() => onCounts({ ...counts, [designId]: have })}>»</button>
             </div>
           </div>
         )

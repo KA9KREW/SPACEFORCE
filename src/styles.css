@@ -161,6 +161,43 @@ button { cursor: pointer; }
   width: min(280px, calc(100% - 1rem));
 }
 
+.full-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: #0b1220;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 0.4rem;
+  gap: 0.3rem;
+  overflow: hidden;
+}
+.full-head { display: flex; gap: 0.4rem; align-items: center; }
+.full-head h2 { margin: 0; font-size: 1rem; }
+.tech-grid { display: grid; gap: 0.25rem; align-content: start; min-height: 0; }
+.tech-row { display: grid; grid-template-columns: 24px 92px 1fr 36px 42px 42px minmax(90px, 1.2fr); gap: 0.25rem; align-items: center; font-size: 0.86rem; }
+.tech-row select, .design-slots input { background: #0c1424; border: 1px solid var(--line); border-radius: 4px; min-width: 0; }
+.tech-note { margin: 0; font-size: 0.78rem; }
+.design-screen { grid-template-rows: auto 1fr auto; }
+.design-body { display: grid; grid-template-columns: 1fr minmax(150px, 220px); gap: 0.4rem; min-height: 0; overflow: hidden; }
+.design-slots { display: grid; gap: 0.15rem; align-content: start; overflow: hidden; font-size: 0.82rem; }
+.design-side { display: grid; gap: 0.15rem; align-content: start; }
+.ship-preview { width: 100%; height: 140px; display: block; background: #050814; border-radius: 8px; }
+.slot-row { display: grid; grid-template-columns: 72px 1fr auto auto auto; gap: 0.2rem; align-items: center; }
+.design-list { display: flex; gap: 0.3rem; overflow: hidden; }
+.design-list .design-card { margin: 0; display: flex; gap: 0.3rem; align-items: center; font-size: 0.78rem; }
+.good { color: var(--good); margin: 0; }
+.bad { color: var(--bad); margin: 0; }
+.combat-app { height: 100%; overflow: hidden; }
+.combat-root { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+.combat-top { display: flex; gap: 0.6rem; padding: 0.2rem 0.4rem; font-size: 0.82rem; overflow: hidden; white-space: nowrap; }
+.combat-stage { position: relative; min-height: 0; }
+.combat-canvas { width: 100%; height: 100%; display: block; }
+.combat-labels { position: absolute; inset: 0; pointer-events: none; }
+.stack-badge { position: absolute; transform: translate(-50%, -120%); font-weight: 700; text-shadow: 0 1px 2px #000; }
+.combat-actions { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.2rem; padding: 0.2rem; }
+.assault { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+
 @media (max-width: 960px), (max-height: 520px) {
   .play-main { grid-template-columns: 1fr minmax(210px, 248px); }
   .setup-grid, .race-grid { grid-template-columns: repeat(2, 1fr); }
@@ -180,4 +217,17 @@ button { cursor: pointer; }
   .fleet-row { font-size: 0.8rem; }
   .fleet-row .btn { padding: 0.1rem 0.28rem; min-width: 22px; }
   .planet-modal { grid-template-columns: 120px 1fr; }
+  .tech-row { grid-template-columns: 18px 72px 1fr 28px 32px 32px minmax(70px, 1fr); font-size: 0.72rem; }
+  .ship-preview { height: 88px; }
+  .design-body { grid-template-columns: 1fr 120px; }
+  .slot-row { grid-template-columns: 58px 1fr auto auto auto; font-size: 0.72rem; }
+  .combat-actions .btn { min-height: 28px; padding: 0.1rem; font-size: 0.75rem; }
+  .design-slots { font-size: 0.66rem; gap: 0; }
+  .slot-row { min-height: 15px; }
+  .slot-row .btn { padding: 0 0.25rem; min-height: 16px; }
+  .design-list { max-height: 26px; }
+  .design-side .stat-row { font-size: 0.66rem; }
+  .design-side .btn { padding: 0.1rem 0.3rem; }
+  .ship-preview { height: 58px; }
+  .full-panel { padding: 0.2rem; gap: 0.15rem; }
 }

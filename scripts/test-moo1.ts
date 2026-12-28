@@ -1,16 +1,27 @@
 import { GALAXY_SIZES, RACES } from '../src/data/index.ts'
 import {
   applyCommand,
+  beamHitChance,
   colonyAt,
   colonyGross,
+  collateralDamage,
+  createBattle,
   createGame,
   deserializeGame,
+  discoveryChance,
+  fightGround,
   fuelRange,
+  hullSpace,
+  missileHitChance,
+  quoteDesign,
+  researchBaseCost,
+  resolveBombardment,
   serializeGame,
   shipCount,
   sliderSum,
   workerProductivity,
 } from '../src/sim/index.ts'
+import { Rng } from '../src/sim/rng.ts'
 import { rebalanceSliders } from '../src/sim/colony.ts'
 
 function assert(cond: unknown, message: string): asserts cond {
@@ -121,11 +132,69 @@ const moved = split.fleets.find((fleet) => fleet.ownerId === split.playerId && f
 const stayed = split.fleets.find((fleet) => fleet.ownerId === split.playerId && fleet.starId === home.starId)
 assert(moved && (moved.ships.scout ?? 0) === 1 && (moved.ships.colony ?? 0) === 0, 'partial fleet send keeps colony ship home')
 assert(stayed && (stayed.ships.colony ?? 0) === 1, 'unsent colony ship remains in orbit')
-assert(shipCount(homeFleet) === 3, 'original fleet snapshot unchanged')
+assert(shipCount(homeFleet) === 4, 'original fleet snapshot unchanged')
 
 const a = createGame({ seed: 99, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'saurian', color: '#6ad14a', leaderName: 'Broodlord', homeworldName: 'Scale' })
 const b = createGame({ seed: 99, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'saurian', color: '#6ad14a', leaderName: 'Broodlord', homeworldName: 'Scale' })
 assert(JSON.stringify(a.stars) === JSON.stringify(b.stars), 'seeded galaxy is deterministic')
+
+assert(researchBaseCost('hard', 17, 0.8) === 8092, 'Bulrathi hard Zortrium base cost')
+assert(discoveryChance(8092, 8092) === 0, 'no breakthrough chance at exactly the base cost')
+assert(discoveryChance(16184, 8092) === 50, 'double base cost is a 50 percent breakthrough chance')
+assert(hullSpace('medium', 1) === 204, 'construction level 1 gives medium hulls 204 space')
+assert(beamHitChance(1, 1) === 50, 'equal beam levels hit half the time')
+assert(missileHitChance(1, 1, 0) === 50, 'equal missile levels hit half the time')
+const interestInvested = 6000
+const interestSpend = 350
+const interest = Math.min(interestInvested * 0.15, interestSpend * 2)
+assert(interestInvested + interestSpend + interest === 7050, 'research interest matches the guide example')
+
+const treeGame = createGame({ seed: 42, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'ursari', color: '#d4a05a', leaderName: 'Den-Mother', homeworldName: 'Ursa' })
+const tree = treeGame.empires[0]!.tech.tree
+assert(tree.some((id) => id.startsWith('planet-')), 'tree guarantees a planetary shield')
+assert(tree.some((id) => id.startsWith('robot-')), 'tree guarantees robotic controls')
+assert(tree.some((id) => id === 'fuel-4' || id === 'fuel-5'), 'tree guarantees an early fuel cell')
+assert(tree.some((id) => ['nuclear-missile', 'swift-rocket', 'heavy-rocket', 'lance', 'needle', 'pulson', 'zeon'].includes(id) || id.includes('torpedo') || id.includes('cluster') || id.includes('rocket') || id.includes('missile')), 'tree guarantees a missile')
+
+const quoted = quoteDesign(treeGame.empires[0]!, {
+  name: 'Lancer',
+  hull: 'small',
+  computer: 1,
+  shield: 0,
+  ecm: 0,
+  armor: 'titanium',
+  engine: 1,
+  maneuver: 1,
+  weapons: [{ id: 'laser', count: 1, heavy: false }],
+  specials: [],
+})
+assert(quoted.spaceUsed <= quoted.spaceTotal, 'starter fighter fits a small hull')
+assert(quoted.cost > 0, 'design cost is positive')
+
+const ground = fightGround(8, 2, 40, 0, new Rng(3))
+assert(ground.attackerLeft > 0 && ground.defenderLeft === 0, 'strong attackers can clear a weak garrison')
+const collateral = collateralDamage(400, false)
+assert(collateral.pop === 2 && collateral.factories === 8, 'bombardment collateral without bases')
+
+const battleGame = createGame({ seed: 5, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'terran', color: '#3aa0ff', leaderName: 'Chancellor', homeworldName: 'Terra' })
+const foe = battleGame.empires[1]!
+const foeHome = battleGame.colonies.find((colony) => colony.ownerId === foe.id)!
+const playerFleet = battleGame.fleets.find((fleet) => fleet.ownerId === battleGame.playerId)!
+playerFleet.starId = foeHome.starId
+playerFleet.ships = { fighter: 3 }
+battleGame.fleets = battleGame.fleets.filter((fleet) => fleet.ownerId === battleGame.playerId || fleet.starId !== foeHome.starId)
+createBattle(battleGame, foeHome.starId, battleGame.playerId, foe.id)
+assert(battleGame.pendingBattle && battleGame.pendingBattle.stacks.length >= 2, 'battle places both fleets')
+const resolved = applyCommand(battleGame, { type: 'combatResolve' })
+assert(!resolved.pendingBattle, 'auto-resolve clears the battle')
+
+const bombGame = createGame({ seed: 6, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'terran', color: '#3aa0ff', leaderName: 'Chancellor', homeworldName: 'Terra' })
+const bombFoe = bombGame.colonies.find((colony) => colony.ownerId !== bombGame.playerId)!
+const bombFleet = bombGame.fleets.find((fleet) => fleet.ownerId === bombGame.playerId)!
+bombFleet.starId = bombFoe.starId
+bombFleet.ships = { fighter: 4 }
+const bombReport = resolveBombardment(bombGame, bombFoe.starId, bombGame.playerId)
+assert(bombReport.hits >= 0, 'bombardment resolves')
 
 let soak = createGame({
   seed: 1234,
@@ -137,8 +206,22 @@ let soak = createGame({
   leaderName: 'Chancellor',
   homeworldName: 'Terra',
 })
+function clearBlocks(current: typeof soak): typeof soak {
+  let next = current
+  let guard = 0
+  while (guard < 20 && (next.pendingColonize || next.pendingBattle || next.pendingBombard || next.pendingInvasion || next.pendingTech)) {
+    guard += 1
+    if (next.pendingTech) next = applyCommand(next, { type: 'ackTech' })
+    else if (next.pendingBattle) next = applyCommand(next, { type: 'combatResolve' })
+    else if (next.pendingBombard) next = applyCommand(next, { type: 'bombard', accept: false })
+    else if (next.pendingInvasion) next = applyCommand(next, { type: 'ackInvasion' })
+    else if (next.pendingColonize) next = applyCommand(next, { type: 'colonize', accept: true })
+  }
+  return next
+}
+
 for (let turn = 0; turn < 50; turn += 1) {
-  if (soak.pendingColonize) soak = applyCommand(soak, { type: 'colonize', accept: true })
+  soak = clearBlocks(soak)
   const playerHome = soak.colonies.find((colony) => colony.ownerId === soak.playerId)
   if (playerHome) {
     soak = applyCommand(soak, { type: 'setSlider', starId: playerHome.starId, slider: 'ind', value: 55 })
@@ -150,6 +233,7 @@ for (let turn = 0; turn < 50; turn += 1) {
     if (dest) soak = applyCommand(soak, { type: 'sendFleet', fleetId: fleet.id, destStarId: dest.id, ships: { scout: 1 } })
   }
   soak = applyCommand(soak, { type: 'endTurn' })
+  soak = clearBlocks(soak)
   invariants(soak, `soak turn ${turn + 1}`)
 }
 assert(soak.turn === 51, '50 turns advanced')

@@ -1,4 +1,5 @@
 import type { TechField } from './races'
+import { STARTING_TECH_IDS } from './techCatalog'
 
 export const TECH_FIELDS: { id: TechField; name: string }[] = [
   { id: 'computers', name: 'Computers' },
@@ -9,39 +10,47 @@ export const TECH_FIELDS: { id: TechField; name: string }[] = [
   { id: 'weapons', name: 'Weapons' },
 ]
 
+export const TECH_FIELD_IDS: TechField[] = TECH_FIELDS.map((field) => field.id)
+
+export type TechNotice = {
+  id: string
+  name: string
+  field: TechField
+  moo1: string
+}
+
 export type TechState = {
-  computers: number
-  construction: number
-  forceFields: number
-  planetology: number
-  propulsion: number
-  weapons: number
-  research: Record<TechField, number>
   known: string[]
+  tree: string[]
+  invested: Record<TechField, number>
+  sliders: Record<TechField, number>
+  locks: Record<TechField, boolean>
+  project: Record<TechField, string | null>
+  /** Research points pooled this turn, before the six-field split. */
+  pending: number
+}
+
+export function emptyFieldRecord<T>(value: T): Record<TechField, T> {
+  return {
+    computers: value,
+    construction: value,
+    forceFields: value,
+    planetology: value,
+    propulsion: value,
+    weapons: value,
+  }
 }
 
 export function startingTech(): TechState {
   return {
-    computers: 1,
-    construction: 10,
-    forceFields: 1,
-    planetology: 1,
-    propulsion: 1,
-    weapons: 1,
-    research: {
-      computers: 0,
-      construction: 0,
-      forceFields: 0,
-      planetology: 0,
-      propulsion: 0,
-      weapons: 0,
-    },
-    known: ['Nuclear Engine', 'Titanium Armor', 'Mark I Computer'],
+    known: [...STARTING_TECH_IDS],
+    tree: [],
+    invested: emptyFieldRecord(0),
+    sliders: { computers: 16, construction: 16, forceFields: 16, planetology: 16, propulsion: 18, weapons: 18 },
+    locks: emptyFieldRecord(false),
+    project: emptyFieldRecord<string | null>(null),
+    pending: 0,
   }
-}
-
-export function researchCost(level: number): number {
-  return Math.round(40 + level * level * 8)
 }
 
 export const STARTING_RANGE = 3
@@ -49,3 +58,5 @@ export const STARTING_WARP = 1
 export const ROBOTIC_CONTROLS_START = 2
 export const WASTE_CLEANUP_COST = 0.5
 export const POP_PURCHASE_COST = 20
+
+export const MAX_DESIGNS = 6

@@ -68,7 +68,7 @@ export const RACES: RaceDef[] = [
     ignoreEnvironment: false,
     ignoreWaste: false,
     hostileGrowthAlways: false,
-    researchMod: { propulsion: 1.4, forceFields: 0.6 },
+    researchMod: { propulsion: 0.6, forceFields: 1.25 },
   },
   {
     id: 'ursari',
@@ -94,7 +94,7 @@ export const RACES: RaceDef[] = [
     ignoreEnvironment: false,
     ignoreWaste: false,
     hostileGrowthAlways: false,
-    researchMod: { construction: 1.25, weapons: 1.25, computers: 0.7 },
+    researchMod: { construction: 0.8, weapons: 0.8, computers: 1.25 },
   },
   {
     id: 'nyxari',
@@ -120,7 +120,7 @@ export const RACES: RaceDef[] = [
     ignoreEnvironment: false,
     ignoreWaste: false,
     hostileGrowthAlways: false,
-    researchMod: { computers: 1.3 },
+    researchMod: { computers: 0.8 },
   },
   {
     id: 'terran',
@@ -146,7 +146,7 @@ export const RACES: RaceDef[] = [
     ignoreEnvironment: false,
     ignoreWaste: false,
     hostileGrowthAlways: false,
-    researchMod: { forceFields: 1.35, planetology: 1.2, propulsion: 1.2 },
+    researchMod: { forceFields: 0.6, planetology: 0.8, propulsion: 0.8 },
   },
   {
     id: 'kithari',
@@ -172,7 +172,7 @@ export const RACES: RaceDef[] = [
     ignoreEnvironment: false,
     ignoreWaste: false,
     hostileGrowthAlways: false,
-    researchMod: { construction: 1.4, propulsion: 0.65 },
+    researchMod: { construction: 0.6, propulsion: 1.25 },
   },
   {
     id: 'ferrum',
@@ -198,7 +198,7 @@ export const RACES: RaceDef[] = [
     ignoreEnvironment: false,
     ignoreWaste: false,
     hostileGrowthAlways: false,
-    researchMod: { computers: 1.4, planetology: 0.7 },
+    researchMod: { computers: 0.6, planetology: 1.25 },
   },
   {
     id: 'varkhul',
@@ -224,7 +224,7 @@ export const RACES: RaceDef[] = [
     ignoreEnvironment: false,
     ignoreWaste: false,
     hostileGrowthAlways: false,
-    researchMod: { weapons: 1.45, construction: 0.65 },
+    researchMod: { weapons: 0.6, construction: 1.25 },
   },
   {
     id: 'lumen',
@@ -251,12 +251,12 @@ export const RACES: RaceDef[] = [
     ignoreWaste: false,
     hostileGrowthAlways: false,
     researchMod: {
-      computers: 1.25,
-      construction: 1.25,
-      forceFields: 1.25,
-      planetology: 1.25,
-      propulsion: 1.25,
-      weapons: 1.25,
+      computers: 0.8,
+      construction: 0.8,
+      forceFields: 0.8,
+      planetology: 0.8,
+      propulsion: 0.8,
+      weapons: 0.8,
     },
   },
   {
@@ -283,7 +283,7 @@ export const RACES: RaceDef[] = [
     ignoreEnvironment: false,
     ignoreWaste: false,
     hostileGrowthAlways: false,
-    researchMod: { planetology: 1.4 },
+    researchMod: { planetology: 0.6 },
   },
   {
     id: 'lithari',
@@ -310,12 +310,12 @@ export const RACES: RaceDef[] = [
     ignoreWaste: true,
     hostileGrowthAlways: true,
     researchMod: {
-      computers: 1.15,
-      construction: 0.7,
-      forceFields: 0.7,
-      planetology: 0.7,
-      propulsion: 0.7,
-      weapons: 0.7,
+      computers: 0.8,
+      construction: 1.25,
+      forceFields: 1.25,
+      planetology: 1.25,
+      propulsion: 1.25,
+      weapons: 1.25,
     },
   },
 ]

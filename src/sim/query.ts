@@ -1,16 +1,14 @@
 import {
   DIFFICULTY_AI_BONUS,
   ENVIRONMENT_DEFS,
-  POP_PURCHASE_COST,
   RACE_BY_ID,
-  ROBOTIC_CONTROLS_START,
   STARTING_RANGE,
-  WASTE_CLEANUP_COST,
   industryMultiplier,
   researchMultiplier,
   type RaceDef,
 } from '../data'
 import type { Colony, Empire, Fleet, GameState, SliderId, Star } from './types'
+import { cloneCost, ecoPerBc, factoryCostOf, fieldLevel, fuelOf, hostileEnv, roboticControlsOf, warpOf, wasteRateOf } from './techEffects'
 
 export function dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
   const dx = a.x - b.x
@@ -40,36 +38,57 @@ export function raceOf(empire: Empire): RaceDef {
 }
 
 export function roboticControls(empire: Empire): number {
-  return ROBOTIC_CONTROLS_START + raceOf(empire).extraFactoriesPerPop
+  return roboticControlsOf(empire)
 }
 
 export function workerProductivity(empire: Empire): number {
-  const raw = (empire.tech.planetology * 3 + 50) / 100
+  const raw = (fieldLevel(empire, 'planetology') * 3 + 50) / 100
   return raw * raceOf(empire).industry
 }
 
 export function factoryCost(empire: Empire): number {
-  return Math.max(2, empire.tech.construction)
+  return Math.max(2, factoryCostOf(empire))
 }
 
 export function warpSpeed(empire: Empire): number {
-  return Math.max(1, empire.tech.propulsion)
+  return Math.max(1, warpOf(empire))
 }
 
 export function fuelRange(empire: Empire, rangeBonus = 0): number {
-  return STARTING_RANGE + Math.max(0, empire.tech.propulsion - 1) * 3 + rangeBonus
+  return fuelOf(empire) + rangeBonus
+}
+
+export function designRange(empire: Empire, designId: string): number {
+  if (designId === 'transport') return fuelOf(empire)
+  const design = empire.designs.find((item) => item.id === designId)
+  return fuelOf(empire) + (design?.rangeBonus ?? 0)
+}
+
+export function designWarp(empire: Empire, designId: string): number {
+  if (designId === 'transport') return Math.max(1, warpOf(empire) - 1)
+  return empire.designs.find((item) => item.id === designId)?.warp ?? warpOf(empire)
 }
 
 export function fleetRange(state: GameState, fleet: Fleet): number {
   const empire = empireById(state, fleet.ownerId)
   if (!empire) return STARTING_RANGE
-  let bonus = 0
+  let range = Infinity
   for (const [designId, count] of Object.entries(fleet.ships)) {
     if (count <= 0) continue
-    const design = empire.designs.find((item) => item.id === designId)
-    if (design) bonus = Math.max(bonus, design.rangeBonus)
+    range = Math.min(range, designRange(empire, designId))
   }
-  return fuelRange(empire, bonus)
+  return range === Infinity ? fuelOf(empire) : range
+}
+
+export function fleetWarp(state: GameState, fleet: Fleet): number {
+  const empire = empireById(state, fleet.ownerId)
+  if (!empire) return 1
+  let warp = Infinity
+  for (const [designId, count] of Object.entries(fleet.ships)) {
+    if (count <= 0) continue
+    warp = Math.min(warp, designWarp(empire, designId))
+  }
+  return warp === Infinity ? 1 : warp
 }
 
 export function nearestColonyDistance(state: GameState, empireId: string, star: Star): number {
@@ -91,8 +110,7 @@ export function canReach(state: GameState, fleet: Fleet, dest: Star): boolean {
 export function travelEta(state: GameState, fleet: Fleet, dest: Star): number {
   const from = fleet.starId ? starById(state, fleet.starId) : { x: fleet.x, y: fleet.y }
   if (!from) return 99
-  const empire = empireById(state, fleet.ownerId)
-  const speed = Math.max(1, empire ? warpSpeed(empire) : 1)
+  const speed = Math.max(1, fleetWarp(state, fleet))
   return Math.max(1, Math.ceil(dist(from, dest) / speed))
 }
 
@@ -149,12 +167,12 @@ export function colonyNet(state: GameState, colony: Colony): number {
 }
 
 export function wasteGenerated(colony: Colony, empire: Empire): number {
-  if (raceOf(empire).ignoreWaste) return 0
-  return operatedFactories(colony, empire)
+  return operatedFactories(colony, empire) * wasteRateOf(empire)
 }
 
 export function cleanupCost(empire: Empire): number {
-  return raceOf(empire).ignoreWaste ? 0 : WASTE_CLEANUP_COST
+  const per = ecoPerBc(empire)
+  return per <= 0 ? 0 : 1 / per
 }
 
 export function ecoNeeded(colony: Colony, empire: Empire): number {
@@ -183,10 +201,16 @@ export function productionBudget(state: GameState, colony: Colony): number {
   return net + extra
 }
 
+const HOSTILE_ORDER = ['barren', 'tundra', 'dead', 'inferno', 'toxic', 'radiated']
+
 export function canColonize(empire: Empire, star: Star): boolean {
   if (!star.planet || star.orion) return false
   if (raceOf(empire).ignoreEnvironment) return true
-  return !ENVIRONMENT_DEFS[star.planet.environment].hostile
+  if (!ENVIRONMENT_DEFS[star.planet.environment].hostile) return true
+  const need = HOSTILE_ORDER.indexOf(star.planet.environment)
+  if (need < 0) return false
+  const open = hostileEnv(empire)
+  return HOSTILE_ORDER.slice(need).some((env) => open.has(env))
 }
 
 export function difficultyBonus(state: GameState, empire: Empire): number {
@@ -219,8 +243,8 @@ export function defOutput(state: GameState, colony: Colony, production: number):
   return sliderSpend(colony, 'def', production) * industryMultiplier(star.planet.special)
 }
 
-export function popPurchaseCost(): number {
-  return POP_PURCHASE_COST
+export function popPurchaseCost(empire?: Empire): number {
+  return empire ? cloneCost(empire) : 20
 }
 
 export function fleetsAt(state: GameState, starId: string, ownerId?: string): Fleet[] {

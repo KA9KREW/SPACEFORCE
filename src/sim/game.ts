@@ -1,12 +1,35 @@
 import { generateGame } from './galaxy'
 import { rebalanceSliders } from './colony'
 import { orderFleet } from './fleet'
-import { acceptColonize, cloneState, endTurn } from './turn'
-import { colonyAt, empireById, starById } from './query'
+import { acceptColonize, cloneState, endTurn, resumeTurn } from './turn'
+import { canReach, colonyAt, designWarp, empireById, fleetWarp, starById } from './query'
+import { canFitDesign, quoteDesign } from './design'
+import { equalizeResearch, rebalanceResearch } from './research'
+import { availableProjects } from './techEffects'
+import { resolveBombardment } from './bombard'
+import {
+  advanceAi,
+  aiAct,
+  autoResolveBattle,
+  doneStack,
+  fireAt,
+  moveStack,
+  retreatStack,
+  waitStack,
+} from './combat'
 import type { Command, GameState, NewGameOptions } from './types'
+import { MAX_DESIGNS } from '../data'
 
 export function createGame(options: NewGameOptions): GameState {
   return generateGame(options)
+}
+
+function afterCombat(state: GameState): GameState {
+  if (state.pendingBattle) {
+    advanceAi(state)
+    return state
+  }
+  return resumeTurn(state)
 }
 
 export function applyCommand(state: GameState, command: Command): GameState {
@@ -43,16 +66,46 @@ export function applyCommand(state: GameState, command: Command): GameState {
       return next
     case 'sendTransports': {
       const from = colonyAt(next, command.fromStarId)
+      const toStar = starById(next, command.toStarId)
       const to = colonyAt(next, command.toStarId)
-      if (!from || !to || from.ownerId !== next.playerId || to.ownerId !== next.playerId) return next
+      if (!from || !toStar || from.ownerId !== next.playerId) return next
       const moving = Math.max(0, Math.min(from.pop - 1, Math.floor(command.pop)))
-      from.pop -= moving
-      to.pop += moving
-      const dest = starById(next, to.starId)
-      if (dest?.planet && to.pop > dest.planet.maxPop) {
-        from.pop += to.pop - dest.planet.maxPop
-        to.pop = dest.planet.maxPop
+      if (moving <= 0) return next
+      if (to && to.ownerId === next.playerId) {
+        from.pop -= moving
+        to.pop += moving
+        const dest = starById(next, to.starId)
+        if (dest?.planet && to.pop > dest.planet.maxPop) {
+          from.pop += to.pop - dest.planet.maxPop
+          to.pop = dest.planet.maxPop
+        }
+        return next
       }
+      if (!to || to.ownerId === next.playerId) return next
+      const origin = starById(next, from.starId)
+      if (!origin) return next
+      from.pop -= moving
+      const fleet = {
+        id: `trans-${next.turn}-${next.fleets.length}`,
+        ownerId: next.playerId,
+        starId: null as string | null,
+        destStarId: to.starId,
+        fromStarId: from.starId,
+        x: origin.x,
+        y: origin.y,
+        ships: { transport: moving },
+        remaining: 1,
+        speed: 1,
+        arrived: false,
+      }
+      if (!canReach(next, { ...fleet, starId: from.starId, destStarId: null }, toStar)) {
+        from.pop += moving
+        return next
+      }
+      fleet.speed = fleetWarp(next, { ...fleet, starId: from.starId })
+      fleet.remaining = Math.max(1, Math.ceil(Math.hypot(origin.x - toStar.x, origin.y - toStar.y) / Math.max(1, fleet.speed)))
+      next.fleets.push(fleet)
+      void designWarp
       return next
     }
     case 'transferReserve': {
@@ -69,6 +122,94 @@ export function applyCommand(state: GameState, command: Command): GameState {
       if (empire) empire.taxRate = Math.max(0, Math.min(0.2, command.rate))
       return next
     }
+    case 'setResearchSlider': {
+      const empire = empireById(next, next.playerId)
+      if (empire) rebalanceResearch(empire, command.field, command.value)
+      return next
+    }
+    case 'toggleResearchLock': {
+      const empire = empireById(next, next.playerId)
+      if (empire) empire.tech.locks[command.field] = !empire.tech.locks[command.field]
+      return next
+    }
+    case 'equalizeResearch': {
+      const empire = empireById(next, next.playerId)
+      if (empire) equalizeResearch(empire)
+      return next
+    }
+    case 'setProject': {
+      const empire = empireById(next, next.playerId)
+      if (!empire) return next
+      const options = availableProjects(empire, command.field)
+      if (options.some((tech) => tech.id === command.techId) || command.techId.startsWith('advanced:')) {
+        empire.tech.project[command.field] = command.techId
+      }
+      return next
+    }
+    case 'ackTech': {
+      next.pendingTech = next.techQueue.shift() ?? null
+      return next
+    }
+    case 'saveDesign': {
+      const empire = empireById(next, next.playerId)
+      if (!empire || !canFitDesign(empire)) return next
+      const id = `des-${next.turn}-${empire.designs.length}-${next.rngState % 997}`
+      const design = quoteDesign(empire, command.draft, id)
+      if (!design.legal) return next
+      empire.designs.push(design)
+      return next
+    }
+    case 'scrapDesign': {
+      const empire = empireById(next, next.playerId)
+      if (!empire) return next
+      const design = empire.designs.find((item) => item.id === command.designId)
+      if (!design) return next
+      let refund = 0
+      for (const fleet of next.fleets) {
+        if (fleet.ownerId !== empire.id) continue
+        const count = fleet.ships[design.id] ?? 0
+        refund += Math.floor(design.cost * count * 0.25)
+        delete fleet.ships[design.id]
+      }
+      empire.treasury += refund
+      empire.designs = empire.designs.filter((item) => item.id !== design.id)
+      next.fleets = next.fleets.filter((fleet) => Object.values(fleet.ships).some((n) => n > 0))
+      for (const colony of next.colonies) {
+        if (colony.ownerId === empire.id && colony.buildDesignId === design.id) colony.buildDesignId = empire.designs[0]?.id ?? ''
+      }
+      return next
+    }
+    case 'combatMove':
+      if (next.pendingBattle?.activeId === command.stackId) moveStack(next, command.stackId, command.x, command.y)
+      return afterCombat(next)
+    case 'combatFire':
+      if (next.pendingBattle?.activeId === command.stackId) fireAt(next, command.stackId, command.targetId)
+      return afterCombat(next)
+    case 'combatWait':
+      if (next.pendingBattle?.activeId === command.stackId) waitStack(next, command.stackId)
+      return afterCombat(next)
+    case 'combatRetreat':
+      if (next.pendingBattle?.activeId === command.stackId) retreatStack(next, command.stackId)
+      return afterCombat(next)
+    case 'combatDone':
+      if (next.pendingBattle?.activeId === command.stackId) doneStack(next, command.stackId)
+      return afterCombat(next)
+    case 'combatAuto':
+      if (next.pendingBattle) aiAct(next)
+      return afterCombat(next)
+    case 'combatResolve':
+      if (next.pendingBattle) autoResolveBattle(next)
+      return afterCombat(next)
+    case 'bombard': {
+      const pending = next.pendingBombard
+      next.pendingBombard = null
+      if (pending && !next.settledStars.includes(pending.starId)) next.settledStars.push(pending.starId)
+      if (pending && command.accept) resolveBombardment(next, pending.starId, pending.attackerId)
+      return resumeTurn(next)
+    }
+    case 'ackInvasion':
+      next.pendingInvasion = null
+      return resumeTurn(next)
     default:
       return next
   }
@@ -81,11 +222,16 @@ export function serializeGame(state: GameState): string {
 export function deserializeGame(raw: string): GameState | null {
   try {
     const parsed = JSON.parse(raw) as GameState
-    if (parsed?.version !== 1 || !Array.isArray(parsed.stars) || !Array.isArray(parsed.empires)) return null
+    if (parsed?.version !== 2 || !Array.isArray(parsed.stars) || !Array.isArray(parsed.empires)) return null
+    parsed.settledStars ??= []
+    parsed.techQueue ??= []
+    parsed.midTurn ??= false
     return parsed
   } catch {
     return null
   }
 }
 
-export const SAVE_KEY = 'spaceforce-moo1-save-v1'
+export const SAVE_KEY = 'spaceforce-moo1-save-v2'
+
+export { MAX_DESIGNS }

@@ -1,4 +1,4 @@
-import { canReach, dist, empireById, shipCount, starById, travelEta, warpSpeed } from './query'
+import { canReach, dist, empireById, fleetWarp, shipCount, starById, travelEta } from './query'
 import type { Fleet, GameState } from './types'
 
 export function splitFleet(state: GameState, fleet: Fleet, ships: Record<string, number>): Fleet {
@@ -27,9 +27,10 @@ export function splitFleet(state: GameState, fleet: Fleet, ships: Record<string,
     x: fleet.x,
     y: fleet.y,
     ships: moving,
-    remaining: 0,
-    speed: fleet.speed,
-  }
+      remaining: 0,
+      speed: fleet.speed,
+      arrived: fleet.arrived,
+    }
   state.fleets.push(created)
   return created
 }
@@ -52,16 +53,17 @@ export function orderFleet(state: GameState, fleetId: string, destStarId: string
     }
     return false
   }
-  const empire = empireById(state, group.ownerId)
   group.destStarId = destStarId
   group.fromStarId = group.starId
   group.starId = null
   group.remaining = travelEta(state, { ...group, starId: group.fromStarId }, dest)
-  group.speed = empire ? warpSpeed(empire) : 1
+  group.speed = fleetWarp(state, group)
+  group.arrived = false
   return true
 }
 
 export function moveFleets(state: GameState): void {
+  for (const fleet of state.fleets) fleet.arrived = false
   for (const fleet of state.fleets) {
     if (!fleet.destStarId) continue
     const dest = starById(state, fleet.destStarId)
@@ -84,6 +86,7 @@ export function moveFleets(state: GameState): void {
       fleet.x = dest.x
       fleet.y = dest.y
       fleet.remaining = 0
+      fleet.arrived = true
     }
   }
   mergeOrbiting(state)

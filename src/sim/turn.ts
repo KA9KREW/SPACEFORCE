@@ -1,37 +1,120 @@
-import { researchCost } from '../data'
 import { playerColonizeReady, runAi } from './ai'
+import { resolveBombardment } from './bombard'
+import { autoResolveBattle, combatShips, createBattle } from './combat'
 import { foundColony, resolveColony } from './colony'
 import { exploreArrivals, moveFleets } from './fleet'
+import { resolveInvasion } from './ground'
 import { colonyAt, empireById, starById } from './query'
+import { advanceEmpireResearch } from './research'
+import { Rng } from './rng'
 import type { GameState } from './types'
 
 export function endTurn(state: GameState): GameState {
-  if (state.pendingColonize) return state
+  if (blocked(state)) return state
   const next = cloneState(state)
   next.events = []
+  next.settledStars = []
   runAi(next)
   moveFleets(next)
   exploreArrivals(next)
-  resolveColonies(next)
-  advanceResearch(next)
-  collectTax(next)
-  applyReloc(next)
-  next.turn += 1
-  next.year += 1
-  const pending = playerColonizeReady(next)
+  if (openEncounters(next)) {
+    next.midTurn = true
+    return next
+  }
+  return finishTurn(next)
+}
+
+function blocked(state: GameState): boolean {
+  return Boolean(state.pendingColonize || state.pendingBattle || state.pendingBombard || state.pendingInvasion || state.pendingTech || state.midTurn)
+}
+
+export function resumeTurn(state: GameState): GameState {
+  if (state.pendingBattle || state.pendingBombard || state.pendingInvasion) return state
+  if (!state.midTurn) return state
+  if (openEncounters(state)) return state
+  state.midTurn = false
+  return finishTurn(state)
+}
+
+function openEncounters(state: GameState): boolean {
+  const stars = new Set(state.fleets.filter((fleet) => fleet.starId).map((fleet) => fleet.starId!))
+  for (const starId of stars) {
+    const fleets = state.fleets.filter((fleet) => fleet.starId === starId && Object.values(fleet.ships).some((n) => n > 0))
+    const owners = [...new Set(fleets.map((fleet) => fleet.ownerId))]
+    if (state.settledStars.includes(starId)) continue
+    const colony = colonyAt(state, starId)
+    let attackerId: string | null = null
+    let defenderId: string | null = null
+    if (colony) {
+      const hostile = fleets.find((fleet) => fleet.ownerId !== colony.ownerId && (combatShips(fleet.ships) > 0 || (fleet.ships.transport ?? 0) > 0))
+      if (hostile && (combatShips(hostile.ships) > 0) && (colony.bases > 0 || fleets.some((fleet) => fleet.ownerId === colony.ownerId && combatShips(fleet.ships) > 0))) {
+        attackerId = hostile.ownerId
+        defenderId = colony.ownerId
+      } else if (hostile && combatShips(hostile.ships) > 0 && colony.ownerId !== hostile.ownerId && colony.bases <= 0) {
+        if (hostile.ownerId === state.playerId) {
+          state.pendingBombard = { starId, attackerId: hostile.ownerId }
+          state.settledStars.push(starId)
+          return true
+        }
+        resolveBombardment(state, starId, hostile.ownerId)
+      }
+      const troops = fleets.filter((fleet) => fleet.ownerId !== colony.ownerId).reduce((sum, fleet) => sum + (fleet.ships.transport ?? 0), 0)
+      const stillDefended = colonyAt(state, starId) && (colonyAt(state, starId)!.bases > 0 || fleets.some((fleet) => fleet.ownerId === colony.ownerId && combatShips(fleet.ships) > 0))
+      if (troops > 0 && colonyAt(state, starId) && !stillDefended) {
+        const invader = fleets.find((fleet) => (fleet.ships.transport ?? 0) > 0 && fleet.ownerId !== colony.ownerId)
+        if (invader) {
+          const report = resolveInvasion(state, starId, invader.ownerId, troops)
+          for (const fleet of fleets) if (fleet.ownerId === invader.ownerId) fleet.ships.transport = 0
+          if (invader.ownerId === state.playerId || colony.ownerId === state.playerId) {
+            state.pendingInvasion = report
+            return true
+          }
+        }
+      }
+    } else if (owners.length >= 2) {
+      attackerId = owners.find((id) => fleets.some((fleet) => fleet.ownerId === id && fleet.arrived)) ?? owners[0]!
+      defenderId = owners.find((id) => id !== attackerId) ?? null
+    }
+    if (attackerId && defenderId) {
+      createBattle(state, starId, attackerId, defenderId)
+      const playerIn = attackerId === state.playerId || defenderId === state.playerId
+      if (!playerIn) autoResolveBattle(state)
+      else if (state.pendingBattle) return true
+      if (state.pendingBombard && state.pendingBombard.attackerId === state.playerId) {
+        state.settledStars.push(state.pendingBombard.starId)
+        return true
+      }
+      if (state.pendingBombard && state.pendingBombard.attackerId !== state.playerId) {
+        resolveBombardment(state, state.pendingBombard.starId, state.pendingBombard.attackerId)
+        state.pendingBombard = null
+      }
+    }
+  }
+  return Boolean(state.pendingBattle || state.pendingBombard || state.pendingInvasion)
+}
+
+function finishTurn(state: GameState): GameState {
+  resolveColonies(state)
+  const rng = new Rng(state.rngState)
+  for (const empire of state.empires) advanceEmpireResearch(state, empire, rng)
+  state.rngState = rng.state
+  collectTax(state)
+  state.turn += 1
+  state.year += 1
+  const pending = playerColonizeReady(state)
   if (pending) {
-    next.pendingColonize = pending
-    const star = starById(next, pending.starId)
-    next.events.push({
-      id: `col-ready-${next.turn}-${pending.starId}`,
-      turn: next.turn,
+    state.pendingColonize = pending
+    const star = starById(state, pending.starId)
+    state.events.push({
+      id: `col-ready-${state.turn}-${pending.starId}`,
+      turn: state.turn,
       text: `Colony ship arrived at ${star?.name ?? 'a new world'}. Found a colony?`,
       starId: pending.starId,
     })
   }
-  checkLastEmpire(next)
-  pruneEvents(next)
-  return next
+  checkLastEmpire(state)
+  pruneEvents(state)
+  return state
 }
 
 function resolveColonies(state: GameState): void {
@@ -45,28 +128,6 @@ function resolveColonies(state: GameState): void {
       }
     }
     colony.justColonized = false
-  }
-}
-
-function advanceResearch(state: GameState): void {
-  const fields = ['computers', 'construction', 'forceFields', 'planetology', 'propulsion', 'weapons'] as const
-  for (const empire of state.empires) {
-    for (const field of fields) {
-      const level = field === 'construction' ? 12 - empire.tech.construction : empire.tech[field]
-      const cost = researchCost(Math.max(1, level))
-      while (empire.tech.research[field] >= cost) {
-        empire.tech.research[field] -= cost
-        if (field === 'construction') empire.tech.construction = Math.max(2, empire.tech.construction - 1)
-        else empire.tech[field] += 1
-        if (empire.isPlayer) {
-          state.events.push({
-            id: `tech-${state.turn}-${field}-${empire.tech[field]}`,
-            turn: state.turn,
-            text: `${empire.name} advanced ${field} research.`,
-          })
-        }
-      }
-    }
   }
 }
 
@@ -84,17 +145,6 @@ function colonyGrossSafe(state: GameState, colony: GameState['colonies'][number]
   const empire = empireById(state, colony.ownerId)
   if (!empire) return 0
   return colony.pop * 0.5 + colony.factories
-}
-
-function applyReloc(state: GameState): void {
-  for (const colony of state.colonies) {
-    if (!colony.relocStarId || colony.relocStarId === colony.starId) continue
-    const fleet = state.fleets.find((item) => item.ownerId === colony.ownerId && item.starId === colony.starId && !item.destStarId)
-    if (!fleet) continue
-    const dest = starById(state, colony.relocStarId)
-    if (!dest) continue
-    // Standing rally: newly built ships stay unless a later milestone adds auto-dispatch.
-  }
 }
 
 function checkLastEmpire(state: GameState): void {

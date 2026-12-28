@@ -7,7 +7,6 @@ import {
   RACES,
   STAR_COLOR_HEX,
   STAR_NAMES,
-  startingDesigns,
   startingTech,
   STARTING_FLEET,
   STARTING_WARP,
@@ -18,6 +17,8 @@ import {
   type StarColor,
 } from '../data'
 import { defaultLocks, defaultSliders, foundColony } from './colony'
+import { starterDesigns } from './design'
+import { rollTechTree } from './research'
 import { dist } from './query'
 import { Rng } from './rng'
 import type { Colony, Empire, Fleet, GameState, NewGameOptions, Planet, Star } from './types'
@@ -145,7 +146,7 @@ function makeEmpire(id: string, raceId: RaceId, color: string, leaderName: strin
     treasury: 50,
     taxRate: 0,
     tech: startingTech(),
-    designs: startingDesigns(STARTING_WARP),
+    designs: [],
     explored: [],
   }
 }
@@ -196,12 +197,18 @@ export function generateGame(options: NewGameOptions): GameState {
       ships: { ...STARTING_FLEET },
       remaining: 0,
       speed: STARTING_WARP,
+      arrived: false,
     })
   })
 
+  for (const empire of empires) {
+    rollTechTree(rng, empire)
+    empire.designs = starterDesigns(empire)
+  }
+
   const playerHome = homes[0]
   return {
-    version: 1,
+    version: 2,
     seed,
     rngState: rng.state,
     turn: 1,
@@ -217,6 +224,13 @@ export function generateGame(options: NewGameOptions): GameState {
     playerId: 'emp-0',
     events: [{ id: 'start', turn: 1, text: `The ${empires[0]!.name} begin on ${empires[0]!.homeworldName}.`, starId: playerHome?.id }],
     pendingColonize: null,
+    pendingBattle: null,
+    pendingBombard: null,
+    pendingInvasion: null,
+    pendingTech: null,
+    techQueue: [],
+    midTurn: false,
+    settledStars: [],
     winnerId: null,
     selectedStarId: playerHome?.id ?? stars[0]?.id ?? null,
   }

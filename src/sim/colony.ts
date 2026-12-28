@@ -15,7 +15,8 @@ import {
   starById,
   wasteGenerated,
 } from './query'
-import type { Colony, GameState, SliderId } from './types'
+import { terraformBonus } from './techEffects'
+import type { Colony, Empire, GameState, SliderId } from './types'
 import { SLIDER_IDS } from './types'
 
 export function defaultSliders(): Record<SliderId, number> {
@@ -101,7 +102,7 @@ export function resolveColony(state: GameState, colony: Colony, events: string[]
   colony.popFrac += grown
   let gained = Math.floor(colony.popFrac)
   colony.popFrac -= gained
-  const buyCost = popPurchaseCost()
+  const buyCost = popPurchaseCost(empire)
   const buyCap = Math.floor(colony.pop * 0.25)
   let bought = 0
   while (ecoLeft >= buyCost && bought < buyCap && colony.pop + gained + bought < planet.maxPop) {
@@ -110,6 +111,7 @@ export function resolveColony(state: GameState, colony: Colony, events: string[]
   }
   colony.pop = Math.min(planet.maxPop, colony.pop + gained + bought)
   colony.lastGrowth = gained + bought
+  ecoLeft = applyTerraform(state, colony, empire, ecoLeft)
   if (ecoLeft > 0) empire.treasury += ecoLeft * 0.5
 
   const ind = industryOutput(state, colony, production)
@@ -138,12 +140,20 @@ export function resolveColony(state: GameState, colony: Colony, events: string[]
     }
   }
 
-  const techSpend = (colony.sliders.tech / 100) * production * raceOf(empire).research * (planet.special === 'artifacts' ? 2 : 1) * bonus
-  const fields = ['computers', 'construction', 'forceFields', 'planetology', 'propulsion', 'weapons'] as const
-  const share = techSpend / fields.length
-  for (const field of fields) {
-    empire.tech.research[field] += share * (raceOf(empire).researchMod[field] ?? 1)
+  empire.tech.pending += (colony.sliders.tech / 100) * production * raceOf(empire).research * (planet.special === 'artifacts' ? 2 : 1) * bonus
+}
+
+function applyTerraform(state: GameState, colony: Colony, empire: Empire, ecoLeft: number): number {
+  const star = starById(state, colony.starId)
+  if (!star?.planet) return ecoLeft
+  const { plus, cost } = terraformBonus(empire)
+  const cap = Math.min(300, star.planet.baseMaxPop + plus)
+  let left = ecoLeft
+  while (plus > 0 && left >= cost && star.planet.maxPop < cap && colony.pop >= star.planet.maxPop) {
+    left -= cost
+    star.planet.maxPop += 1
   }
+  return left
 }
 
 function spawnShip(state: GameState, colony: Colony, designId: string): void {
@@ -161,6 +171,7 @@ function spawnShip(state: GameState, colony: Colony, designId: string): void {
       ships: {},
       remaining: 0,
       speed: 1,
+      arrived: false,
     }
     state.fleets.push(fleet)
   }
@@ -178,6 +189,8 @@ export function foundColony(state: Pick<GameState, 'stars' | 'colonies'>, starId
     factories: 0,
     waste: 0,
     bases: 0,
+    planetShield: 0,
+    shieldPaid: 0,
     sliders: defaultSliders(),
     locks: defaultLocks(),
     buildDesignId: 'colony',

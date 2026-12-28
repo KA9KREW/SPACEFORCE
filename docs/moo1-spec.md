@@ -61,4 +61,217 @@ Homeworld start: Terran 100, pop 50, factories 30, 2 scouts, 1 colony ship.
 
 ## Milestone 1 loop
 
-New game → Control screen (3D map + colony or fleet panel) → scout / colonize / sliders → Next Turn. Design, Races, and Tech are readable previews; interactive versions land in Milestones 2–3.
+New game → Control screen (3D map + colony or fleet panel) → scout / colonize / sliders → Next Turn. Milestone 2 adds the Tech screen, the six-slot ship designer, tactical combat, bombardment, and ground invasion. Diplomacy and spies land in Milestone 3.
+
+## Milestone 2 — research, design, and combat
+
+Rules follow Chapters 7–10 of the Official Strategy Guide. SpaceForce names map 1-to-1 onto the guide.
+
+| SpaceForce | MOO1 | Field | Level |
+| --- | --- | --- | --- |
+| Contact Array | Battle Scanner | computers | 1 |
+| Fire Control I | Battle Computer Mark I | computers | 1 |
+| Decoy Net I | ECM Jammer Mark I | computers | 2 |
+| Deep Array | Deep Space Scanner | computers | 4 |
+| Fire Control II | Battle Computer Mark II | computers | 5 |
+| Decoy Net II | ECM Jammer Mark II | computers | 7 |
+| Robotic Lines III | Improved Robotic Controls III | computers | 8 |
+| Fire Control III | Battle Computer Mark III | computers | 10 |
+| Decoy Net III | ECM Jammer Mark III | computers | 12 |
+| Wide Array | Improved Space Scanner | computers | 13 |
+| Fire Control IV | Battle Computer Mark IV | computers | 15 |
+| Decoy Net IV | ECM Jammer Mark IV | computers | 17 |
+| Robotic Lines IV | Improved Robotic Controls IV | computers | 18 |
+| Fire Control V | Battle Computer Mark V | computers | 20 |
+| Decoy Net V | ECM Jammer Mark V | computers | 22 |
+| Far Array | Advanced Space Scanner | computers | 23 |
+| Fire Control VI | Battle Computer Mark VI | computers | 25 |
+| Decoy Net VI | ECM Jammer Mark VI | computers | 27 |
+| Robotic Lines V | Improved Robotic Controls V | computers | 28 |
+| Fire Control VII | Battle Computer Mark VII | computers | 30 |
+| Decoy Net VII | ECM Jammer Mark VII | computers | 32 |
+| Relay Link | Hyperspace Communications | computers | 34 |
+| Fire Control VIII | Battle Computer Mark VIII | computers | 35 |
+| Decoy Net VIII | ECM Jammer Mark VIII | computers | 37 |
+| Robotic Lines VI | Improved Robotic Controls VI | computers | 38 |
+| Fire Control IX | Battle Computer Mark IX | computers | 40 |
+| Decoy Net IX | ECM Jammer Mark IX | computers | 42 |
+| Fire Control X | Battle Computer Mark X | computers | 45 |
+| Oracle Lattice | Oracle Interface | computers | 46 |
+| Decoy Net X | ECM Jammer Mark X | computers | 47 |
+| Robotic Lines VII | Improved Robotic Controls VII | computers | 48 |
+| Logic Scrambler | Technology Nullifier | computers | 49 |
+| Fire Control XI | Battle Computer Mark XI | computers | 50 |
+| Reserve Tanks | Reserve Fuel Tanks | construction | 1 |
+| Foundry 9 | Improved Industrial Tech 9 | construction | 3 |
+| Waste Cut 80 | Reduced Industrial Waste 80% | construction | 5 |
+| Foundry 8 | Improved Industrial Tech 8 | construction | 8 |
+| Plate II | Duralloy Armor | construction | 10 |
+| Combat Suits | Battle Suits | construction | 11 |
+| Foundry 7 | Improved Industrial Tech 7 | construction | 13 |
+| Field Repair | Automated Repair System | construction | 14 |
+| Waste Cut 60 | Reduced Industrial Waste 60% | construction | 15 |
+| Plate III | Zortrium Armor | construction | 17 |
+| Foundry 6 | Improved Industrial Tech 6 | construction | 18 |
+| Foundry 5 | Improved Industrial Tech 5 | construction | 23 |
+| Exosuits | Armored Exoskeleton | construction | 24 |
+| Waste Cut 40 | Reduced Industrial Waste 40% | construction | 25 |
+| Plate IV | Andrium Armor | construction | 26 |
+| Foundry 4 | Improved Industrial Tech 4 | construction | 28 |
+| Foundry 3 | Improved Industrial Tech 3 | construction | 33 |
+| Plate V | Tritanium Armor | construction | 34 |
+| Waste Cut 20 | Reduced Industrial Waste 20% | construction | 35 |
+| Damage Control | Advanced Damage Control | construction | 36 |
+| Foundry 2 | Improved Industrial Tech 2 | construction | 38 |
+| Power Armor | Powered Armor | construction | 40 |
+| Plate VI | Adamantium Armor | construction | 42 |
+| Clean Industry | Industrial Waste Elimination | construction | 45 |
+| Plate VII | Neutronium Armor | construction | 50 |
+| Barrier I | Class I Deflector Shields | forceFields | 1 |
+| Barrier II | Class II Deflector Shields | forceFields | 4 |
+| Personal Barrier | Personal Deflector Shield | forceFields | 8 |
+| Barrier III | Class III Deflector Shields | forceFields | 10 |
+| Colony Barrier V | Class V Planetary Shield | forceFields | 12 |
+| Barrier IV | Class IV Deflector Shields | forceFields | 14 |
+| Repulsor | Repulsor Beam | forceFields | 16 |
+| Barrier V | Class V Deflector Shields | forceFields | 20 |
+| Absorption Screen | Personal Absorption Shield | forceFields | 21 |
+| Colony Barrier X | Class X Planetary Shield | forceFields | 22 |
+| Barrier VI | Class VI Deflector Shields | forceFields | 24 |
+| Cloak Field | Cloaking Device | forceFields | 27 |
+| Barrier VII | Class VII Deflector Shields | forceFields | 30 |
+| Zyro Screen | Zyro Shield | forceFields | 31 |
+| Colony Barrier XV | Class XV Planetary Shield | forceFields | 32 |
+| Barrier IX | Class IX Deflector Shields | forceFields | 34 |
+| Stasis Field | Stasis Field | forceFields | 37 |
+| Barrier Screen | Personal Barrier Shield | forceFields | 38 |
+| Barrier XI | Class XI Deflector Shields | forceFields | 40 |
+| Colony Barrier XX | Class XX Planetary Shield | forceFields | 42 |
+| Collapse Generator | Black Hole Generator | forceFields | 43 |
+| Barrier XIII | Class XIII Deflector Shields | forceFields | 44 |
+| Lightning Screen | Lightning Shield | forceFields | 46 |
+| Barrier XV | Class XV Deflector Shields | forceFields | 50 |
+| Eco Cycle | Ecological Restoration | planetology | 1 |
+| Terraforming +10 | Improved Terraforming +10 | planetology | 2 |
+| Barren Settlement | Controlled Barren Environment | planetology | 3 |
+| Eco Cycle II | Improved Eco Restoration | planetology | 5 |
+| Tundra Settlement | Controlled Tundra Environment | planetology | 6 |
+| Terraforming +20 | Improved Terraforming +20 | planetology | 8 |
+| Dead Settlement | Controlled Dead Environment | planetology | 9 |
+| Spore Cloud | Death Spores | planetology | 10 |
+| Inferno Settlement | Controlled Inferno Environment | planetology | 12 |
+| Eco Cycle III | Enhanced Eco Restoration | planetology | 13 |
+| Terraforming +30 | Improved Terraforming +30 | planetology | 14 |
+| Toxic Settlement | Controlled Toxic Environment | planetology | 15 |
+| Soil Enrichment | Soil Enrichment | planetology | 16 |
+| Toxin Screen | Bio Toxin Antidote | planetology | 17 |
+| Radiated Settlement | Controlled Radiated Environment | planetology | 18 |
+| Terraforming +40 | Improved Terraforming +40 | planetology | 20 |
+| Cloning Vats | Cloning | planetology | 21 |
+| Atmosphere Shift | Atmospheric Terraforming | planetology | 22 |
+| Eco Cycle IV | Advanced Eco Restoration | planetology | 24 |
+| Terraforming +50 | Improved Terraforming +50 | planetology | 26 |
+| Blight Agent | Doom Virus | planetology | 27 |
+| Gaia Soil | Advanced Soil Enrichment | planetology | 30 |
+| Terraforming +60 | Improved Terraforming +60 | planetology | 32 |
+| Eco Cycle V | Complete Eco Restoration | planetology | 34 |
+| Universal Screen | Universal Antidote | planetology | 36 |
+| Terraforming +80 | Improved Terraforming +80 | planetology | 38 |
+| Terminus Agent | Bio Terminator | planetology | 40 |
+| Rapid Cloning | Advanced Cloning | planetology | 42 |
+| Terraforming +100 | Improved Terraforming +100 | planetology | 44 |
+| Terraforming +120 | Complete Terraforming | planetology | 50 |
+| Retro Drive | Retro Engines (Warp 1) | propulsion | 1 |
+| Range Cell 4 | Hydrogen Fuel Cells (Range 4) | propulsion | 3 |
+| Range Cell 5 | Deuterium Fuel Cells (Range 5) | propulsion | 5 |
+| Nuclear Drive | Nuclear Engines (Warp 2) | propulsion | 6 |
+| Range Cell 6 | Irridium Fuel Cells (Range 6) | propulsion | 9 |
+| Stabilizer | Inertial Stabilizer | propulsion | 10 |
+| Sub-Light Drive | Sub-Light Drives (Warp 3) | propulsion | 12 |
+| Range Cell 7 | Dotomite Crystals (Range 7) | propulsion | 14 |
+| Pulse Burst | Energy Pulsar | propulsion | 16 |
+| Fusion Drive | Fusion Drives (Warp 4) | propulsion | 18 |
+| Range Cell 8 | Uridium Fuel Cells (Range 8) | propulsion | 19 |
+| Warp Breaker | Warp Dissipator | propulsion | 20 |
+| Range Cell 9 | Reajax II Fuel Cells (Range 9) | propulsion | 23 |
+| Impulse Drive | Impulse Drives (Warp 5) | propulsion | 24 |
+| Star Gate | Intergalactic Star Gates | propulsion | 27 |
+| Range Cell 10 | Trilithium Crystals (Range 10) | propulsion | 29 |
+| Ion Drive | Ion Drives (Warp 6) | propulsion | 30 |
+| Beam Focus | High Energy Focus | propulsion | 34 |
+| Antimatter Drive | Anti-Matter Drives (Warp 7) | propulsion | 36 |
+| Fold Jump | Sub-Space Teleporter | propulsion | 38 |
+| Ion Burst | Ionic Pulsar | propulsion | 40 |
+| Unlimited Range | Thorium Cells | propulsion | 41 |
+| Phased Drive | Inter-Phased Drives (Warp 8) | propulsion | 42 |
+| Fold Anchor | Sub-Space Interdictor | propulsion | 43 |
+| Drop Beams | Combat Transporters | propulsion | 45 |
+| Nullifier | Inertial Nullifier | propulsion | 46 |
+| Hyper Drive | Hyper Drives (Warp 9) | propulsion | 48 |
+| Phase Shift | Displacement Device | propulsion | 50 |
+| Sidearm Laser | Hand Lasers | weapons | 2 |
+| Ion Rifle | Ion Rifle | weapons | 12 |
+| Fusion Rifle | Fusion Rifle | weapons | 24 |
+| Hand Phasor | Hand Phasor | weapons | 31 |
+| Plasma Rifle | Plasma Rifle | weapons | 42 |
+| Interceptor Rocket | Anti-Missile Rockets | weapons | 6 |
+| Ion Stream | Ion Stream Projector | weapons | 21 |
+| Neutron Stream | Neutron Stream Projector | weapons | 47 |
+| Laser | Lasers | weapons | 1 |
+| Gatling Laser | Gatling Laser | weapons | 5 |
+| Pellet Gun | Neutron Pellet Gun | weapons | 7 |
+| Ion Cannon | Ion Cannon | weapons | 10 |
+| Mass Driver | Mass Driver | weapons | 13 |
+| Neutron Blaster | Neutron Blaster | weapons | 15 |
+| Graviton Beam | Graviton Beam | weapons | 17 |
+| Hard Beam | Hard Beam | weapons | 19 |
+| Fusion Beam | Fusion Beam | weapons | 20 |
+| Megabolt | Megabolt Cannon | weapons | 25 |
+| Phasor | Phasor | weapons | 26 |
+| Auto Blaster | Auto Blaster | weapons | 28 |
+| Tachyon Beam | Tachyon Beam | weapons | 30 |
+| Gauss Cannon | Gauss Autocannon | weapons | 32 |
+| Particle Beam | Particle Beam | weapons | 33 |
+| Plasma Cannon | Plasma Cannon | weapons | 35 |
+| Disruptor | Disruptor | weapons | 37 |
+| Pulse Phasor | Pulse Phasor | weapons | 38 |
+| Tri-Focus | Tri-Focus Plasma Cannon | weapons | 45 |
+| Star Converter | Stellar Converter | weapons | 46 |
+| Mauler | Mauler Device | weapons | 48 |
+| Nuclear Missile | Nuclear Missile | weapons | 1 |
+| Swift Rocket | Hyper-V Rockets | weapons | 4 |
+| Heavy Rocket | Hyper-X Rockets | weapons | 8 |
+| Cluster V | Scatter Pack V | weapons | 11 |
+| Lance Missile | Merculite Missiles | weapons | 14 |
+| Needle Missile | Stinger Missiles | weapons | 18 |
+| Antimatter Torpedo | Anti-Matter Torpedoes | weapons | 23 |
+| Cluster VII | Scatter Pack VII | weapons | 27 |
+| Pulson Missile | Pulson Missiles | weapons | 29 |
+| Hercular Missile | Hercular Missiles | weapons | 34 |
+| Hellfire Torpedo | Hellfire Torpedoes | weapons | 40 |
+| Zeon Missile | Zeon Missiles | weapons | 41 |
+| Proton Torpedo | Proton Torpedoes | weapons | 43 |
+| Cluster X | Scatter Pack X | weapons | 44 |
+| Plasma Torpedo | Plasma Torpedoes | weapons | 50 |
+| Fusion Bomb | Fusion Bomb | weapons | 9 |
+| Antimatter Bomb | Anti-Matter Bomb | weapons | 16 |
+| Omega Bomb | Omega-V Bomb | weapons | 22 |
+| Neutronium Bomb | Neutronium Bomb | weapons | 39 |
+| Nuclear Bomb | Nuclear Bomb | weapons | 1 |
+
+### Research
+
+- Base cost = difficulty (20/25/30/35/40) × level² × racial cost multiplier (Excellent 0.6, Good 0.8, Average 1, Poor 1.25). Computer players always use Average.
+- Six empire sliders total 100, with locks. Equal sets 16/16/16/16/18/18.
+- Continuous investment earns interest of min(15% of invested, 2 × this turn spend). A zero allotment shelves the project and cuts invested research by 10%.
+- After the base cost is paid, breakthrough chance rises 1% per extra 2% of base cost.
+- Tech level = floor(80% of the highest discovery) + 1 + discoveries beyond the starting techs, capped at 99.
+- Each empire rolls a limited list with racial affinity (Excellent 80%, Good 65%, Average 50%, Poor 30%). Every quintile keeps at least one tech. The list always includes a planetary shield, robotic controls, a missile, and Hydrogen or Deuterium fuel.
+
+### Design and combat
+
+- Six design slots. Hull space grows 2% per construction level. Miniaturization follows Table 10-2.
+- Tactical grid is 10×8. Initiative is maneuver + battle computer + 3 for a scanner. Beam hit chance uses the equal-level 50% table. Missile hit chance is clamp(5, 100, 50 + (attack − defense + tier) × 10).
+- Shields subtract from each hit. Stack spillover applies only to streaming beams. Retreat returns ships to the nearest friendly colony.
+- Bombardment fires 10 beam volleys and full missile and bomb racks. Collateral is 0.25 population and 1 factory per 100 hits while bases remain, doubled after the bases fall.
+- Ground combat adds race, armor, hand weapons, and personal shields. The defender has a +15 edge. Each captured factory has a 2% salvage chance, capped at six techs.

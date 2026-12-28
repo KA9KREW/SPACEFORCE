@@ -1,6 +1,8 @@
-import { canColonize, colonyAt, dist, empireById, nearestColonyDistance, starById } from './query'
+import { ENVIRONMENT_DEFS } from '../data'
+import { canColonize, colonyAt, dist, empireById, nearestColonyDistance, raceOf, starById } from './query'
 import { orderFleet } from './fleet'
 import { foundColony } from './colony'
+import { colonyEnvOf } from './design'
 import type { GameState } from './types'
 
 export function runAi(state: GameState): void {
@@ -85,6 +87,7 @@ function tryColonize(state: GameState, empireId: string): void {
     if ((fleet.ships.colony ?? 0) <= 0) continue
     const star = starById(state, fleet.starId)
     if (!star || colonyAt(state, star.id) || !canColonize(empire, star)) continue
+    if (!fleetCanSettle(state, fleet, star.id)) continue
     foundColony(state, star.id, empireId, star.name)
     fleet.ships.colony = (fleet.ships.colony ?? 1) - 1
     state.events.push({
@@ -96,6 +99,24 @@ function tryColonize(state: GameState, empireId: string): void {
   }
 }
 
+function fleetCanSettle(state: GameState, fleet: { ownerId: string; ships: Record<string, number> }, starId: string): boolean {
+  const empire = empireById(state, fleet.ownerId)
+  const star = starById(state, starId)
+  if (!empire || !star?.planet) return false
+  if (raceOf(empire).ignoreEnvironment || !ENVIRONMENT_DEFS[star.planet.environment].hostile) return true
+  const order = ['barren', 'tundra', 'dead', 'inferno', 'toxic', 'radiated']
+  const need = order.indexOf(star.planet.environment)
+  for (const [designId, count] of Object.entries(fleet.ships)) {
+    if (count <= 0) continue
+    const design = empire.designs.find((item) => item.id === designId)
+    if (!design) continue
+    const reach = colonyEnvOf(design.specials)
+    if (reach === 'standard') continue
+    if (order.indexOf(reach) >= need) return true
+  }
+  return false
+}
+
 export function playerColonizeReady(state: GameState): { starId: string; fleetId: string } | null {
   const player = state.playerId
   for (const fleet of state.fleets) {
@@ -104,6 +125,7 @@ export function playerColonizeReady(state: GameState): { starId: string; fleetId
     const star = starById(state, fleet.starId)
     const empire = empireById(state, player)
     if (!star || !empire || colonyAt(state, star.id) || !canColonize(empire, star)) continue
+    if (!fleetCanSettle(state, fleet, star.id)) continue
     return { starId: star.id, fleetId: fleet.id }
   }
   return null

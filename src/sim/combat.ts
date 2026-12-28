@@ -1,0 +1,626 @@
+import { HULL_DEFS, WEAPON_BY_ID, type HullId } from '../data'
+import { beamHitChance, chebyshev, initiativeOf, missileHitChance, raceCombatBonus, scaledDamage } from './combatMath'
+import { colonyAt, designWarp, empireById, starById } from './query'
+import { Rng } from './rng'
+import { baseHits, battleComputer, ecmLevel, shieldClass, transportHits } from './techEffects'
+import type { BattleState, CombatStack, GameState } from './types'
+
+export const GRID_W = 10
+export const GRID_H = 8
+
+function rngOf(state: GameState): Rng {
+  const rng = new Rng(state.rngState)
+  return rng
+}
+
+function saveRng(state: GameState, rng: Rng): void {
+  state.rngState = rng.state
+}
+
+function living(stack: CombatStack): number {
+  return stack.hullHp.filter((hp) => hp > 0).length
+}
+
+export function stackCount(stack: CombatStack): number {
+  return living(stack)
+}
+
+function applyHits(stack: CombatStack, damage: number, stream: boolean): number {
+  let left = damage
+  let killed = 0
+  for (let i = 0; i < stack.hullHp.length && left > 0; i += 1) {
+    if (stack.hullHp[i]! <= 0) continue
+    if (left >= stack.hullHp[i]!) {
+      left -= stack.hullHp[i]!
+      stack.hullHp[i] = 0
+      killed += 1
+      if (!stream) break
+    } else {
+      stack.hullHp[i]! -= left
+      left = 0
+    }
+  }
+  return killed
+}
+
+function designOf(state: GameState, ownerId: string, designId: string) {
+  return empireById(state, ownerId)?.designs.find((design) => design.id === designId)
+}
+
+function makeShipStack(state: GameState, fleetId: string, ownerId: string, designId: string, count: number, x: number, y: number, id: string, nebula: boolean): CombatStack | null {
+  const empire = empireById(state, ownerId)
+  if (!empire || count <= 0) return null
+  const bonus = raceCombatBonus(empire.raceId)
+  if (designId === 'transport') {
+    const hp = transportHits(empire)
+    return {
+      id,
+      ownerId,
+      fleetId,
+      designId,
+      name: 'Transport',
+      hull: 'small',
+      x,
+      y,
+      hullHp: Array.from({ length: count }, () => hp),
+      maxHp: hp,
+      shield: 0,
+      computer: 0,
+      ecm: 0,
+      maneuver: 1,
+      speed: Math.max(1, Math.floor(designWarp(empire, 'transport') / 2)),
+      attack: 0,
+      beamDef: 1,
+      missileDef: 1,
+      initiative: 1,
+      scanner: false,
+      repair: 0,
+      weapons: [],
+      moved: false,
+      fired: false,
+      done: false,
+      waited: false,
+      retreated: false,
+    }
+  }
+  const design = designOf(state, ownerId, designId)
+  if (!design) return null
+  const scanner = design.specials.includes('battle-scanner')
+  const repair = design.specials.includes('damage-control') ? 0.3 : design.specials.includes('repair') ? 0.15 : 0
+  return {
+    id,
+    ownerId,
+    fleetId,
+    designId,
+    name: design.name,
+    hull: design.hull,
+    x,
+    y,
+    hullHp: Array.from({ length: count }, () => design.hp),
+    maxHp: design.hp,
+    shield: nebula ? 0 : design.shield,
+    computer: design.computer,
+    ecm: design.ecm,
+    maneuver: design.maneuver,
+    speed: design.speed,
+    attack: design.attack + bonus.attack,
+    beamDef: design.beamDef + bonus.defense,
+    missileDef: design.missileDef + bonus.defense,
+    initiative: initiativeOf(design.maneuver, design.computer, scanner, bonus.initiative),
+    scanner,
+    repair,
+    weapons: design.weapons.map((mount) => {
+      const def = WEAPON_BY_ID[mount.id]
+      return { id: mount.id, count: mount.count, heavy: mount.heavy, ammo: (def?.ammo ?? 0) * mount.count }
+    }),
+    moved: false,
+    fired: false,
+    done: false,
+    waited: false,
+    retreated: false,
+  }
+}
+
+export function createBattle(state: GameState, starId: string, attackerId: string, defenderId: string): BattleState {
+  const star = starById(state, starId)
+  const friendly = attackerId === state.playerId || defenderId === state.playerId ? state.playerId : attackerId
+  const enemy = friendly === attackerId ? defenderId : attackerId
+  const stacks: CombatStack[] = []
+  let n = 0
+  const place = (ownerId: string, left: boolean) => {
+    const fleets = state.fleets.filter((fleet) => fleet.ownerId === ownerId && fleet.starId === starId)
+    let row = 0
+    for (const fleet of fleets) {
+      for (const [designId, count] of Object.entries(fleet.ships)) {
+        if (count <= 0) continue
+        const y = Math.min(GRID_H - 1, Math.floor((GRID_H - count) / 2) + row)
+        const stack = makeShipStack(state, fleet.id, ownerId, designId, count, left ? 0 : GRID_W - 1, Math.min(GRID_H - 1, y), `s${n}`, Boolean(star?.inNebula))
+        n += 1
+        row += 1
+        if (stack) stacks.push(stack)
+      }
+    }
+  }
+  place(friendly, true)
+  place(enemy, false)
+  const colony = colonyAt(state, starId)
+  if (colony && (colony.ownerId === attackerId || colony.ownerId === defenderId)) {
+    const ownerLeft = colony.ownerId === friendly
+    const x = ownerLeft ? 1 : GRID_W - 2
+    const y = 3
+    if (colony.bases > 0) {
+      const owner = empireById(state, colony.ownerId)!
+      const hp = baseHits(owner)
+      const nebula = Boolean(star?.inNebula)
+      stacks.push({
+        id: 'bases',
+        ownerId: colony.ownerId,
+        fleetId: '',
+        designId: 'base',
+        name: 'Missile Base',
+        hull: 'base',
+        x,
+        y,
+        hullHp: Array.from({ length: colony.bases }, () => hp),
+        maxHp: hp,
+        shield: nebula ? 0 : shieldClass(owner),
+        computer: battleComputer(owner),
+        ecm: ecmLevel(owner),
+        maneuver: 0,
+        speed: 0,
+        attack: battleComputer(owner) + 1,
+        beamDef: battleComputer(owner),
+        missileDef: battleComputer(owner) + ecmLevel(owner),
+        initiative: initiativeOf(0, battleComputer(owner), true, 0),
+        scanner: true,
+        repair: 0,
+        weapons: [{ id: bestBaseMissile(owner), count: 3, heavy: false, ammo: 99 }],
+        moved: true,
+        fired: false,
+        done: false,
+        waited: false,
+        retreated: false,
+      })
+    }
+    stacks.push({
+      id: 'planet',
+      ownerId: colony.ownerId,
+      fleetId: '',
+      designId: 'planet',
+      name: colony.name,
+      hull: 'planet',
+      x,
+      y,
+      hullHp: [99999],
+      maxHp: 99999,
+      shield: colony.planetShield,
+      computer: 0,
+      ecm: 0,
+      maneuver: 0,
+      speed: 0,
+      attack: 0,
+      beamDef: 0,
+      missileDef: 1,
+      initiative: -1,
+      scanner: false,
+      repair: 0,
+      weapons: [],
+      moved: true,
+      fired: true,
+      done: true,
+      waited: false,
+      retreated: false,
+    })
+  }
+  const battle: BattleState = {
+    starId,
+    attackerId,
+    defenderId,
+    round: 1,
+    stacks,
+    missiles: [],
+    log: [`Battle at ${star?.name ?? starId}.`],
+    fx: [],
+    activeId: null,
+    done: false,
+    winnerId: null,
+    planetHits: 0,
+  }
+  state.pendingBattle = battle
+  pickActive(state)
+  advanceAi(state)
+  return battle
+}
+
+function bestBaseMissile(owner: { tech: { known: string[] } }): string {
+  const order = ['plasma-torpedo', 'zeon', 'hercular', 'pulson', 'needle', 'lance', 'heavy-rocket', 'swift-rocket', 'nuclear-missile']
+  return order.find((id) => owner.tech.known.includes(id)) ?? 'nuclear-missile'
+}
+
+function activeStacks(battle: BattleState): CombatStack[] {
+  return battle.stacks.filter((stack) => stackCount(stack) > 0 && !stack.retreated && stack.designId !== 'planet')
+}
+
+function pickActive(state: GameState): void {
+  const battle = state.pendingBattle
+  if (!battle || battle.done) return
+  const ready = activeStacks(battle).filter((stack) => !stack.done)
+  ready.sort((a, b) => {
+    const ai = a.waited ? 0 : a.initiative
+    const bi = b.waited ? 0 : b.initiative
+    if (bi !== ai) return bi - ai
+    const aPlayer = a.ownerId === state.playerId ? 1 : 0
+    const bPlayer = b.ownerId === state.playerId ? 1 : 0
+    return aPlayer - bPlayer
+  })
+  battle.activeId = ready[0]?.id ?? null
+  if (!battle.activeId) endRound(state)
+}
+
+function endRound(state: GameState): void {
+  const battle = state.pendingBattle
+  if (!battle || battle.done) return
+  const rng = rngOf(state)
+  for (const missile of [...battle.missiles]) {
+    const target = battle.stacks.find((stack) => stack.id === missile.targetId)
+    if (!target || stackCount(target) <= 0) {
+      battle.missiles = battle.missiles.filter((item) => item.id !== missile.id)
+      continue
+    }
+    const steps = Math.max(1, Math.round(missile.speed))
+    for (let i = 0; i < steps; i += 1) {
+      if (missile.x < target.x) missile.x += 1
+      else if (missile.x > target.x) missile.x -= 1
+      if (missile.y < target.y) missile.y += 1
+      else if (missile.y > target.y) missile.y -= 1
+    }
+    missile.ttl -= 1
+    if (chebyshev(missile.x, missile.y, target.x, target.y) <= 0) {
+      const chance = missileHitChance(missile.attack, target.missileDef, missile.tier)
+      const roll = rng.int(1, 100)
+      const hit = roll <= chance
+      battle.fx.push({ kind: missile.kind, fromX: missile.x, fromY: missile.y, toX: target.x, toY: target.y, hit })
+      if (hit) hurt(state, target, missile.damage, false, missile.ownerId)
+      battle.missiles = battle.missiles.filter((item) => item.id !== missile.id)
+    } else if (missile.ttl <= 0) {
+      battle.missiles = battle.missiles.filter((item) => item.id !== missile.id)
+    }
+  }
+  for (const stack of battle.stacks) {
+    if (stack.repair > 0) {
+      for (let i = 0; i < stack.hullHp.length; i += 1) {
+        if (stack.hullHp[i]! > 0) stack.hullHp[i] = Math.min(stack.maxHp, stack.hullHp[i]! + stack.maxHp * stack.repair)
+      }
+    }
+    stack.moved = stack.designId === 'base'
+    stack.fired = false
+    stack.done = stack.designId === 'planet'
+    stack.waited = false
+  }
+  saveRng(state, rng)
+  battle.round += 1
+  if (battle.round > 50) {
+    for (const stack of battle.stacks) {
+      if (stack.ownerId === battle.attackerId) stack.retreated = true
+    }
+    battle.log.push('Fifty rounds elapsed. The attacker withdraws.')
+    finishBattle(state)
+    return
+  }
+  if (checkOver(state)) return
+  pickActive(state)
+}
+
+function checkOver(state: GameState): boolean {
+  const battle = state.pendingBattle
+  if (!battle) return true
+  const attackers = activeStacks(battle).filter((stack) => stack.ownerId === battle.attackerId)
+  const defenders = activeStacks(battle).filter((stack) => stack.ownerId === battle.defenderId)
+  if (attackers.length === 0 || defenders.length === 0) {
+    finishBattle(state)
+    return true
+  }
+  return false
+}
+
+function hurt(state: GameState, target: CombatStack, raw: number, stream: boolean, fromId: string): void {
+  const battle = state.pendingBattle
+  if (!battle) return
+  const shield = target.shield + (target.designId === 'base' || target.designId === 'planet' ? colonyAt(state, battle.starId)?.planetShield ?? 0 : 0)
+  const damage = Math.max(0, raw - shield)
+  if (damage <= 0) {
+    battle.fx.push({ kind: 'shield', fromX: target.x, fromY: target.y, toX: target.x, toY: target.y, hit: true })
+    return
+  }
+  if (target.designId === 'planet') {
+    battle.planetHits += damage
+    return
+  }
+  const killed = applyHits(target, damage, stream)
+  if (killed > 0) battle.fx.push({ kind: 'explode', fromX: target.x, fromY: target.y, toX: target.x, toY: target.y, hit: true })
+  void fromId
+}
+
+function weaponRange(stack: CombatStack, weaponId: string, heavy: boolean): number {
+  const def = WEAPON_BY_ID[weaponId]
+  if (!def) return 0
+  let range = heavy && def.allowHeavy ? def.heavyRange : def.range
+  if (def.kind === 'beam' && stack.designId !== 'base') range += 0
+  return range
+}
+
+export function fireAt(state: GameState, stackId: string, targetId: string): void {
+  const battle = state.pendingBattle
+  const stack = battle?.stacks.find((item) => item.id === stackId)
+  const target = battle?.stacks.find((item) => item.id === targetId)
+  if (!battle || !stack || !target || stack.fired || stack.ownerId === target.ownerId) return
+  const rng = rngOf(state)
+  const dist = chebyshev(stack.x, stack.y, target.x, target.y)
+  for (const mount of stack.weapons) {
+    const def = WEAPON_BY_ID[mount.id]
+    if (!def) continue
+    const range = weaponRange(stack, mount.id, mount.heavy) + (stack.weapons && stack.designId !== 'base' ? 0 : 0)
+    const baseRange = stack.designId === 'base' && (def.kind === 'missile' || def.kind === 'torpedo') ? range * 2 : range
+    if (dist > baseRange) continue
+    if (def.kind === 'bomb' && target.designId !== 'planet' && target.designId !== 'base') continue
+    const shots = def.shots * mount.count * def.volley
+    for (let shot = 0; shot < shots; shot += 1) {
+      if (def.ammo > 0) {
+        if (mount.ammo <= 0) break
+        mount.ammo -= 1
+      }
+      if (def.kind === 'missile' || def.kind === 'torpedo') {
+        battle.missiles.push({
+          id: `m${battle.missiles.length}-${battle.round}-${shot}`,
+          ownerId: stack.ownerId,
+          targetId: target.id,
+          x: stack.x,
+          y: stack.y,
+          speed: def.speed + (stack.designId === 'base' ? 1 : 0),
+          ttl: stack.designId === 'base' ? 3 : 2,
+          damage: def.max,
+          attack: stack.attack + def.tracking,
+          tier: def.tier,
+          kind: def.kind,
+        })
+        battle.fx.push({ kind: def.kind, fromX: stack.x, fromY: stack.y, toX: target.x, toY: target.y, hit: true })
+        continue
+      }
+      const chance = beamHitChance(stack.attack + (def.kind === 'bomb' ? 0 : 0), target.designId === 'planet' ? target.missileDef : target.beamDef)
+      const roll = rng.int(1, 100)
+      const max = mount.heavy && def.allowHeavy ? def.heavyMax : def.max
+      let dmg = scaledDamage(def.min, max, chance, roll)
+      if (def.halveShield) {
+        /* shield halving is applied by reducing the shield check: handled in hurt via a temporary */
+      }
+      battle.fx.push({ kind: def.kind === 'bomb' ? 'bomb' : 'beam', fromX: stack.x, fromY: stack.y, toX: target.x, toY: target.y, hit: dmg > 0 })
+      if (dmg > 0) {
+        if (def.halveShield) {
+          const saved = target.shield
+          target.shield = Math.floor(saved / 2)
+          hurt(state, target, dmg, def.stream, stack.ownerId)
+          target.shield = saved
+        } else hurt(state, target, dmg, def.stream, stack.ownerId)
+      }
+    }
+  }
+  stack.fired = true
+  saveRng(state, rng)
+  battle.log.push(`${stack.name} fired at ${target.name}.`)
+  if (stack.moved || stack.designId === 'base') stack.done = true
+  if (checkOver(state)) return
+  if (stack.done) pickActive(state)
+}
+
+export function moveStack(state: GameState, stackId: string, x: number, y: number): void {
+  const battle = state.pendingBattle
+  const stack = battle?.stacks.find((item) => item.id === stackId)
+  if (!battle || !stack || stack.moved || stack.designId === 'base' || stack.designId === 'planet') return
+  if (x < 0 || y < 0 || x >= GRID_W || y >= GRID_H) return
+  if (chebyshev(stack.x, stack.y, x, y) > stack.speed) return
+  const planet = battle.stacks.find((item) => item.designId === 'planet')
+  if (planet && planet.x === x && planet.y === y) return
+  if (battle.stacks.some((item) => item.id !== stack.id && stackCount(item) > 0 && !item.retreated && item.x === x && item.y === y && item.designId !== 'planet')) return
+  stack.x = x
+  stack.y = y
+  stack.moved = true
+  if (stack.fired) stack.done = true
+  if (stack.done) pickActive(state)
+}
+
+export function waitStack(state: GameState, stackId: string): void {
+  const stack = state.pendingBattle?.stacks.find((item) => item.id === stackId)
+  if (!stack || stack.waited) return
+  stack.waited = true
+  stack.done = false
+  pickActive(state)
+}
+
+export function retreatStack(state: GameState, stackId: string): void {
+  const battle = state.pendingBattle
+  const stack = battle?.stacks.find((item) => item.id === stackId)
+  if (!battle || !stack) return
+  const edge = stack.ownerId === state.playerId || stack.ownerId === battle.attackerId ? 0 : GRID_W - 1
+  const onEdge = stack.ownerId === battle.attackerId ? stack.x === 0 : stack.x === GRID_W - 1
+  void edge
+  if (!onEdge && stack.designId !== 'base') {
+    battle.log.push(`${stack.name} must reach its own edge to retreat.`)
+    return
+  }
+  stack.retreated = true
+  stack.done = true
+  battle.log.push(`${stack.name} retreated.`)
+  if (checkOver(state)) return
+  pickActive(state)
+}
+
+export function doneStack(state: GameState, stackId: string): void {
+  const stack = state.pendingBattle?.stacks.find((item) => item.id === stackId)
+  if (!stack) return
+  stack.done = true
+  pickActive(state)
+}
+
+function nearestEnemy(battle: BattleState, stack: CombatStack): CombatStack | null {
+  const foes = activeStacks(battle).filter((item) => item.ownerId !== stack.ownerId)
+  foes.sort((a, b) => chebyshev(stack.x, stack.y, a.x, a.y) - chebyshev(stack.x, stack.y, b.x, b.y))
+  return foes[0] ?? battle.stacks.find((item) => item.designId === 'planet' && item.ownerId !== stack.ownerId) ?? null
+}
+
+export function aiAct(state: GameState): void {
+  const battle = state.pendingBattle
+  if (!battle || battle.done) return
+  const stack = battle.stacks.find((item) => item.id === battle.activeId)
+  if (!stack) return
+  const foe = nearestEnemy(battle, stack)
+  if (!foe) {
+    stack.done = true
+    pickActive(state)
+    return
+  }
+  const dist = chebyshev(stack.x, stack.y, foe.x, foe.y)
+  const range = Math.max(1, ...stack.weapons.map((mount) => weaponRange(stack, mount.id, mount.heavy)))
+  if (stack.weapons.length > 0 && dist <= range && !stack.fired) fireAt(state, stack.id, foe.id)
+  const live = state.pendingBattle?.stacks.find((item) => item.id === stack.id)
+  if (!live || live.done || state.pendingBattle?.done) return
+  if (!live.moved && live.designId !== 'base') {
+    const stepX = Math.sign(foe.x - live.x)
+    const stepY = Math.sign(foe.y - live.y)
+    const nx = Math.max(0, Math.min(GRID_W - 1, live.x + stepX * Math.min(live.speed, Math.abs(foe.x - live.x))))
+    const ny = Math.max(0, Math.min(GRID_H - 1, live.y + stepY * Math.min(live.speed, Math.abs(foe.y - live.y))))
+    moveStack(state, live.id, nx === live.x && ny === live.y ? live.x : nx, ny)
+  }
+  const again = state.pendingBattle?.stacks.find((item) => item.id === stack.id)
+  if (again && !again.done) {
+    again.done = true
+    pickActive(state)
+  }
+}
+
+export function advanceAi(state: GameState): void {
+  let guard = 0
+  while (state.pendingBattle && !state.pendingBattle.done && guard < 400) {
+    guard += 1
+    const battle = state.pendingBattle
+    const stack = battle.stacks.find((item) => item.id === battle.activeId)
+    if (!stack) break
+    if (stack.ownerId === state.playerId) break
+    aiAct(state)
+  }
+}
+
+export function autoResolveBattle(state: GameState): void {
+  let guard = 0
+  while (state.pendingBattle && !state.pendingBattle.done && guard < 800) {
+    guard += 1
+    const battle = state.pendingBattle
+    const stack = battle.stacks.find((item) => item.id === battle.activeId)
+    if (!stack) {
+      pickActive(state)
+      continue
+    }
+    aiAct(state)
+  }
+  if (state.pendingBattle && !state.pendingBattle.done) finishBattle(state)
+}
+
+function nearestFriendly(state: GameState, ownerId: string, fromId: string): string | null {
+  const from = starById(state, fromId)
+  let best: string | null = null
+  let bestD = Infinity
+  for (const colony of state.colonies) {
+    if (colony.ownerId !== ownerId) continue
+    const star = starById(state, colony.starId)
+    if (!star || !from) continue
+    const d = Math.hypot(star.x - from.x, star.y - from.y)
+    if (d < bestD) {
+      bestD = d
+      best = colony.starId
+    }
+  }
+  return best
+}
+
+export function finishBattle(state: GameState): void {
+  const battle = state.pendingBattle
+  if (!battle) return
+  const attackers = activeStacks(battle).filter((stack) => stack.ownerId === battle.attackerId)
+  const defenders = activeStacks(battle).filter((stack) => stack.ownerId === battle.defenderId)
+  battle.winnerId = attackers.length > 0 && defenders.length === 0 ? battle.attackerId : battle.defenderId
+  battle.done = true
+  const counts = new Map<string, Record<string, number>>()
+  const retreated = new Map<string, Record<string, number>>()
+  for (const stack of battle.stacks) {
+    if (!stack.fleetId || stack.designId === 'base' || stack.designId === 'planet') continue
+    const bucket = stack.retreated ? retreated : counts
+    const key = stack.fleetId
+    const ships = bucket.get(key) ?? {}
+    ships[stack.designId] = (ships[stack.designId] ?? 0) + stackCount(stack)
+    bucket.set(key, ships)
+  }
+  for (const fleet of state.fleets) {
+    if (fleet.starId !== battle.starId) continue
+    if (fleet.ownerId !== battle.attackerId && fleet.ownerId !== battle.defenderId) continue
+    fleet.ships = counts.get(fleet.id) ?? {}
+  }
+  for (const [fleetId, ships] of retreated) {
+    const source = state.fleets.find((fleet) => fleet.id === fleetId)
+    const owner = source?.ownerId
+    if (!owner) continue
+    const dest = nearestFriendly(state, owner, battle.starId)
+    if (!dest) continue
+    const star = starById(state, dest)
+    state.fleets.push({
+      id: `retreat-${fleetId}-${state.turn}`,
+      ownerId: owner,
+      starId: dest,
+      destStarId: null,
+      fromStarId: null,
+      x: star?.x ?? 0,
+      y: star?.y ?? 0,
+      ships,
+      remaining: 0,
+      speed: 1,
+      arrived: false,
+    })
+  }
+  const colony = colonyAt(state, battle.starId)
+  const baseStack = battle.stacks.find((stack) => stack.id === 'bases')
+  if (colony && baseStack) colony.bases = stackCount(baseStack)
+  state.fleets = state.fleets.filter((fleet) => Object.values(fleet.ships).some((n) => n > 0))
+  const attackerLeft = state.fleets.some((fleet) => fleet.ownerId === battle.attackerId && fleet.starId === battle.starId && combatShips(fleet.ships) > 0)
+  const defenderLeft = state.fleets.some((fleet) => fleet.ownerId === battle.defenderId && fleet.starId === battle.starId && combatShips(fleet.ships) > 0)
+  const basesLeft = colony?.bases ?? 0
+  if (attackerLeft && !defenderLeft && colony && colony.ownerId !== battle.attackerId && basesLeft <= 0) {
+    state.pendingBombard = { starId: battle.starId, attackerId: battle.attackerId }
+    if (!state.settledStars.includes(battle.starId)) state.settledStars.push(battle.starId)
+  }
+  if (!state.settledStars.includes(battle.starId)) state.settledStars.push(battle.starId)
+  state.pendingBattle = null
+  void HULL_DEFS
+}
+
+export function combatShips(ships: Record<string, number>): number {
+  return Object.entries(ships).reduce((sum, [id, n]) => sum + (id === 'transport' ? 0 : n), 0)
+}
+
+export function reachable(battle: BattleState, stack: CombatStack): { x: number; y: number }[] {
+  const cells: { x: number; y: number }[] = []
+  const planet = battle.stacks.find((item) => item.designId === 'planet')
+  for (let y = 0; y < GRID_H; y += 1) {
+    for (let x = 0; x < GRID_W; x += 1) {
+      if (chebyshev(stack.x, stack.y, x, y) > stack.speed) continue
+      if (planet && planet.x === x && planet.y === y) continue
+      if (battle.stacks.some((item) => item.id !== stack.id && stackCount(item) > 0 && !item.retreated && item.x === x && item.y === y && item.designId !== 'planet')) continue
+      cells.push({ x, y })
+    }
+  }
+  return cells
+}
+
+export function inWeaponRange(stack: CombatStack, target: CombatStack): boolean {
+  const dist = chebyshev(stack.x, stack.y, target.x, target.y)
+  return stack.weapons.some((mount) => dist <= weaponRange(stack, mount.id, mount.heavy))
+}
+
+export type { HullId }
