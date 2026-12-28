@@ -1,153 +1,111 @@
-import { BIOME_DEFS, isCivilianHull } from '../data'
-import { canBuild, tickColony } from './colony'
-import { colonize as playerColonize, dist, fleetFuel, fleetSpeed, revealAround, starById } from './queryHelpers'
-import { availableTechs, tickResearch } from './research'
-import { designStats } from './query'
-import type { Empire, GameState } from './types'
-import { beginAssault } from './assault'
-import { hasTreaty } from './diplomacy'
-import { isHostileNpc } from './techEffects'
+import { canColonize, colonyAt, dist, empireById, nearestColonyDistance, starById } from './query'
+import { orderFleet } from './fleet'
+import { foundColony } from './colony'
+import type { GameState } from './types'
 
-export function runAiEmpire(state: GameState, empire: Empire) {
-  if (!empire.alive || empire.isPlayer || empire.factionId === 'remnant' || empire.factionId === 'guardian' || empire.factionId === 'monster' || empire.factionId === 'invader') return
-  const difficulty = state.options.difficulty
-  const colonies = state.colonies.filter((c) => c.empireId === empire.id)
-  for (const colony of colonies) {
-    colony.sliders = { ship: 25, def: 10, ind: 25, eco: 20, tech: 20 }
-    const queuedBuilding = (id: 'hydroponic' | 'factory' | 'robotic' | 'lab') =>
-      colony.queue.some((item) => item.kind === 'building' && item.id === id)
-    if (canBuild(state, colony, 'hydroponic') === null && !colony.buildings.includes('hydroponic') && !queuedBuilding('hydroponic')) {
-      colony.queue.push({ kind: 'building', id: 'hydroponic', remaining: 40 })
-    } else if (canBuild(state, colony, 'factory') === null && colony.buildings.filter((b) => b === 'factory').length < 2 && !queuedBuilding('factory')) {
-      colony.queue.push({ kind: 'building', id: 'factory', remaining: 60 })
-    } else if (canBuild(state, colony, 'robotic') === null && colony.buildings.filter((b) => b === 'robotic').length < 1 && !queuedBuilding('robotic')) {
-      colony.queue.push({ kind: 'building', id: 'robotic', remaining: 110 })
-    } else if (canBuild(state, colony, 'lab') === null && !colony.buildings.includes('lab') && !queuedBuilding('lab')) {
-      colony.queue.push({ kind: 'building', id: 'lab', remaining: 50 })
-    }
-    const destroyer = empire.designs.find((d) => d.hullId === 'destroyer')
-    const colonyShip = empire.designs.find((d) => d.hullId === 'colony')
-    const hasColonyShip = state.fleets.some((f) => f.empireId === empire.id && f.ships.some((s) => s.hullId === 'colony'))
-    if (!hasColonyShip && colonyShip && colony.queue.length < 2) {
-      colony.queue.push({ kind: 'ship', designId: colonyShip.id, remaining: designStats(colonyShip).cost })
-    } else if (destroyer && colony.queue.length < 2) {
-      colony.queue.push({ kind: 'ship', designId: destroyer.id, remaining: designStats(destroyer).cost })
-    }
-    tickColony(state, colony)
-    if (difficulty === 'hard') {
-      empire.treasury += 4
-      empire.research += 3
-    }
-  }
-  if (!empire.researching) empire.researching = availableTechs(state, empire.id)[0]?.id ?? null
-  tickResearch(state, empire.id)
-  if (difficulty === 'easy' && state.turn % 2 === 0) return
-  moveAiFleets(state, empire)
-}
-
-function moveAiFleets(state: GameState, empire: Empire) {
-  const fleets = state.fleets.filter((f) => f.empireId === empire.id && f.starId && f.eta <= 0)
-  for (const fleet of fleets) {
-    const colonyShip = fleet.ships.find((s) => s.hullId === 'colony')
-    if (colonyShip && fleet.starId) {
-      const here = starById(state, fleet.starId)
-      const local = here.planets.find((p) => p.kind !== 'gas' && p.kind !== 'belt' && !p.colonyId && BIOME_DEFS[p.biome].colonizable && (!BIOME_DEFS[p.biome].colonizeTech || empire.techs.includes(BIOME_DEFS[p.biome].colonizeTech!)))
-      if (local) {
-        aiColonize(state, fleet.id, local.id)
-        continue
-      }
-      const target = nearestColonizable(state, empire, fleet.starId, fleetFuel(state, fleet))
-      if (target) {
-        sendFleet(state, fleet.id, target)
-        continue
-      }
-    }
-    const war = fleet.ships.some((s) => !isCivilianHull(s.hullId))
-    if (war && fleet.starId) {
-      const prey = nearestEnemyStar(state, empire, fleet.starId, fleetFuel(state, fleet))
-      if (prey && state.turn > 6) sendFleet(state, fleet.id, prey)
-    }
+export function runAi(state: GameState): void {
+  for (const empire of state.empires) {
+    if (empire.isPlayer) continue
+    manageColonies(state, empire.id)
+    moveShips(state, empire.id)
+    tryColonize(state, empire.id)
   }
 }
 
-function sendFleet(state: GameState, fleetId: string, starId: string) {
-  const fleet = state.fleets.find((f) => f.id === fleetId)
-  if (!fleet?.starId) return
-  const from = starById(state, fleet.starId)
-  const to = starById(state, starId)
-  const distance = dist(from, to)
-  if (distance > fleetFuel(state, fleet) + 0.01) return
-  fleet.destStarId = starId
-  fleet.eta = Math.max(1, Math.ceil(distance / (fleetSpeed(state, fleet) * 6)))
-  fleet.starId = null
-}
-
-function nearestColonizable(state: GameState, empire: Empire, fromId: string, range: number) {
-  const from = starById(state, fromId)
-  let best: string | null = null
-  let bestD = range
-  for (const star of state.stars) {
-    if (!empire.knownStars.includes(star.id) && dist(from, star) > 24) continue
-    if (state.colonies.some((c) => c.starId === star.id)) continue
-    if (!star.planets.some((p) => p.kind !== 'gas' && p.kind !== 'belt' && !p.colonyId && BIOME_DEFS[p.biome].colonizable && (!BIOME_DEFS[p.biome].colonizeTech || empire.techs.includes(BIOME_DEFS[p.biome].colonizeTech!)))) continue
-    const d = dist(from, star)
-    if (d > 0.1 && d < bestD) {
-      bestD = d
-      best = star.id
-    }
-  }
-  return best
-}
-
-function nearestEnemyStar(state: GameState, empire: Empire, fromId: string, range: number) {
-  const from = starById(state, fromId)
-  let best: string | null = null
-  let bestD = range
+function manageColonies(state: GameState, empireId: string): void {
   for (const colony of state.colonies) {
-    if (colony.empireId === empire.id) continue
+    if (colony.ownerId !== empireId) continue
     const star = starById(state, colony.starId)
-    const d = dist(from, star)
-    if (d > 0.1 && d < bestD) {
-      bestD = d
-      best = star.id
+    if (!star?.planet) continue
+    const developed = colony.factories >= colony.pop * 2 && colony.pop >= star.planet.maxPop * 0.8
+    if (colony.justColonized || colony.pop < 20) {
+      colony.sliders = { ship: 10, def: 0, ind: 55, eco: 25, tech: 10 }
+      colony.buildDesignId = 'colony'
+    } else if (!developed) {
+      colony.sliders = { ship: 15, def: 5, ind: 50, eco: 15, tech: 15 }
+      colony.buildDesignId = colony.pop > 30 ? 'colony' : 'scout'
+    } else {
+      colony.sliders = { ship: 35, def: 10, ind: 10, eco: 10, tech: 35 }
+      colony.buildDesignId = 'scout'
+    }
+    colony.justColonized = false
+  }
+}
+
+function moveShips(state: GameState, empireId: string): void {
+  const empire = empireById(state, empireId)
+  if (!empire) return
+  for (const fleet of [...state.fleets]) {
+    if (fleet.ownerId !== empireId || !fleet.starId || fleet.destStarId) continue
+    const scouts = fleet.ships.scout ?? 0
+    if (scouts > 0) {
+      const target = pickScoutTarget(state, empireId, fleet.starId)
+      if (target) orderFleet(state, fleet.id, target, { scout: 1, colony: 0 })
+    }
+    const colonies = fleet.ships.colony ?? 0
+    if (colonies > 0) {
+      const target = pickColonyTarget(state, empireId, fleet.starId)
+      if (target) {
+        const live = state.fleets.find((item) => item.ownerId === empireId && item.starId === fleet.starId && (item.ships.colony ?? 0) > 0)
+        if (live) orderFleet(state, live.id, target, { colony: 1 })
+      }
     }
   }
-  return best
 }
 
-function aiColonize(state: GameState, fleetId: string, planetId: string) {
-  const fleet = state.fleets.find((f) => f.id === fleetId)
-  if (!fleet) return
-  const prev = state.playerEmpireId
-  state.playerEmpireId = fleet.empireId
-  playerColonize(state, fleetId, planetId)
-  state.playerEmpireId = prev
+function pickScoutTarget(state: GameState, empireId: string, fromId: string): string | null {
+  const from = starById(state, fromId)
+  const empire = empireById(state, empireId)
+  if (!from || !empire) return null
+  const options = state.stars
+    .filter((star) => !empire.explored.includes(star.id))
+    .map((star) => ({ star, range: nearestColonyDistance(state, empireId, star), d: dist(from, star) }))
+    .filter((item) => item.range <= 6.05)
+    .sort((a, b) => a.d - b.d)
+  return options[0]?.star.id ?? null
 }
 
-export function runRemnants(state: GameState) {
-  const remnant = state.empires.find((e) => e.factionId === 'remnant')
-  if (!remnant) return
-  for (const colony of state.colonies.filter((c) => c.empireId === remnant.id)) {
-    colony.pop = Math.min(colony.maxPop, colony.pop + 0.05)
-  }
+function pickColonyTarget(state: GameState, empireId: string, fromId: string): string | null {
+  const from = starById(state, fromId)
+  const empire = empireById(state, empireId)
+  if (!from || !empire) return null
+  const options = state.stars
+    .filter((star) => empire.explored.includes(star.id) && !colonyAt(state, star.id) && canColonize(empire, star))
+    .map((star) => ({ star, range: nearestColonyDistance(state, empireId, star), d: dist(from, star), score: star.planet?.maxPop ?? 0 }))
+    .filter((item) => item.range <= 3.05)
+    .sort((a, b) => b.score - a.score || a.d - b.d)
+  return options[0]?.star.id ?? null
 }
 
-export function aiAssaultIfPresent(state: GameState) {
+function tryColonize(state: GameState, empireId: string): void {
+  const empire = empireById(state, empireId)
+  if (!empire) return
   for (const fleet of state.fleets) {
-    if (fleet.empireId === state.playerEmpireId || !fleet.starId) continue
-    if (fleet.empireId === 'guardian' || fleet.empireId === 'monsters' || fleet.empireId === 'rift-invaders') continue
-    const colony = state.colonies.find((c) => c.starId === fleet.starId && c.empireId !== fleet.empireId)
-    if (!colony) continue
-    if (colony.empireId === state.playerEmpireId) {
-      const attacker = state.empires.find((e) => e.id === fleet.empireId)
-      const atWar = hasTreaty(state, state.playerEmpireId, fleet.empireId, 'war')
-      if (!atWar && !(attacker && isHostileNpc(attacker.factionId))) continue
-    }
-    const defenders = state.fleets.some((f) => f.starId === fleet.starId && f.empireId === colony.empireId)
-    if (!defenders && fleet.ships.some((s) => !isCivilianHull(s.hullId))) {
-      beginAssault(state, fleet.id, colony.planetId)
-    }
+    if (fleet.ownerId !== empireId || !fleet.starId) continue
+    if ((fleet.ships.colony ?? 0) <= 0) continue
+    const star = starById(state, fleet.starId)
+    if (!star || colonyAt(state, star.id) || !canColonize(empire, star)) continue
+    foundColony(state, star.id, empireId, star.name)
+    fleet.ships.colony = (fleet.ships.colony ?? 1) - 1
+    state.events.push({
+      id: `ai-col-${state.turn}-${star.id}`,
+      turn: state.turn,
+      text: `${empire.name} founded a colony on ${star.name}.`,
+      starId: star.id,
+    })
   }
 }
 
-export { revealAround }
+export function playerColonizeReady(state: GameState): { starId: string; fleetId: string } | null {
+  const player = state.playerId
+  for (const fleet of state.fleets) {
+    if (fleet.ownerId !== player || !fleet.starId) continue
+    if ((fleet.ships.colony ?? 0) <= 0) continue
+    const star = starById(state, fleet.starId)
+    const empire = empireById(state, player)
+    if (!star || !empire || colonyAt(state, star.id) || !canColonize(empire, star)) continue
+    return { starId: star.id, fleetId: fleet.id }
+  }
+  return null
+}
+

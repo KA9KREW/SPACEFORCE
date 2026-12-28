@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { ASSETS, BIOME_DEFS, type BiomeId } from '../data'
+import { ASSETS, ENVIRONMENT_DEFS, type EnvironmentId } from '../data'
 
 export type PlanetMeshOptions = {
-  biome: BiomeId
+  biome: EnvironmentId
   radius: number
-  rings: boolean
+  rings?: boolean
   seed?: number
   colonized?: boolean
   shielded?: boolean
@@ -20,9 +20,10 @@ function publicUrl(path: string): string {
   return `${normalizedBase}${path.replace(/^\//, '')}`
 }
 
-function planetMapPath(biome: BiomeId): string {
+function planetMapPath(biome: EnvironmentId): string {
   const maps = (ASSETS as { planetMaps?: Record<string, string> }).planetMaps ?? {}
-  return maps[biome] ?? maps.terran ?? 'assets/planets/terran.webp'
+  const def = ENVIRONMENT_DEFS[biome]
+  return maps[biome] ?? maps[def.map] ?? maps.terran ?? 'assets/planets/terran.webp'
 }
 
 function cloudsPath(): string {
@@ -75,23 +76,6 @@ function makeNightLights(seed: number): THREE.CanvasTexture {
   return tex
 }
 
-function makeRingTexture() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 32
-  const ctx = canvas.getContext('2d')!
-  for (let x = 0; x < 512; x += 1) {
-    const t = x / 512
-    const band = 0.25 + 0.75 * Math.abs(Math.sin(t * 38.0)) * (0.4 + 0.6 * Math.abs(Math.sin(t * 9.0)))
-    const fade = Math.sin(t * Math.PI)
-    ctx.fillStyle = `rgba(230, 214, 180, ${band * fade})`
-    ctx.fillRect(x, 0, 1, 32)
-  }
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return tex
-}
-
 function atmosphereMaterial(color: string) {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -121,27 +105,25 @@ function atmosphereMaterial(color: string) {
   })
 }
 
-function surfaceTune(biome: BiomeId) {
+function surfaceTune(biome: EnvironmentId) {
   if (biome === 'ocean') return { roughness: 0.28, metalness: 0.22, bump: 0.045 }
-  if (biome === 'terran') return { roughness: 0.46, metalness: 0.08, bump: 0.07 }
-  if (biome === 'gas') return { roughness: 0.58, metalness: 0.04, bump: 0.03 }
+  if (biome === 'terran' || biome === 'jungle') return { roughness: 0.46, metalness: 0.08, bump: 0.07 }
   if (biome === 'inferno') return { roughness: 0.7, metalness: 0.14, bump: 0.11 }
-  if (biome === 'barren' || biome === 'radiated') return { roughness: 0.9, metalness: 0.05, bump: 0.12 }
+  if (biome === 'barren' || biome === 'radiated' || biome === 'dead') return { roughness: 0.9, metalness: 0.05, bump: 0.12 }
   if (biome === 'toxic') return { roughness: 0.74, metalness: 0.06, bump: 0.08 }
   return { roughness: 0.78, metalness: 0.06, bump: 0.09 }
 }
 
-function cloudOpacity(biome: BiomeId) {
-  if (biome === 'barren' || biome === 'inferno' || biome === 'asteroid') return 0
+function cloudOpacity(biome: EnvironmentId) {
+  if (biome === 'barren' || biome === 'inferno' || biome === 'dead' || biome === 'radiated') return 0
   if (biome === 'ocean') return 0.16
-  if (biome === 'gas') return 0.22
   return 0.28
 }
 
 export async function createAaaPlanetMesh(opts: PlanetMeshOptions): Promise<THREE.Group> {
-  const { biome, radius, rings, seed = 1, colonized = false, shielded = false } = opts
+  const { biome, radius, seed = 1, colonized = false, shielded = false } = opts
   const group = new THREE.Group()
-  const def = BIOME_DEFS[biome]
+  const def = ENVIRONMENT_DEFS[biome]
   const tune = surfaceTune(biome)
   const [map, cloudsMap] = await Promise.all([loadTexture(planetMapPath(biome), true), loadTexture(cloudsPath(), true)])
 
@@ -159,12 +141,12 @@ export async function createAaaPlanetMesh(opts: PlanetMeshOptions): Promise<THRE
     bodyMat.emissiveMap = map ?? null
     bodyMat.emissiveIntensity = 0.38
   }
-  if (colonized && biome !== 'gas' && biome !== 'asteroid') {
+  if (colonized) {
     bodyMat.emissive = new THREE.Color('#ffd9a0')
     bodyMat.emissiveMap = makeNightLights(seed + 11)
     bodyMat.emissiveIntensity = biome === 'inferno' ? 0.16 : 0.22
   }
-  const body = new THREE.Mesh(new THREE.SphereGeometry(radius, 64, 64), bodyMat)
+  const body = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 48), bodyMat)
   body.rotation.z = 0.18
   group.add(body)
 
@@ -172,7 +154,7 @@ export async function createAaaPlanetMesh(opts: PlanetMeshOptions): Promise<THRE
   let clouds: THREE.Mesh | null = null
   if (cloudAlpha > 0) {
     clouds = new THREE.Mesh(
-      new THREE.SphereGeometry(radius * 1.028, 64, 64),
+      new THREE.SphereGeometry(radius * 1.028, 32, 32),
       new THREE.MeshStandardMaterial({
         map: cloudsMap ?? null,
         alphaMap: cloudsMap ?? null,
@@ -188,29 +170,14 @@ export async function createAaaPlanetMesh(opts: PlanetMeshOptions): Promise<THRE
     group.add(clouds)
   }
 
-  const atmosphere = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.085, 48, 32), atmosphereMaterial(def.atmosphere))
+  const atmosphere = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.085, 32, 24), atmosphereMaterial(def.atmosphere))
   group.add(atmosphere)
-
-  if (rings || biome === 'gas') {
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(radius * 1.38, radius * 2.22, 96),
-      new THREE.MeshBasicMaterial({
-        map: makeRingTexture(),
-        side: THREE.DoubleSide,
-        transparent: true,
-        depthWrite: false,
-        opacity: 0.82,
-      }),
-    )
-    ring.rotation.x = Math.PI / 2.35
-    group.add(ring)
-  }
 
   let shield: THREE.Group | null = null
   if (shielded) {
     shield = new THREE.Group()
     const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(radius * 1.16, 32, 24),
+      new THREE.SphereGeometry(radius * 1.16, 24, 16),
       new THREE.MeshBasicMaterial({
         color: 0x5cefff,
         transparent: true,
@@ -219,15 +186,8 @@ export async function createAaaPlanetMesh(opts: PlanetMeshOptions): Promise<THRE
         blending: THREE.AdditiveBlending,
       }),
     )
-    const geo = new THREE.IcosahedronGeometry(radius * 1.17, 2)
-    const wire = new THREE.LineSegments(
-      new THREE.WireframeGeometry(geo),
-      new THREE.LineBasicMaterial({ color: 0x7ef0ff, transparent: true, opacity: 0.55 }),
-    )
-    geo.dispose()
-    shield.add(dome, wire)
+    shield.add(dome)
     shield.userData.dome = dome
-    shield.userData.wire = wire
     group.add(shield)
   }
 
@@ -239,27 +199,13 @@ export async function createAaaPlanetMesh(opts: PlanetMeshOptions): Promise<THRE
   return group
 }
 
-export function flashPlanetShield(group: THREE.Group) {
-  group.userData.shieldFlash = 1
-}
-
 export function tickAaaPlanet(group: THREE.Group, dt: number) {
   const body = group.userData.body as THREE.Mesh | undefined
   const clouds = group.userData.clouds as THREE.Mesh | undefined
-  const shield = group.userData.shield as THREE.Group | undefined
   if (body) body.rotation.y += dt * 0.12
   if (clouds) clouds.rotation.y += dt * 0.19
-  if (shield) {
-    shield.rotation.y -= dt * 0.08
-    const flash = Math.max(0, ((group.userData.shieldFlash as number) ?? 0) - dt * 2.4)
-    group.userData.shieldFlash = flash
-    const dome = shield.userData.dome as THREE.Mesh | undefined
-    const wire = shield.userData.wire as THREE.LineSegments | undefined
-    if (dome) (dome.material as THREE.MeshBasicMaterial).opacity = 0.12 + flash * 0.55
-    if (wire) (wire.material as THREE.LineBasicMaterial).opacity = 0.45 + flash * 0.5
-  }
 }
 
-export function planetMapUrl(biome: BiomeId): string {
+export function planetMapUrl(biome: EnvironmentId): string {
   return publicUrl(planetMapPath(biome))
 }

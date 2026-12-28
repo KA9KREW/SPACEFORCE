@@ -1,24 +1,22 @@
 import { useEffect, useRef } from 'react'
-import type { BiomeId } from '../data'
+import type { EnvironmentId } from '../data'
 import { createPlanetPreview } from '../render/planetPreview'
 
-type Props = { biome: BiomeId; rings: boolean; seed: number }
-
-export function PlanetPreview({ biome, rings, seed }: Props) {
+export function PlanetPreview({ biome, colonized }: { biome: EnvironmentId; colonized: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const preview = createPlanetPreview(canvas)
-    void preview.show(biome, rings, seed)
-    const onResize = () => preview.resize()
+    const view = createPlanetPreview(canvas)
+    void view.setPlanet(biome, colonized)
+    const onResize = () => view.resize()
     window.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
-      preview.dispose()
+      view.dispose()
     }
-  }, [biome, rings, seed])
+  }, [biome, colonized])
 
-  return <canvas ref={canvasRef} className="preview" />
+  return <canvas ref={canvasRef} className="planet-preview" />
 }

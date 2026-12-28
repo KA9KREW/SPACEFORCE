@@ -2,9 +2,9 @@
 
 You can clone this repo, point Cursor / Claude / another coding assistant at it, and ship focused PRs without breaking conventions.
 
-Snapshot: `KA9KREW/SPACEFORCE` `main` @ `d4c599d22cdd1a597979f7fea5066cfc94a25892`.
+Milestone 1 is a MOO1 reboot. The hybrid snapshot lives on `legacy-hybrid`.
 
-Read first: `.cursorrules`, `ARCHITECTURE.md`, `GAME_DESIGN_NOTES.md`, `.cursor/rules/project.mdc`.
+Read first: `.cursorrules`, `ARCHITECTURE.md`, `docs/moo1-spec.md`, `.cursor/rules/project.mdc`.
 
 ## Quickstart
 

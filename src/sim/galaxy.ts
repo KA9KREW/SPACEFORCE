@@ -1,409 +1,225 @@
 import {
-  BIOME_DEFS,
-  FACTION_BY_ID,
-  FACTIONS,
-  factionPortraitId,
-  isSpeciesPortraitId,
-  PLANET_SIZES,
-  REMNANT_COLOR,
-  REMNANT_EMPIRE_ID,
-  SIZE_MAX_POP,
-  SPECIALS,
-  SPECTRAL_CLASSES,
-  SPECTRAL_WEIGHT,
-  STARTING_TECHS,
+  ENVIRONMENT_DEFS,
+  ENVIRONMENTS,
+  GALAXY_SIZES,
+  HOME_STAR_NAME,
+  RACE_BY_ID,
+  RACES,
+  STAR_COLOR_HEX,
   STAR_NAMES,
-  WORLD_BIOMES,
-  bonusesFromTraits,
-  hasTrait,
-  type BiomeId,
-  type FactionId,
-  type GravityId,
-  type PlanetKind,
-  type PlanetSize,
+  startingDesigns,
+  startingTech,
+  STARTING_FLEET,
+  STARTING_WARP,
+  type EnvironmentId,
+  type GalaxySize,
+  type RaceId,
   type SpecialId,
-  type SpectralClass,
+  type StarColor,
 } from '../data'
-import { defaultSliders } from './colony'
-import { defaultFreighters, raceGravity } from './query'
-import { emptyCrisis, emptyEspionage, makeLeaderPool } from './leaders'
-import { placeAncientVault } from './monsters'
-import { pushMilestone } from './news'
-import { designStats, dist } from './query'
+import { defaultLocks, defaultSliders, foundColony } from './colony'
+import { dist } from './query'
 import { Rng } from './rng'
-import { starterDesigns } from './ships'
-import type { Empire, Fleet, GalaxySize, GameState, NewGameOptions, Planet, Star } from './types'
+import type { Colony, Empire, Fleet, GameState, NewGameOptions, Planet, Star } from './types'
 
-const SIZE_STARS: Record<GalaxySize, number> = { small: 20, medium: 32, large: 45 }
-const ORBIT_NAMES = ['Prime', 'II', 'III', 'IV', 'V']
-
-function pickSpectral(rng: Rng): SpectralClass {
-  const roll = rng.next()
-  let acc = 0
-  for (const cls of SPECTRAL_CLASSES) {
-    acc += SPECTRAL_WEIGHT[cls]
-    if (roll <= acc) return cls
-  }
-  return 'G'
+const SIZE_COLOR_WEIGHT: Record<GalaxySize, Record<StarColor, number>> = {
+  small: { red: 7, green: 6, yellow: 4, blue: 4, white: 2, neutron: 1 },
+  medium: { red: 15, green: 12, yellow: 7, blue: 7, white: 5, neutron: 2 },
+  large: { red: 21, green: 18, yellow: 11, blue: 11, white: 7, neutron: 2 },
+  huge: { red: 33, green: 27, yellow: 16, blue: 16, white: 11, neutron: 5 },
 }
 
-function placeStars(rng: Rng, count: number): Star[] {
-  const names = rng.shuffle(STAR_NAMES).slice(0, count)
+function pickColor(rng: Rng, size: GalaxySize): StarColor {
+  const weights = SIZE_COLOR_WEIGHT[size]
+  const total = Object.values(weights).reduce((sum, n) => sum + n, 0)
+  let roll = rng.next() * total
+  for (const color of Object.keys(weights) as StarColor[]) {
+    roll -= weights[color]
+    if (roll <= 0) return color
+  }
+  return 'yellow'
+}
+
+function envForStar(rng: Rng, color: StarColor): EnvironmentId | null {
+  if (color === 'neutron' && rng.chance(0.55)) return null
+  const hostile: EnvironmentId[] = ['radiated', 'toxic', 'inferno', 'dead', 'tundra', 'barren']
+  const normal: EnvironmentId[] = ['minimal', 'desert', 'steppe', 'arid', 'ocean', 'jungle', 'terran']
+  if (color === 'red') return rng.chance(0.55) ? rng.pick(hostile) : rng.pick(['minimal', 'desert', 'steppe', 'arid'] as EnvironmentId[])
+  if (color === 'green') return rng.pick([...normal, 'tundra', 'barren'] as EnvironmentId[])
+  if (color === 'yellow') return rng.pick(['arid', 'ocean', 'jungle', 'terran', 'steppe', 'desert'] as EnvironmentId[])
+  if (color === 'blue') return rng.chance(0.4) ? rng.pick(hostile) : rng.pick(normal)
+  if (color === 'white') return rng.chance(0.5) ? rng.pick(hostile) : rng.pick(normal)
+  return rng.pick(ENVIRONMENTS)
+}
+
+function rollSpecial(rng: Rng, env: EnvironmentId, inNebula: boolean): SpecialId {
+  const richOk = ['minimal', 'desert', 'steppe', 'arid', 'ocean', 'jungle', 'terran'].includes(env) ? inNebula || rng.chance(0.35) : true
+  const roll = rng.next()
+  if (roll < 0.08 && richOk) return rng.chance(0.25) ? 'ultraRich' : 'rich'
+  if (roll < 0.18) return rng.chance(0.3) ? 'ultraPoor' : 'poor'
+  if (roll < 0.26) return 'artifacts'
+  return 'none'
+}
+
+function makePlanet(rng: Rng, color: StarColor, inNebula: boolean, home: boolean): Planet | null {
+  if (home) {
+    return { environment: 'terran', maxPop: 100, baseMaxPop: 100, special: 'none', fertile: false }
+  }
+  const environment = envForStar(rng, color)
+  if (!environment) return null
+  const def = ENVIRONMENT_DEFS[environment]
+  const steps = Math.floor((def.maxPop - def.minPop) / 5)
+  const maxPop = def.minPop + rng.int(0, steps) * 5
+  const fertile = !def.hostile && rng.chance(1 / 12)
+  const sized = fertile ? Math.min(300, Math.ceil((maxPop * 1.25) / 5) * 5) : maxPop
+  return {
+    environment,
+    maxPop: sized,
+    baseMaxPop: maxPop,
+    special: rollSpecial(rng, environment, inNebula),
+    fertile,
+  }
+}
+
+function placeStars(rng: Rng, size: GalaxySize): Star[] {
+  const spec = GALAXY_SIZES[size]
+  const names = rng.shuffle(STAR_NAMES.filter((name) => name !== HOME_STAR_NAME)).slice(0, spec.stars)
   const stars: Star[] = []
+  const minDist = size === 'huge' ? 2.4 : size === 'large' ? 2.5 : 2.6
   let guard = 0
-  while (stars.length < count && guard < 4000) {
+  while (stars.length < spec.stars && guard < 12000) {
     guard += 1
-    const x = rng.float(8, 112)
-    const y = rng.float(8, 72)
-    if (stars.some((s) => dist(s, { x, y }) < 11)) continue
+    const x = rng.float(2.2, spec.width - 2.2)
+    const y = rng.float(2.2, spec.height - 2.2)
+    if (stars.some((star) => dist(star, { x, y }) < minDist)) continue
+    const color = pickColor(rng, size)
+    const inNebula = rng.chance(0.08)
     const id = `star-${stars.length}`
     stars.push({
       id,
-      name: names[stars.length] ?? `Star ${stars.length}`,
+      name: names[stars.length] ?? `Star ${stars.length + 1}`,
       x,
       y,
-      z: rng.float(-4, 4),
-      spectral: pickSpectral(rng),
-      planets: [],
-      ancientVault: false,
-      riftPortal: false,
+      z: rng.float(-1.2, 1.2),
+      color,
+      planet: makePlanet(rng, color, inNebula, false),
+      inNebula,
+      orion: false,
     })
   }
   return stars
 }
 
-function rollSpecial(rng: Rng, home: boolean): SpecialId {
-  if (home) return 'none'
-  const specialRoll = rng.next()
-  const special =
-    specialRoll > 0.92
-      ? 'ultraRich'
-      : specialRoll > 0.84
-        ? 'rich'
-        : specialRoll > 0.78
-          ? 'artifacts'
-          : specialRoll > 0.72
-            ? 'gold'
-            : specialRoll > 0.68
-              ? 'gems'
-              : specialRoll > 0.58
-                ? 'poor'
-                : specialRoll > 0.54
-                  ? 'ultraPoor'
-                  : 'none'
-  return SPECIALS.includes(special) ? special : 'none'
-}
-
-function rollGravity(rng: Rng, kind: PlanetKind, size: PlanetSize): GravityId {
-  if (kind === 'gas') return 'heavy'
-  if (kind === 'belt') return 'low'
-  const roll = rng.next()
-  if (size === 'tiny' || size === 'small') return roll < 0.62 ? 'low' : 'normal'
-  if (size === 'large' || size === 'huge') return roll < 0.5 ? 'heavy' : 'normal'
-  return roll < 0.18 ? 'low' : roll > 0.82 ? 'heavy' : 'normal'
-}
-
-function makeBody(
-  rng: Rng,
-  star: Star,
-  index: number,
-  kind: PlanetKind,
-  homeworld: boolean,
-): Planet {
-  const biome: BiomeId =
-    kind === 'gas' ? 'gas' : kind === 'belt' ? 'asteroid' : homeworld && index === 0 ? 'terran' : rng.pick(WORLD_BIOMES)
-  const size = kind === 'gas' ? 'huge' : kind === 'belt' ? 'small' : homeworld && index === 0 ? 'large' : rng.pick(PLANET_SIZES)
-  const habit = BIOME_DEFS[biome].habitability
-  const suffix = kind === 'belt' ? 'Belt' : kind === 'gas' ? 'Giant' : (ORBIT_NAMES[index] ?? `${index + 1}`)
-  return {
-    id: `${star.id}-p${index}`,
-    starId: star.id,
-    name: `${star.name} ${suffix}`,
-    biome,
-    size,
-    special: kind === 'world' ? rollSpecial(rng, homeworld && index === 0) : kind === 'belt' && rng.chance(0.35) ? 'gold' : 'none',
-    maxPop: kind === 'world' ? Math.round(SIZE_MAX_POP[size] * Math.max(habit, 0.2)) : 0,
-    rings: kind === 'gas' || kind === 'belt' || rng.chance(0.18),
-    colonyId: null,
-    kind,
-    orbit: index,
-    gravity: rollGravity(rng, kind, size),
+function pickHomeStars(rng: Rng, stars: Star[], count: number, width: number, height: number): Star[] {
+  const candidates = stars.filter((star) => {
+    if (star.x < 4 || star.y < 4 || star.x > width - 4 || star.y > height - 4) return false
+    const near3 = stars.filter((other) => other.id !== star.id && dist(star, other) <= 3.05).length
+    const near4 = stars.filter((other) => other.id !== star.id && dist(star, other) <= 4).length
+    const near6 = stars.filter((other) => other.id !== star.id && dist(star, other) <= 6).length
+    return near3 >= 1 && near4 >= 1 && near6 >= 2
+  })
+  const pool = rng.shuffle(candidates.length >= count ? candidates : stars.slice())
+  const homes: Star[] = []
+  for (const star of pool) {
+    if (homes.every((home) => dist(home, star) >= 6)) homes.push(star)
+    if (homes.length >= count) break
   }
+  while (homes.length < count) {
+    const star = pool.find((item) => !homes.includes(item))
+    if (!star) break
+    homes.push(star)
+  }
+  return homes
 }
 
-function makePlanets(rng: Rng, star: Star, homeworld: boolean): Planet[] {
-  const count = rng.int(2, 5)
-  const kinds: PlanetKind[] = []
-  kinds.push('world')
-  if (count >= 3 && rng.chance(0.7)) kinds.push('gas')
-  if (count >= 3 && rng.chance(0.55)) kinds.push('belt')
-  while (kinds.length < count) kinds.push(rng.chance(0.18) ? (rng.chance(0.5) ? 'gas' : 'belt') : 'world')
-  if (!kinds.includes('world')) kinds[0] = 'world'
-  const planets = kinds.map((kind, i) => makeBody(rng, star, i, kind, homeworld))
-  if (homeworld) {
-    const home = planets.find((p) => p.kind === 'world') ?? planets[0]!
-    home.biome = 'terran'
-    home.size = 'large'
-    home.special = 'none'
-    home.maxPop = SIZE_MAX_POP.large
-    home.name = `${star.name} Prime`
-    home.kind = 'world'
-    home.gravity = 'normal'
-  }
-  return planets
-}
-
-function defaultBonuses() {
-  return { growth: 1, industry: 1, research: 1, combat: 1, diplomacy: 1, food: 1 }
-}
-
-function makeEmpire(
-  id: string,
-  factionId: FactionId | 'remnant',
-  isPlayer: boolean,
-  options: NewGameOptions,
-): Empire {
-  if (factionId === 'remnant') {
-    return {
-      id,
-      factionId,
-      name: 'Void Remnants',
-      color: REMNANT_COLOR,
-      isPlayer: false,
-      treasury: 0,
-      research: 0,
-      researching: null,
-      techs: ['engineering'],
-      designs: starterDesigns(id),
-      knownStars: [],
-      alive: true,
-      traitIds: [],
-      bonuses: defaultBonuses(),
-      freighters: defaultFreighters(),
-      portraitId: 'custom',
-    }
-  }
-  if (factionId === 'custom' && isPlayer && options.customRace) {
-    const race = options.customRace
-    return {
-      id,
-      factionId: 'custom',
-      name: race.name.trim() || 'Custom Compact',
-      color: race.color,
-      isPlayer,
-      treasury: 120,
-      research: 0,
-      researching: 'researchNet',
-      techs: [...STARTING_TECHS],
-      designs: starterDesigns(id),
-      knownStars: [],
-      alive: true,
-      traitIds: [...race.traitIds],
-      bonuses: bonusesFromTraits(race.traitIds),
-      freighters: defaultFreighters(),
-      portraitId: isSpeciesPortraitId(race.portraitId) ? race.portraitId : 'custom',
-    }
-  }
-  const faction = FACTION_BY_ID[factionId === 'custom' ? 'terran' : factionId]
+function makeEmpire(id: string, raceId: RaceId, color: string, leaderName: string, homeworldName: string, isPlayer: boolean): Empire {
+  const race = RACE_BY_ID[raceId]
   return {
     id,
-    factionId: faction.id,
-    name: faction.name,
-    color: faction.color,
+    raceId,
+    name: race.name,
+    leaderName,
+    homeworldName,
+    color,
     isPlayer,
-    treasury: 120,
-    research: 0,
-    researching: 'researchNet',
-    techs: [...STARTING_TECHS],
-    designs: starterDesigns(id),
-    knownStars: [],
-    alive: true,
-    traitIds: [],
-    bonuses: { ...faction.bonuses },
-    freighters: defaultFreighters(),
-    portraitId: factionPortraitId(faction.id),
-  }
-}
-
-function spawnFleet(state: GameState, empire: Empire, star: Star, hulls: Array<'scout' | 'colony' | 'outpost' | 'destroyer'>): Fleet {
-  const fleet: Fleet = {
-    id: `flt-${state.nextId++}`,
-    name: `${empire.name} Fleet`,
-    empireId: empire.id,
-    starId: star.id,
-    destStarId: null,
-    x: star.x,
-    y: star.y,
-    eta: 0,
-    admiralId: null,
-    ships: hulls.map((hullId) => {
-      const design = empire.designs.find((d) => d.hullId === hullId) ?? empire.designs[0]!
-      const hp = Math.round(designStats(design, empire).hp)
-      return { id: `shp-${state.nextId++}`, designId: design.id, hullId, hp, maxHp: hp, unitKind: 'ship' as const }
-    }),
-  }
-  state.fleets.push(fleet)
-  return fleet
-}
-
-function foundColony(state: GameState, empire: Empire, star: Star, planet: Planet) {
-  const colonyId = `col-${state.nextId++}`
-  planet.colonyId = colonyId
-  state.colonies.push({
-    id: colonyId,
-    planetId: planet.id,
-    starId: star.id,
-    empireId: empire.id,
-    pop: 4,
-    maxPop: planet.maxPop,
-    factories: 2,
-    sliders: defaultSliders(),
-    buildings: ['shipyard'],
-    queue: [],
-    storedProd: 0,
-    storedShipProd: 0,
-    storedBuildProd: 0,
-    storedDefProd: 0,
-    food: 6,
-    plagueTurns: 0,
-    governorId: null,
-    foodImport: 0,
-    foodExport: 0,
-  })
-}
-
-function applyHomeworldTraits(empire: Empire, planet: Planet) {
-  if (hasTrait(empire.traitIds, 'richHome')) planet.special = 'rich'
-  if (hasTrait(empire.traitIds, 'poorHome')) planet.special = 'poor'
-  planet.gravity = raceGravity(empire)
-  if (hasTrait(empire.traitIds, 'lowG')) {
-    planet.size = 'medium'
-    planet.maxPop = SIZE_MAX_POP.medium
-    planet.gravity = 'low'
-  }
-}
-
-function reveal(state: GameState, empire: Empire, star: Star, radius: number) {
-  for (const other of state.stars) {
-    if (dist(star, other) <= radius && !empire.knownStars.includes(other.id)) {
-      empire.knownStars.push(other.id)
-    }
+    treasury: 50,
+    taxRate: 0,
+    tech: startingTech(),
+    designs: startingDesigns(STARTING_WARP),
+    explored: [],
   }
 }
 
 export function generateGame(options: NewGameOptions): GameState {
-  const rng = new Rng(options.seed)
-  const starCount = SIZE_STARS[options.galaxySize]
-  const stars = placeStars(rng, starCount)
-  const crisisEnabled = options.crisisEnabled !== false
-  const state: GameState = {
+  const seed = options.seed ?? (Date.now() >>> 0)
+  const rng = new Rng(seed)
+  const spec = GALAXY_SIZES[options.galaxySize]
+  const stars = placeStars(rng, options.galaxySize)
+  const opponents = Math.max(1, Math.min(5, options.opponents))
+  const homes = pickHomeStars(rng, stars, opponents + 1, spec.width, spec.height)
+  const usedRaces = new Set<RaceId>([options.raceId])
+  const aiRaces = rng.shuffle(RACES.map((race) => race.id).filter((id) => id !== options.raceId))
+  const empires: Empire[] = [
+    makeEmpire('emp-0', options.raceId, options.color, options.leaderName || RACE_BY_ID[options.raceId].defaultLeader, options.homeworldName || RACE_BY_ID[options.raceId].homeworld, true),
+  ]
+  for (let i = 0; i < opponents; i += 1) {
+    const raceId = aiRaces[i] ?? RACES[(i + 1) % RACES.length]!.id
+    usedRaces.add(raceId)
+    const race = RACE_BY_ID[raceId]
+    empires.push(makeEmpire(`emp-${i + 1}`, raceId, race.color, race.defaultLeader, race.homeworld, false))
+  }
+
+  const colonies: Colony[] = []
+  const fleets: Fleet[] = []
+  homes.forEach((star, index) => {
+    const empire = empires[index]!
+    star.color = 'yellow'
+    star.planet = makePlanet(rng, 'yellow', false, true)
+    star.name = index === 0 ? HOME_STAR_NAME : star.name
+    const colony = foundColony({ stars, colonies }, star.id, empire.id, empire.homeworldName)
+    colony.pop = 50
+    colony.factories = 30
+    colony.buildDesignId = 'scout'
+    colony.justColonized = false
+    empire.explored.push(star.id)
+    for (const other of stars) {
+      if (dist(star, other) <= 3.2 && !empire.explored.includes(other.id)) empire.explored.push(other.id)
+    }
+    fleets.push({
+      id: `fleet-${empire.id}-home`,
+      ownerId: empire.id,
+      starId: star.id,
+      destStarId: null,
+      fromStarId: null,
+      x: star.x,
+      y: star.y,
+      ships: { ...STARTING_FLEET },
+      remaining: 0,
+      speed: STARTING_WARP,
+    })
+  })
+
+  const playerHome = homes[0]
+  return {
     version: 1,
-    seed: options.seed,
+    seed,
     rngState: rng.state,
     turn: 1,
-    options: { ...options, crisisEnabled },
-    phase: 'galaxy',
+    year: 2300,
+    galaxySize: options.galaxySize,
+    difficulty: options.difficulty,
+    width: spec.width,
+    height: spec.height,
     stars,
-    empires: [],
-    colonies: [],
-    fleets: [],
-    playerEmpireId: 'emp-player',
-    selectedStarId: null,
-    selectedPlanetId: null,
-    selectedFleetId: null,
-    combat: null,
-    assault: null,
-    log: [],
-    nextId: 1,
-    relations: {},
-    treaties: [],
-    metEmpireIds: [],
-    councilCooldown: 0,
-    newsLog: [],
-    newsQueue: [],
-    pendingNews: null,
-    firedEvents: [],
-    lastMajorEventTurn: 0,
-    eventCooldown: 0,
-    turnSummary: [],
-    milestones: [],
-    ancientVaultStarId: null,
-    guardianDefeated: false,
-    monstersSpawned: 0,
-    espionage: emptyEspionage(),
-    leaders: makeLeaderPool(),
-    crisis: emptyCrisis(crisisEnabled),
-    outposts: [],
-    pendingColonizeStarId: null,
+    colonies,
+    fleets,
+    empires,
+    playerId: 'emp-0',
+    events: [{ id: 'start', turn: 1, text: `The ${empires[0]!.name} begin on ${empires[0]!.homeworldName}.`, starId: playerHome?.id }],
     pendingColonize: null,
-    pendingColonizeQueue: [],
-    colonistTransits: [],
-    pendingTechCutscene: null,
-    techCutsceneQueue: [],
-    pendingStellarCinema: null,
-    dismissedAssaultPlanetIds: [],
-    diplomacyNote: null,
+    winnerId: null,
+    selectedStarId: playerHome?.id ?? stars[0]?.id ?? null,
   }
-
-  for (const star of stars) star.planets = makePlanets(rng, star, false)
-
-  const ranked = stars.slice().sort((a, b) => a.x - b.x)
-  const playerStar = ranked[0]!
-  playerStar.planets = makePlanets(rng, playerStar, true)
-  const player = makeEmpire('emp-player', options.playerFactionId, true, options)
-  state.empires.push(player)
-  const home = playerStar.planets.find((p) => p.kind === 'world') ?? playerStar.planets[0]!
-  applyHomeworldTraits(player, home)
-  foundColony(state, player, playerStar, home)
-  spawnFleet(state, player, playerStar, ['scout', 'colony', 'outpost', 'destroyer'])
-  reveal(state, player, playerStar, 28)
-  state.selectedStarId = playerStar.id
-  state.selectedPlanetId = home.id
-
-  const blocked = options.playerFactionId === 'custom' ? null : options.playerFactionId
-  const aiFactions = rng.shuffle(FACTIONS.filter((f) => f.id !== blocked).map((f) => f.id))
-  const aiStars = ranked.slice().reverse()
-  for (let i = 0; i < options.opponentCount; i += 1) {
-    const star = aiStars[i]!
-    star.planets = makePlanets(rng, star, true)
-    const factionId = aiFactions[i] ?? 'aetheri'
-    const empire = makeEmpire(`emp-ai-${i}`, factionId, false, options)
-    state.empires.push(empire)
-    const aiHome = star.planets.find((p) => p.kind === 'world') ?? star.planets[0]!
-    applyHomeworldTraits(empire, aiHome)
-    foundColony(state, empire, star, aiHome)
-    spawnFleet(state, empire, star, ['scout', 'colony', 'outpost', 'destroyer'])
-    reveal(state, empire, star, 28)
-  }
-
-  const remnant = makeEmpire(REMNANT_EMPIRE_ID, 'remnant', false, options)
-  state.empires.push(remnant)
-  const candidates = stars.filter((s) => s.id !== playerStar.id && !state.colonies.some((c) => c.starId === s.id))
-  const near = candidates
-    .slice()
-    .sort((a, b) => dist(playerStar, a) - dist(playerStar, b))
-  const outpost = near[0]
-  if (outpost) {
-    const world = outpost.planets.find((p) => p.kind === 'world') ?? outpost.planets[0]
-    if (world) {
-      world.kind = 'world'
-      world.biome = world.biome === 'gas' || world.biome === 'asteroid' ? 'barren' : world.biome
-      world.maxPop = Math.max(world.maxPop, 6)
-      foundColony(state, remnant, outpost, world)
-      spawnFleet(state, remnant, outpost, ['destroyer'])
-    }
-  }
-  const patrol = near[1]
-  if (patrol) spawnFleet(state, remnant, patrol, ['scout', 'destroyer'])
-
-  placeAncientVault(state, playerStar)
-
-  rng.state = rng.state
-  state.rngState = rng.state
-  for (const empire of state.empires) {
-    if (!empire.isPlayer && empire.factionId !== 'remnant') state.metEmpireIds.push(empire.id)
-  }
-  state.log.push({ turn: 1, text: `Campaign begins in the ${options.galaxySize} galaxy.` })
-  pushMilestone(state, 'campaignOpen')
-  return state
 }
+
+export { STAR_COLOR_HEX, defaultLocks, defaultSliders }

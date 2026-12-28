@@ -1,6 +1,8 @@
 # SpaceForce — game design notes
 
-Handoff snapshot of **what is already built** on `main` at `d4c599d22cdd1a597979f7fea5066cfc94a25892`. Do not re-implement these systems.
+Milestone 1 replaces the hybrid with a faithful MOO1 core. Formulas and race mapping: `docs/moo1-spec.md`. The previous hybrid is on `legacy-hybrid`.
+
+Handoff snapshot of the archived hybrid at `d4c599d22cdd1a597979f7fea5066cfc94a25892`. Do not re-implement those MOO2 systems in Milestone 1.
 
 ## Vision
 

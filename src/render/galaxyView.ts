@@ -1,25 +1,30 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { SPECTRAL_COLOR, isInvaderUnitKind, isMonsterKind } from '../data'
-import { fleetFuel, starById } from '../sim'
+import { ENVIRONMENT_DEFS, HULL_DEFS, STAR_COLOR_HEX } from '../data'
+import {
+  canReach,
+  colonyAt,
+  empireById,
+  fleetsAt,
+  playerEmpire,
+  shipCount,
+  starById,
+} from '../sim'
 import type { GameState } from '../sim'
-import { loadInvaderMesh, loadMonsterMesh, loadShipMesh, loadSupportMesh } from './assets'
+import { loadHullMesh, loadPlanetMesh } from './assets'
 import { applyPbrLighting } from './lighting'
-import { tickInvader } from './invaders'
-import { tickMonster } from './monsters'
 import type { StarLabel } from './labels'
 import { createNebula, tickNebula } from './nebula'
-import { releaseAssetCache } from './assets'
 import { clearAndDispose, disposeScene } from './dispose'
 import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio, type PostStack } from './postfx'
-import { bindTapOrDrag } from './pointerTap'
 import { createStarfield, parallaxStarfield, tickStarfield } from './starfield'
-import { tickShip } from './ships'
+import { tickAaaPlanet } from './planetMesh'
 
 export type GalaxyHit = { starId: string | null; fleetId: string | null }
 
 export type GalaxyViewHandle = {
   setState: (state: GameState | null, menuMode: boolean) => void
+  setPreview: (fromStarId: string | null, destStarId: string | null, inRange: boolean) => void
   focusStar: (starId: string) => void
   resize: () => void
   dispose: () => void
@@ -29,6 +34,11 @@ type StarNode = {
   id: string
   group: THREE.Group
   pick: THREE.Mesh
+  planet: THREE.Group | null
+}
+
+function starPos(star: { x: number; y: number; z: number }, width: number, height: number): THREE.Vector3 {
+  return new THREE.Vector3(star.x - width / 2, star.z * 0.35, star.y - height / 2)
 }
 
 export function createGalaxyView(
@@ -40,15 +50,15 @@ export function createGalaxyView(
   const renderer = createRenderer(canvas)
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x03060f)
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 900)
-  camera.position.set(60, 78, 92)
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600)
+  camera.position.set(0, 42, 28)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
-  controls.dampingFactor = 0.06
-  controls.maxPolarAngle = Math.PI * 0.48
-  controls.minDistance = 28
-  controls.maxDistance = 180
-  controls.target.set(60, 0, 36)
+  controls.dampingFactor = 0.08
+  controls.maxPolarAngle = Math.PI * 0.46
+  controls.minDistance = 12
+  controls.maxDistance = 90
+  controls.target.set(0, 0, 0)
 
   const nebula = createNebula()
   const starfield = createStarfield()
@@ -60,20 +70,21 @@ export function createGalaxyView(
   const starNodes: StarNode[] = []
   const fleetRoot = new THREE.Group()
   const lineRoot = new THREE.Group()
-  const ringRoot = new THREE.Group()
-  galaxyRoot.add(fleetRoot, lineRoot, ringRoot)
+  galaxyRoot.add(fleetRoot, lineRoot)
 
   let post: PostStack | null = null
   let state: GameState | null = null
   let menuMode = true
   let raf = 0
   let contextLost = false
-  let fleetToken = 0
+  let token = 0
+  let preview: { from: string | null; dest: string | null; inRange: boolean } = { from: null, dest: null, inRange: true }
   const fleetPicks: THREE.Object3D[] = []
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
   const clock = new THREE.Clock()
   const proj = new THREE.Vector3()
+
   const unbindContext = bindWebGlRecovery(
     canvas,
     () => {
@@ -82,321 +93,277 @@ export function createGalaxyView(
     () => {
       contextLost = false
       renderer.setPixelRatio(rendererPixelRatio())
-      size()
+      resize()
     },
   )
 
-  function size() {
-    const w = canvas.clientWidth || window.innerWidth
-    const h = canvas.clientHeight || window.innerHeight
+  function resize() {
+    const w = canvas.clientWidth || 800
+    const h = canvas.clientHeight || 600
     renderer.setPixelRatio(rendererPixelRatio())
     renderer.setSize(w, h, false)
     camera.aspect = w / Math.max(1, h)
     camera.updateProjectionMatrix()
-    if (!post) post = createPostStack(renderer, scene, camera, w, h)
-    else post.setSize(w, h)
+    post?.setSize(w, h)
   }
 
-  function clearGroup(group: THREE.Group) {
-    clearAndDispose(group, false)
-  }
-
-  function rebuildStars(game: GameState) {
-    for (const node of starNodes) galaxyRoot.remove(node.group)
+  function rebuild() {
+    token += 1
+    const current = token
+    clearAndDispose(galaxyRoot)
+    galaxyRoot.add(fleetRoot, lineRoot)
+    clearAndDispose(fleetRoot)
+    clearAndDispose(lineRoot)
     starNodes.length = 0
-    for (const star of game.stars) {
-      const group = new THREE.Group()
-      group.position.set(star.x, star.z * 0.4, star.y)
-      const color = new THREE.Color(SPECTRAL_COLOR[star.spectral])
-      const core = new THREE.Mesh(
-        new THREE.SphereGeometry(star.ancientVault ? 0.86 : 0.62, 20, 16),
-        new THREE.MeshBasicMaterial({ color: star.riftPortal ? 0xff4dff : star.ancientVault ? 0xf4c56a : color }),
-      )
-      const corona = new THREE.Mesh(
-        new THREE.SphereGeometry(1.45, 16, 12),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2 }),
-      )
-      const pick = new THREE.Mesh(
-        new THREE.SphereGeometry(3.1, 8, 8),
-        new THREE.MeshBasicMaterial({ visible: false }),
-      )
-      pick.userData.starId = star.id
-      group.add(core, corona, pick)
-      galaxyRoot.add(group)
-      starNodes.push({ id: star.id, group, pick })
-    }
-  }
-
-  async function rebuildFleets(game: GameState) {
-    const token = ++fleetToken
-    clearGroup(fleetRoot)
     fleetPicks.length = 0
-    for (const fleet of game.fleets) {
-      const empire = game.empires.find((e) => e.id === fleet.empireId)
-      const lead = fleet.ships[0]
-      const invader = isInvaderUnitKind(lead?.unitKind) ? lead.unitKind : null
-      const monster = !invader && isMonsterKind(lead?.unitKind) ? lead.unitKind : null
-      const mesh = invader
-        ? await loadInvaderMesh(invader)
-        : monster
-          ? await loadMonsterMesh(monster)
-          : await loadShipMesh(
-            lead?.hullId ?? 'scout',
-            empire?.color ?? '#ffffff',
-            empire?.designs.find((d) => d.id === lead?.designId)?.chassisStyle ?? 0,
-            empire?.factionId,
-          )
-      if (token !== fleetToken) return
-      mesh.scale.multiplyScalar(invader || monster ? 1.7 : 3.4)
-      mesh.position.set(fleet.x + 2.4, 1.6, fleet.y)
-      mesh.userData.fleetId = fleet.id
-      mesh.userData.monster = Boolean(monster)
-      mesh.userData.invader = Boolean(invader)
-      mesh.userData.baseY = 1.6
-      const pick = new THREE.Mesh(
-        new THREE.SphereGeometry(2.8, 8, 8),
-        new THREE.MeshBasicMaterial({ visible: false }),
+    if (!state) return
+    const player = playerEmpire(state)
+    for (const star of state.stars) {
+      const group = new THREE.Group()
+      const pos = starPos(star, state.width, state.height)
+      group.position.copy(pos)
+      const explored = player.explored.includes(star.id) || menuMode
+      const colony = colonyAt(state, star.id)
+      const color = STAR_COLOR_HEX[star.color]
+      const glow = new THREE.Mesh(
+        new THREE.SphereGeometry(explored ? 0.28 : 0.2, 12, 12),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: explored ? 0.95 : 0.45 }),
       )
-      pick.userData.fleetId = fleet.id
-      pick.userData.starId = fleet.starId
-      mesh.add(pick)
-      fleetPicks.push(pick)
-      fleetRoot.add(mesh)
+      group.add(glow)
+      const pick = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 8), new THREE.MeshBasicMaterial({ visible: false }))
+      pick.userData.starId = star.id
+      group.add(pick)
+      if (colony) {
+        const banner = new THREE.Mesh(
+          new THREE.ConeGeometry(0.16, 0.42, 6),
+          new THREE.MeshBasicMaterial({ color: empireById(state, colony.ownerId)?.color ?? '#fff' }),
+        )
+        banner.position.set(0, 0.7, 0)
+        group.add(banner)
+      }
+      galaxyRoot.add(group)
+      const node: StarNode = { id: star.id, group, pick, planet: null }
+      starNodes.push(node)
+      if (explored && star.planet) {
+        const biome = star.planet.environment
+        void loadPlanetMesh({
+          biome,
+          radius: colony ? 0.62 : 0.42,
+          seed: star.x * 13 + star.y * 7,
+          colonized: Boolean(colony),
+        }).then((mesh) => {
+          if (token !== current) return
+          mesh.position.set(0.0, 0.05, 0)
+          group.add(mesh)
+          node.planet = mesh
+        })
+      }
     }
-    for (const empire of game.empires) {
-      if (!empire.alive || (empire.freighters?.total ?? 0) <= 0) continue
-      const colony = game.colonies.find((c) => c.empireId === empire.id)
-      const star = colony ? game.stars.find((s) => s.id === colony.starId) : undefined
-      if (!star) continue
-      const freighter = await loadSupportMesh('freighter', empire.color)
-      if (token !== fleetToken) return
-      freighter.scale.multiplyScalar(2.2)
-      freighter.position.set(star.x - 2.6, 1.1, star.y + 1.8)
-      freighter.userData.baseY = 1.1
-      fleetRoot.add(freighter)
+    rebuildFleets()
+    rebuildLines()
+  }
+
+  function rebuildFleets() {
+    clearAndDispose(fleetRoot)
+    fleetPicks.length = 0
+    if (!state) return
+    const current = token
+    for (const fleet of state.fleets) {
+      if (shipCount(fleet) <= 0) continue
+      const empire = empireById(state, fleet.ownerId)
+      if (!empire) continue
+      if (!empire.isPlayer && fleet.starId && !playerEmpire(state).explored.includes(fleet.starId) && !menuMode) continue
+      const group = new THREE.Group()
+      const star = fleet.starId ? starById(state, fleet.starId) : null
+      if (star) {
+        const pos = starPos(star, state.width, state.height)
+        group.position.set(pos.x + 1.15, pos.y + 0.15, pos.z)
+      } else {
+        group.position.set(fleet.x - state.width / 2, 0.2, fleet.y - state.height / 2)
+      }
+      const marker = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.22),
+        new THREE.MeshBasicMaterial({ color: empire.color }),
+      )
+      marker.userData.fleetId = fleet.id
+      marker.userData.starId = fleet.starId
+      group.add(marker)
+      fleetPicks.push(marker)
+      const hull = (Object.entries(fleet.ships).find(([, n]) => n > 0)?.[0] ?? 'scout') as string
+      const design = empire.designs.find((item) => item.id === hull)
+      const hullId = design?.hull ?? 'small'
+      void loadHullMesh(hullId, empire.color).then((mesh) => {
+        if (token !== current) return
+        mesh.scale.multiplyScalar(0.55)
+        group.add(mesh)
+      })
+      fleetRoot.add(group)
+      group.userData.fleet = fleet
     }
   }
 
-  function rebuildOverlays(game: GameState) {
-    clearGroup(lineRoot)
-    clearGroup(ringRoot)
-    for (const colony of game.colonies) {
-      const star = game.stars.find((s) => s.id === colony.starId)
-      const empire = game.empires.find((e) => e.id === colony.empireId)
-      if (!star || !empire) continue
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(3.1, 3.45, 40),
-        new THREE.MeshBasicMaterial({
-          color: empire.color,
-          transparent: true,
-          opacity: 0.55,
-          side: THREE.DoubleSide,
-        }),
-      )
-      ring.rotation.x = -Math.PI / 2
-      ring.position.set(star.x, 0.05, star.y)
-      ringRoot.add(ring)
-    }
-    for (const outpost of game.outposts ?? []) {
-      if (game.colonies.some((c) => c.starId === outpost.starId && c.empireId === outpost.empireId)) continue
-      const star = game.stars.find((s) => s.id === outpost.starId)
-      const empire = game.empires.find((e) => e.id === outpost.empireId)
-      if (!star || !empire) continue
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(2.55, 2.82, 28),
-        new THREE.MeshBasicMaterial({
-          color: empire.color,
-          transparent: true,
-          opacity: 0.42,
-          side: THREE.DoubleSide,
-        }),
-      )
-      ring.rotation.x = -Math.PI / 2
-      ring.position.set(star.x, 0.04, star.y)
-      ringRoot.add(ring)
-    }
-    for (const fleet of game.fleets) {
-      if (!fleet.destStarId) continue
-      const dest = game.stars.find((s) => s.id === fleet.destStarId)
-      if (!dest) continue
-      const geo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(fleet.x, 0.4, fleet.y),
-        new THREE.Vector3(dest.x, 0.4, dest.y),
-      ])
-      const line = new THREE.Line(
-        geo,
-        new THREE.LineDashedMaterial({ color: 0x7ef0ff, dashSize: 1.4, gapSize: 0.8, transparent: true, opacity: 0.8 }),
-      )
+  function rebuildLines() {
+    clearAndDispose(lineRoot)
+    if (!state) return
+    const addLine = (from: THREE.Vector3, to: THREE.Vector3, color: number) => {
+      const geo = new THREE.BufferGeometry().setFromPoints([from, to])
+      const mat = new THREE.LineDashedMaterial({ color, dashSize: 0.45, gapSize: 0.22, transparent: true, opacity: 0.9 })
+      const line = new THREE.Line(geo, mat)
       line.computeLineDistances()
+      line.userData.pulse = true
       lineRoot.add(line)
     }
-    if (game.selectedFleetId) {
-      const fleet = game.fleets.find((f) => f.id === game.selectedFleetId)
-      if (fleet?.starId) {
-        const star = starById(game, fleet.starId)
-        const range = fleetFuel(game, fleet)
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(range - 0.25, range, 64),
-          new THREE.MeshBasicMaterial({ color: 0xf4c56a, transparent: true, opacity: 0.4, side: THREE.DoubleSide }),
-        )
-        ring.rotation.x = -Math.PI / 2
-        ring.position.set(star.x, 0.08, star.y)
-        ringRoot.add(ring)
-      }
+    for (const fleet of state.fleets) {
+      if (!fleet.destStarId || !fleet.fromStarId) continue
+      const from = starById(state, fleet.fromStarId)
+      const dest = starById(state, fleet.destStarId)
+      if (!from || !dest) continue
+      addLine(starPos(from, state.width, state.height), starPos(dest, state.width, state.height), 0x3dff7a)
     }
-    if (game.selectedStarId) {
-      const star = game.stars.find((s) => s.id === game.selectedStarId)
-      if (star) {
-        const sel = new THREE.Mesh(
-          new THREE.RingGeometry(2.7, 3.0, 32),
-          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, side: THREE.DoubleSide }),
-        )
-        sel.rotation.x = -Math.PI / 2
-        sel.position.set(star.x, 0.1, star.y)
-        ringRoot.add(sel)
+    if (preview.from && preview.dest) {
+      const from = starById(state, preview.from)
+      const dest = starById(state, preview.dest)
+      if (from && dest) {
+        addLine(starPos(from, state.width, state.height), starPos(dest, state.width, state.height), preview.inRange ? 0x3dff7a : 0xff3b3b)
       }
     }
   }
 
-  function pickHit(ev: PointerEvent): GalaxyHit {
+  function pick(event: PointerEvent): GalaxyHit {
     const rect = canvas.getBoundingClientRect()
-    pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1
-    pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
     raycaster.setFromCamera(pointer, camera)
     const fleetHits = raycaster.intersectObjects(fleetPicks, false)
-    const fleetId = fleetHits[0]?.object.userData.fleetId as string | undefined
-    if (fleetId) {
-      const starId = (fleetHits[0]?.object.userData.starId as string | null | undefined) ?? null
-      return { starId, fleetId }
+    if (fleetHits[0]) {
+      return { starId: (fleetHits[0].object.userData.starId as string | null) ?? null, fleetId: fleetHits[0].object.userData.fleetId as string }
     }
-    const hits = raycaster.intersectObjects(starNodes.map((n) => n.pick))
-    const id = hits[0]?.object.userData.starId as string | undefined
-    return { starId: id ?? null, fleetId: null }
+    const starHits = raycaster.intersectObjects(
+      starNodes.map((node) => node.pick),
+      false,
+    )
+    if (starHits[0]) return { starId: starHits[0].object.userData.starId as string, fleetId: null }
+    return { starId: null, fleetId: null }
   }
 
-  const taps = bindTapOrDrag(
-    canvas,
-    (ev) => {
-      if (menuMode) return
-      onClick(pickHit(ev))
-    },
-    (ev) => {
-      if (menuMode) return
-      onHover(pickHit(ev).starId)
-    },
-  )
+  let downX = 0
+  let downY = 0
+  canvas.addEventListener('pointerdown', (event) => {
+    downX = event.clientX
+    downY = event.clientY
+  })
+  canvas.addEventListener('pointerup', (event) => {
+    if (Math.hypot(event.clientX - downX, event.clientY - downY) > 6) return
+    onClick(pick(event))
+  })
+  canvas.addEventListener('pointermove', (event) => {
+    onHover(pick(event).starId)
+  })
 
   function emitLabels() {
-    if (!state || menuMode) {
+    if (!state) {
       onLabels([])
       return
     }
-    const game = state
-    const player = game.empires.find((e) => e.id === game.playerEmpireId)
     const w = canvas.clientWidth
     const h = canvas.clientHeight
-    const distCam = camera.position.distanceTo(controls.target)
-    const scale = Math.max(0.62, Math.min(1.15, 70 / distCam))
-    const labels: StarLabel[] = []
-    for (const star of game.stars) {
-      proj.set(star.x, star.z * 0.4 + 2.1, star.y)
+    const player = playerEmpire(state)
+    const labels: StarLabel[] = starNodes.map((node) => {
+      const star = starById(state!, node.id)!
+      node.group.getWorldPosition(proj)
       proj.project(camera)
-      const x = (proj.x * 0.5 + 0.5) * w
-      const y = (-proj.y * 0.5 + 0.5) * h
-      const known = Boolean(player?.knownStars.includes(star.id))
-      const colony = game.colonies.find((c) => c.starId === star.id)
-      const outpost = (game.outposts ?? []).find((o) => o.starId === star.id)
-      const empire = colony
-        ? game.empires.find((e) => e.id === colony.empireId)
-        : outpost
-          ? game.empires.find((e) => e.id === outpost.empireId)
-          : undefined
-      const fleets = game.fleets.filter((f) => f.starId === star.id).reduce((n, f) => n + f.ships.length, 0)
-      labels.push({
+      const explored = player.explored.includes(star.id) || menuMode
+      return {
         id: star.id,
-        name: known ? star.name : 'Unknown',
-        x,
-        y,
-        visible: proj.z < 1 && x > -40 && y > -20 && x < w + 40 && y < h + 20,
-        color: empire?.color ?? '#d7e6f5',
-        colony: Boolean(colony),
-        outpost: Boolean(outpost),
-        fleets,
-        known,
-        scale,
-      })
-    }
+        name: explored ? star.name : '',
+        x: (proj.x * 0.5 + 0.5) * w,
+        y: (-proj.y * 0.5 + 0.5) * h,
+        color: colonyAt(state!, star.id) ? empireById(state!, colonyAt(state!, star.id)!.ownerId)?.color ?? '#fff' : '#d7e6ff',
+        visible: proj.z < 1 && explored,
+      }
+    })
     onLabels(labels)
   }
 
-  function frame() {
-    raf = requestAnimationFrame(frame)
+  function tick() {
+    raf = requestAnimationFrame(tick)
     if (contextLost) return
-    const t = clock.getElapsedTime()
+    const dt = clock.getDelta()
+    const t = clock.elapsedTime
     controls.update()
-    tickNebula(nebula, t)
     tickStarfield(starfield, t)
     parallaxStarfield(starfield, camera)
-    starNodes.forEach((node, i) => {
-      node.group.children[1]!.scale.setScalar(1 + Math.sin(t * 1.6 + i) * 0.08)
-    })
-    fleetRoot.children.forEach((child) => {
-      if (child.userData.invader) tickInvader(child as THREE.Group, t)
-      else if (child.userData.monster) tickMonster(child as THREE.Group, t)
-      else tickShip(child as THREE.Group, t)
-    })
+    tickNebula(nebula, t)
+    for (const node of starNodes) {
+      if (node.planet) tickAaaPlanet(node.planet, dt)
+    }
+    for (const child of fleetRoot.children) {
+      const fleet = child.userData.fleet as { x: number; y: number; starId: string | null } | undefined
+      if (fleet && state && !fleet.starId) {
+        child.position.set(fleet.x - state.width / 2, 0.25, fleet.y - state.height / 2)
+      }
+      child.rotation.y += dt * 0.4
+    }
+    const pulse = 0.55 + 0.45 * Math.sin(t * 6)
+    for (const line of lineRoot.children) {
+      const mat = (line as THREE.Line).material as THREE.LineDashedMaterial
+      mat.opacity = pulse
+    }
     emitLabels()
-    post?.render()
+    if (post) post.render()
+    else renderer.render(scene, camera)
   }
 
-  size()
-  raf = requestAnimationFrame(frame)
+  resize()
+  try {
+    post = createPostStack(renderer, scene, camera, canvas.clientWidth || 800, canvas.clientHeight || 600)
+  } catch {
+    post = null
+  }
+  tick()
 
   return {
     setState(next, menu) {
-      menuMode = menu
-      controls.enabled = !menu
-      const changedGalaxy = !state || !next || state.stars !== next.stars || state.seed !== next.seed
+      const changed =
+        !state ||
+        !next ||
+        state.turn !== next.turn ||
+        state.stars.length !== next.stars.length ||
+        state.fleets.length !== next.fleets.length ||
+        state.colonies.length !== next.colonies.length ||
+        state.selectedStarId !== next.selectedStarId
       state = next
-      if (!next) {
-        for (const node of starNodes) galaxyRoot.remove(node.group)
-        starNodes.length = 0
-        clearGroup(fleetRoot)
-        fleetPicks.length = 0
-        clearGroup(lineRoot)
-        clearGroup(ringRoot)
-        onLabels([])
-        return
-      }
-      if (changedGalaxy || starNodes.length !== next.stars.length) rebuildStars(next)
-      void rebuildFleets(next)
-      rebuildOverlays(next)
-      const playerColony = next.colonies.find((c) => c.empireId === next.playerEmpireId)
-      if (playerColony && changedGalaxy) {
-        const star = next.stars.find((s) => s.id === playerColony.starId)
-        if (star) {
-          controls.target.set(star.x, 0, star.y)
-          camera.position.set(star.x + 28, 62, star.y + 38)
-        }
+      menuMode = menu
+      if (changed) rebuild()
+      else rebuildLines()
+      if (next && !menu) {
+        controls.maxDistance = Math.max(next.width, next.height) * 1.6
       }
     },
-    focusStar(starId: string) {
-      const star = state?.stars.find((s) => s.id === starId)
+    setPreview(fromStarId, destStarId, inRange) {
+      preview = { from: fromStarId, dest: destStarId, inRange }
+      rebuildLines()
+    },
+    focusStar(starId) {
+      if (!state) return
+      const star = starById(state, starId)
       if (!star) return
-      controls.target.set(star.x, 0, star.y)
-      camera.position.set(star.x + 28, 62, star.y + 38)
+      const pos = starPos(star, state.width, state.height)
+      controls.target.copy(pos)
     },
-    resize: size,
+    resize,
     dispose() {
       cancelAnimationFrame(raf)
-      fleetToken += 1
       unbindContext()
-      taps.dispose()
       controls.dispose()
       post?.dispose()
-      disposeScene(scene, false)
+      disposeScene(scene)
       renderer.dispose()
-      releaseAssetCache()
     },
   }
 }
+
+void ENVIRONMENT_DEFS
+void HULL_DEFS
+void canReach
+void fleetsAt

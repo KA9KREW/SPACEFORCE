@@ -1,13 +1,8 @@
 # SpaceForce
 
-A playable original 4X space strategy game: explore a generated galaxy, manage colonies with five production sliders, research a 6-field tech tree, design ships, follow Galactic News Network broadcasts, and fight tactical battles against rival fleets, space monsters, and the Ancient Guardian.
+A commercial-clean, faithful reboot of *Master of Orion* (1993). Milestone 1 is the playable core loop: generate a galaxy, scout, colonize, manage five colony sliders, move fleets, and resolve turns.
 
-## Developer & AI Handoff Docs
-
-- [`.cursorrules`](.cursorrules) — standing rules for Cursor / Claude / any coding assistant
-- [`CURSOR_HANDOFF.md`](CURSOR_HANDOFF.md) — clone/run quickstart, open backlog, ready-to-paste AI prompts
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — lanes, data flow, verified `src/` and `public/` map, Pages deploy
-- [`GAME_DESIGN_NOTES.md`](GAME_DESIGN_NOTES.md) — vision, shipped features, cinema demo query params
+The previous MOO1+MOO2 hybrid lives on the `legacy-hybrid` branch.
 
 ## Run
 
@@ -17,29 +12,21 @@ npm run dev
 ```
 
 ```bash
-npx tsc --noEmit -p tsconfig.app.json
-npm run verify:pass5
-npx tsc --noEmit -p worker/tsconfig.json
+npm run typecheck
+npm run lint
+npm test
 npm run build
 ```
 
 ## Play
 
-- New Game: pick a faction or build a Custom Faction, then choose galaxy size, opponents, difficulty, and the optional Rift Crisis.
-- Click stars, use the Orbital Switcher, open Surface for the MOO2 colony home screen, drag colony sliders, queue buildings and ships, then End Turn.
-- Turn Summary lists routine completions. Tap an item to jump the camera or open that colony, tech, or fleet.
-- Planets is a sortable colony table. Fleets lists every friendly task force with ETA and Locate.
-- Open Tech for the six research fields: Computers, Construction, Force Fields, Planetology, Propulsion, and Weapons.
-- Select a fleet and click a destination inside its fuel ring. Refit hulls at a friendly shipyard or star base.
-- Hostile fleets, space monsters, the Ancient Guardian, or Rift Invaders at the same star open tactical combat with initiative order, movement tiles, and weapon mounts.
-- After a won orbital battle, Bombard, Invade, or Leave resolves the colony assault.
-- Special systems: Cloaking Device, Battle Pods, Automated Repair Unit, and Tractor Beam.
-- Espionage and Leaders are on the top bar. GNN broadcasts events, spy results, and crisis news.
-- Save / Load uses browser localStorage and migrates older campaigns onto multi-body systems.
-- PvP / Ranked: Daily Seed Solo Ladder, Hotseat / AI Blitz, faction Draft/Ban, and YouTube Caster replays. Live Glicko-2 matchmaking needs the Cloudflare Worker in `CLOUDFLARE_DEPLOY.md`.
+- New Game: pick galaxy size (24 / 48 / 70 / 108), difficulty, 1–5 opponents, one of ten races, banner color, leader, and homeworld.
+- Control screen: 3D galaxy on the left, colony sliders or fleet deployment on the right, MOO1 button bar at the bottom (`Game | Design | Fleet | Map | Races | Planets | Tech | Next Turn`).
+- Select a friendly colony to set Ship / Def / Ind / Eco / Tech. Select orbiting ships to send them; green lines are in range, red lines are out of range.
+- Next Turn moves fleets, explores stars, and resolves growth, factories, waste, and shipbuilding. A colony ship arriving at a habitable world offers colonization.
 
-See `ARCHITECTURE.md` for lane boundaries and the Meshy `.glb` pipeline. Cinema demos: `?cinema=bombard`, `?cinema=invade`, `?cinema=stellar`.
+See [`docs/moo1-spec.md`](docs/moo1-spec.md) for race mapping and formulas.
 
 ## GitHub Pages
 
-Pushes to `main` deploy the production build to https://ka9krew.github.io/SPACEFORCE/. Local `npm run dev` stays at `/`.
+Pushes to `main` deploy to https://ka9krew.github.io/SPACEFORCE/. Local `npm run dev` stays at `/`.

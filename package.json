@@ -10,7 +10,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "verify:pass5": "tsx scripts/verify-pass5.ts",
+    "test": "tsx scripts/test-moo1.ts",
     "typecheck:worker": "tsc --noEmit -p worker/tsconfig.json"
   },
   "dependencies": {

@@ -6,13 +6,24 @@ import type { GameState } from '../sim'
 type Props = {
   state: GameState | null
   menuMode: boolean
+  previewFrom?: string | null
+  previewDest?: string | null
+  previewInRange?: boolean
   onHover: (starId: string | null) => void
   onClick: (hit: GalaxyHit) => void
   focusStarId?: string | null
-  focusNonce?: number
 }
 
-export function GalaxyCanvas({ state, menuMode, onHover, onClick, focusStarId, focusNonce }: Props) {
+export function GalaxyCanvas({
+  state,
+  menuMode,
+  previewFrom,
+  previewDest,
+  previewInRange = true,
+  onHover,
+  onClick,
+  focusStarId,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<GalaxyViewHandle | null>(null)
   const hoverRef = useRef(onHover)
@@ -27,7 +38,7 @@ export function GalaxyCanvas({ state, menuMode, onHover, onClick, focusStarId, f
     const view = createGalaxyView(
       canvas,
       (id) => hoverRef.current(id),
-      (id) => clickRef.current(id),
+      (hit) => clickRef.current(hit),
       (next) => setLabels(next),
     )
     viewRef.current = view
@@ -47,30 +58,25 @@ export function GalaxyCanvas({ state, menuMode, onHover, onClick, focusStarId, f
   }, [state, menuMode])
 
   useEffect(() => {
+    viewRef.current?.setPreview(previewFrom ?? null, previewDest ?? null, previewInRange)
+  }, [previewFrom, previewDest, previewInRange])
+
+  useEffect(() => {
     if (focusStarId) viewRef.current?.focusStar(focusStarId)
-  }, [focusStarId, focusNonce])
+  }, [focusStarId])
 
   return (
-    <>
-      <canvas ref={canvasRef} className={`viewport ${menuMode ? 'viewport-locked' : ''}`} />
+    <div className="galaxy-stage">
+      <canvas ref={canvasRef} className="galaxy-canvas" />
       <div className="star-labels">
-        {labels.filter((l) => l.visible).map((label) => (
-          <div
-            key={label.id}
-            className={`star-label ${label.known ? '' : 'unknown'}`}
-            style={{
-              transform: `translate(${label.x}px, ${label.y}px) scale(${label.scale})`,
-              borderColor: label.color,
-            }}
-          >
-            <span className="pip" style={{ background: label.color }} />
-            <span>{label.name}</span>
-            {label.colony ? <span className="colony-ico">◆</span> : null}
-            {label.outpost && !label.colony ? <span className="outpost-ico">◎</span> : null}
-            {label.fleets > 0 ? <span className="fleet-badge">{label.fleets}</span> : null}
-          </div>
-        ))}
+        {labels
+          .filter((label) => label.visible && label.name)
+          .map((label) => (
+            <span key={label.id} className="star-label" style={{ left: label.x, top: label.y, color: label.color }}>
+              {label.name}
+            </span>
+          ))}
       </div>
-    </>
+    </div>
   )
 }
