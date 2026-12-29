@@ -125,7 +125,7 @@ export function isMusicMuted() {
 
 export { setMusicVolume, getMusicVolume } from './music'
 
-export { setMusicMode } from './music'
+export { setMusicMode, playColonizationFanfare, stopColonizationFanfare } from './music'
 
 export function playSfx(name: SfxName) {
   if (muted) return

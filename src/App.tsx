@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   BANNER_COLORS,
   clampOpponents,
@@ -64,7 +64,8 @@ import { DesignScreen } from './ui/DesignScreen'
 import { CombatScreen } from './ui/CombatScreen'
 import { BombardCinema } from './ui/BombardCinema'
 import { InvasionCinema } from './ui/InvasionCinema'
-import { createBombardDemo, createCombatDemo, createInvadeDemo, demoKindFromUrl } from './ui/combatDemo'
+import { createBombardDemo, createCombatDemo, createInvadeDemo, createLandingDemo, demoKindFromUrl, landingDemoStartsLanded } from './ui/combatDemo'
+import { isColonyLandingEnabled, setColonyLandingEnabled } from './ui/colonyLandingSettings'
 import { PlanetPreview } from './ui/PlanetPreview'
 import { PlanetShowcase } from './ui/PlanetShowcase'
 import { PlanetView } from './ui/PlanetView'
@@ -82,6 +83,8 @@ import { enterImmersive, isTouchDevice, toggleFullscreen } from './ui/fullscreen
 import { HelpOverlay } from './ui/HelpOverlay'
 import { LockToggle } from './ui/LockToggle'
 import type { GalaxyHit } from './render/galaxyView'
+
+const ColonyLanding = lazy(() => import('./ui/ColonyLanding').then((mod) => ({ default: mod.ColonyLanding })))
 
 type Screen = 'menu' | 'setup' | 'game'
 type Overlay = null | 'game' | 'design' | 'fleet' | 'map' | 'races' | 'planets' | 'tech' | 'planet' | 'save' | 'load' | 'reloc' | 'trans' | 'colonize'
@@ -129,6 +132,9 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false)
   const [bombardReport, setBombardReport] = useState<BombardReport | null>(null)
   const [planetView, setPlanetView] = useState<{ starId: string; fromPlanets: boolean } | null>(null)
+  const [colonizeStage, setColonizeStage] = useState<'ask' | 'scene' | 'name'>('ask')
+  const [landingOn, setLandingOn] = useState(() => isColonyLandingEnabled())
+  const [landingDemoLanded, setLandingDemoLanded] = useState(false)
   const galaxyZoom = useRef<((direction: number) => void) | null>(null)
   const [setup, setSetup] = useState({
     galaxySize: 'medium' as GalaxySize,
@@ -147,11 +153,22 @@ export default function App() {
   useEffect(() => {
     const kind = demoKindFromUrl()
     if (!kind) return
-    const game = kind === 'combat' ? createCombatDemo() : kind === 'bombard' ? createBombardDemo() : createInvadeDemo()
+    const game = kind === 'combat' ? createCombatDemo() : kind === 'bombard' ? createBombardDemo() : kind === 'landing' ? createLandingDemo() : createInvadeDemo()
     setState(game)
     setScreen('game')
     setOverlay(null)
+    if (kind === 'landing') {
+      setLandingDemoLanded(landingDemoStartsLanded())
+      setColonizeStage(isColonyLandingEnabled() ? 'scene' : 'name')
+    }
   }, [])
+
+  useEffect(() => {
+    if (state && !state.pendingColonize) {
+      setColonizeStage('ask')
+      setLandingDemoLanded(false)
+    }
+  }, [state, state?.pendingColonize])
 
   useEffect(() => {
     const typing = (event: KeyboardEvent) => {
@@ -606,6 +623,7 @@ export default function App() {
             <label className="audio-row">SFX volume
               <input data-testid="sfx-volume" type="range" min={0} max={100} value={Math.round(sfxVol * 100)} onChange={(e) => { const next = Number(e.target.value) / 100; setSfxVol(next); setSfxVolume(next); unlockAudio() }} />
             </label>
+            <button className="btn" data-testid="colony-landing-toggle" onClick={() => { const next = !landingOn; setLandingOn(next); setColonyLandingEnabled(next) }}>{landingOn ? 'Colony landing scene: On' : 'Colony landing scene: Off'}</button>
             <button className="btn" data-testid="fullscreen-toggle" onClick={() => { void toggleFullscreen() }}>Fullscreen</button>
             <button className="btn" onClick={() => setHelpOpen(true)}>Quick Help (F1)</button>
           </div>
@@ -818,8 +836,8 @@ export default function App() {
           ))}
         </Modal>
       )}
-      {state.pendingColonize && (
-        <Modal title="Colonize world" onClose={() => undefined} locked>
+      {state.pendingColonize && colonizeStage === 'ask' && (
+        <Modal title="Build a new colony?" onClose={() => undefined} locked>
           <div className="planet-modal">
             {starById(state, state.pendingColonize.starId)?.planet && (
               <PlanetPreview biome={starById(state, state.pendingColonize.starId)!.planet!.environment} colonized={false} />
@@ -827,12 +845,27 @@ export default function App() {
             <div>
               <p>A colony ship has arrived at {starById(state, state.pendingColonize.starId)?.name}.</p>
               <div className="row">
-                <button className="btn primary" onClick={() => { playSfx('colonize'); dispatch({ type: 'colonize', accept: true }); setOverlay(null) }}>Found Colony</button>
-                <button className="btn" onClick={() => { dispatch({ type: 'colonize', accept: false }); setOverlay(null) }}>Leave</button>
+                <button className="btn" onClick={() => { dispatch({ type: 'colonize', accept: false }); setColonizeStage('ask'); setOverlay(null) }}>NO</button>
+                <button className="btn primary" onClick={() => { playSfx('colonize'); setColonizeStage(landingOn ? 'scene' : 'name'); setOverlay(null) }}>YES</button>
               </div>
             </div>
           </div>
         </Modal>
+      )}
+      {state.pendingColonize && (colonizeStage === 'scene' || colonizeStage === 'name') && (
+        <Suspense fallback={<div className="colony-landing" />}>
+          <ColonyLanding
+            state={state}
+            namingOnly={colonizeStage === 'name'}
+            startLanded={landingDemoLanded}
+            onConfirm={(name) => {
+              dispatch({ type: 'colonize', accept: true, name })
+              setColonizeStage('ask')
+              setLandingDemoLanded(false)
+              setOverlay(null)
+            }}
+          />
+        </Suspense>
       )}
       {helpOpen && (
         <HelpOverlay

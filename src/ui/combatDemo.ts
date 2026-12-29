@@ -1,4 +1,4 @@
-import { createBattle, createGame, quoteDesign, resolveInvasion, type GameState } from '../sim'
+import { canColonize, colonyAt, createBattle, createGame, quoteDesign, resolveInvasion, type GameState } from '../sim'
 
 function armedGame(): GameState {
   const state = createGame({
@@ -174,12 +174,47 @@ export function createInvadeDemo(): GameState {
   return state
 }
 
-export function demoKindFromUrl(): 'combat' | 'bombard' | 'invade' | null {
+export function createLandingDemo(): GameState {
+  const state = createGame({
+    seed: 42,
+    galaxySize: 'small',
+    difficulty: 'average',
+    opponents: 1,
+    raceId: 'lumen',
+    color: '#2ee6c5',
+    leaderName: 'Archivist',
+    homeworldName: 'Prism',
+  })
+  const player = state.empires[0]!
+  const dest = state.stars.find((star) => star.planet && !colonyAt(state, star.id) && canColonize(player, star) && !star.orion)
+  const fleet = state.fleets.find((item) => item.ownerId === state.playerId)
+  if (dest && fleet) {
+    fleet.starId = dest.id
+    fleet.destStarId = null
+    fleet.x = dest.x
+    fleet.y = dest.y
+    fleet.ships = { colony: 1 }
+    fleet.arrived = true
+    state.pendingColonize = { starId: dest.id, fleetId: fleet.id }
+    state.selectedStarId = dest.id
+    if (dest.planet) dest.planet.environment = 'minimal'
+    dest.name = 'Tyr'
+  }
+  return state
+}
+
+export function landingDemoStartsLanded(): boolean {
+  if (typeof window === 'undefined') return false
+  return new URLSearchParams(window.location.search).get('landed') === '1'
+}
+
+export function demoKindFromUrl(): 'combat' | 'bombard' | 'invade' | 'landing' | null {
   if (typeof window === 'undefined') return null
   const params = new URLSearchParams(window.location.search)
   const demo = params.get('demo') ?? params.get('cinema')
   if (demo === 'combat' || demo === 'tactical') return 'combat'
   if (demo === 'bombard' || demo === 'assault' || demo === '1') return 'bombard'
   if (demo === 'invade' || demo === 'invasion') return 'invade'
+  if (demo === 'landing' || demo === 'colonize') return 'landing'
   return null
 }

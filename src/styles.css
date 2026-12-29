@@ -973,3 +973,176 @@ button { cursor: pointer; }
   .modal .audio-row { font-size: 0.72rem; gap: 0.08rem; }
   .map-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 }
+
+.colony-landing {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  overflow: hidden;
+  background: #07060a;
+  touch-action: manipulation;
+}
+.colony-landing.naming-only { background: rgba(5, 8, 16, 0.72); }
+.colony-landing-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 62%;
+  filter: saturate(0.78) brightness(0.62) contrast(1.05);
+}
+.colony-landing-clouds {
+  position: absolute;
+  inset: -8% -20%;
+  background-repeat: repeat-x;
+  background-size: 140% 70%;
+  background-position: 0 8%;
+  opacity: 0.22;
+  mix-blend-mode: screen;
+  animation: colony-cloud-drift 48s linear infinite;
+  pointer-events: none;
+}
+.colony-landing-mute {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 6, 10, 0.42) 0%, rgba(8, 6, 10, 0.08) 42%, rgba(6, 5, 8, 0.28) 100%),
+    radial-gradient(ellipse at 50% 18%, rgba(40, 28, 18, 0.18), transparent 55%);
+  pointer-events: none;
+}
+.colony-landing-ship {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.colony-landing-caption {
+  position: absolute;
+  top: 0.55rem;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  width: min(92%, 46rem);
+  text-align: center;
+  color: #f4f1ea;
+  font-size: clamp(0.78rem, 2.4vw, 1.15rem);
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 0 #120c08, 0 0 10px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+.colony-landing-skip {
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.55rem;
+  z-index: 3;
+  min-height: 28px;
+  padding: 0.12rem 0.55rem;
+  font-size: 0.78rem;
+}
+.colony-landing-explorer {
+  position: absolute;
+  bottom: 7%;
+  height: clamp(42px, 12vh, 78px);
+  width: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55));
+  z-index: 2;
+}
+.colony-landing-flag {
+  position: absolute;
+  left: 18.5%;
+  bottom: 8.5%;
+  width: 28px;
+  height: 34px;
+  z-index: 2;
+  pointer-events: none;
+}
+.colony-landing-pole {
+  position: absolute;
+  left: 2px;
+  bottom: 0;
+  width: 2px;
+  height: 32px;
+  background: #d8c8a8;
+  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.4);
+}
+.colony-landing-cloth {
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  width: 20px;
+  height: 12px;
+  background: var(--flag, #3a8cff);
+  clip-path: polygon(0 0, 100% 18%, 82% 50%, 100% 82%, 0 100%);
+  transform-origin: left center;
+  animation: colony-flag-wave 1.1s ease-in-out infinite;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.35);
+}
+.colony-name-box {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  display: grid;
+  gap: 0.28rem;
+  min-width: min(220px, 72vw);
+  padding: 0.38rem 0.48rem 0.42rem;
+  background: linear-gradient(180deg, #1a2740 0%, #10182a 100%);
+  border: 1px solid #6a84b0;
+  border-radius: 6px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(232, 242, 255, 0.18);
+}
+.colony-name-box label {
+  display: grid;
+  gap: 0.18rem;
+  font-size: 0.82rem;
+  color: #e8eefc;
+}
+.colony-name-box input {
+  width: 100%;
+  min-height: 28px;
+  padding: 0.12rem 0.35rem;
+  background: #0b1220;
+  border: 1px solid #4a628c;
+  border-radius: 4px;
+}
+.colony-name-box .btn { justify-self: end; min-height: 26px; padding: 0.08rem 0.55rem; }
+.colony-landing-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  z-index: 6;
+}
+.colony-landing-fade.in { animation: colony-fade-in 0.48s ease forwards; }
+.colony-landing-fade.out { animation: colony-fade-out 0.42s ease forwards; }
+@keyframes colony-cloud-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-12%); }
+}
+@keyframes colony-flag-wave {
+  0%, 100% { transform: skewY(0deg) scaleX(1); }
+  50% { transform: skewY(-8deg) scaleX(0.92); }
+}
+@keyframes colony-fade-in {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes colony-fade-out {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (max-width: 960px), (max-height: 520px) {
+  .colony-landing-caption { top: 0.28rem; font-size: 0.78rem; }
+  .colony-landing-explorer { height: 46px; bottom: 6%; }
+  .colony-landing-flag { left: 17%; bottom: 7%; height: 28px; }
+  .colony-landing-cloth { width: 16px; height: 10px; }
+  .colony-name-box { top: 34%; min-width: min(200px, 68vw); padding: 0.28rem 0.36rem; }
+  .colony-name-box label { font-size: 0.74rem; }
+  .colony-name-box input { min-height: 26px; }
+  .colony-landing-skip { min-height: 26px; font-size: 0.72rem; }
+}

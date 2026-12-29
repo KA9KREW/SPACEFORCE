@@ -3,6 +3,7 @@ import { playerColonizeReady, runAi } from './ai'
 import { resolveBombardment } from './bombard'
 import { autoResolveBattle, combatShips, createBattle } from './combat'
 import { foundColony, resolveColony } from './colony'
+import { defaultColonyName, sanitizeColonyName } from './colonyName'
 import { checkVictory, openCouncil, shouldConveneCouncil } from './council'
 import { runAiDiplomacy, tickTrade, tickTreaties, tradeIncome, updateContact } from './diplomacy'
 import { collectCovertCosts, resolveSpies, runAiSpies } from './espionage'
@@ -217,7 +218,7 @@ function pruneEvents(state: GameState): void {
   if (state.events.length > 12) state.events = state.events.slice(-12)
 }
 
-export function acceptColonize(state: GameState, accept: boolean): GameState {
+export function acceptColonize(state: GameState, accept: boolean, name?: string): GameState {
   const next = cloneState(state)
   const pending = next.pendingColonize
   if (!pending) return next
@@ -227,12 +228,13 @@ export function acceptColonize(state: GameState, accept: boolean): GameState {
   if (!accept || !star || !fleet) return next
   if (colonyAt(next, star.id) || starContested(next, star.id, next.playerId)) return next
   const empire = empireById(next, next.playerId)!
-  foundColony(next, star.id, empire.id, star.name)
+  const colonyName = sanitizeColonyName(name, defaultColonyName(star.name))
+  foundColony(next, star.id, empire.id, colonyName)
   fleet.ships.colony = Math.max(0, (fleet.ships.colony ?? 1) - 1)
   next.events.push({
     id: `founded-${next.turn}-${star.id}`,
     turn: next.turn,
-    text: `Colony founded on ${star.name}.`,
+    text: `Colony founded on ${colonyName}.`,
     starId: star.id,
   })
   next.selectedStarId = star.id

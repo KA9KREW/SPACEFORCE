@@ -291,6 +291,12 @@ export async function loadMappedModel(path: string, factionColor: string, scale 
   return proceduralShip(factionColor, scale)
 }
 
+export async function loadMappedModelIfPresent(path: string, scale = 1): Promise<THREE.Group | null> {
+  const loaded = await tryLoad(path)
+  if (!loaded) return null
+  return normalizeLoadedHull(loaded, scale)
+}
+
 export function brightenShipMaterials(root: THREE.Object3D, intensity = 1.28) {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh

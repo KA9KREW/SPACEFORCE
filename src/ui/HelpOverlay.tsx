@@ -15,6 +15,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
       'Select orbiting ships to open Fleet Deployment. Green lines are in range. Recall or redirect fleets in transit.',
       'Enter or Space advances Next Turn when no modal is open.',
       '+ / − zoom the galaxy map. Esc closes the current submenu, then the colony sidebar.',
+      'A colony ship in orbit asks Build a new colony? YES plays the landing scene, then Colony Name. Game menu can turn the landing scene off.',
       'Game · Design · Fleet · Map · Races · Planets · Tech · Next Turn',
     ],
   },

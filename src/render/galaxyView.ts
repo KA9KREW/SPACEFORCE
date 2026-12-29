@@ -30,6 +30,17 @@ import { tickAaaPlanet } from './planetMesh'
 
 export type GalaxyHit = { starId: string | null; fleetId: string | null }
 
+function colonyLabelName(
+  state: GameState,
+  player: ReturnType<typeof playerEmpire>,
+  star: { id: string; name: string },
+  menuMode: boolean,
+): string {
+  const ownerId = menuMode ? colonyAt(state, star.id)?.ownerId : visibleColonyOwner(state, player, star.id)
+  if (!ownerId) return star.name
+  return colonyAt(state, star.id)?.name ?? star.name
+}
+
 export type GalaxyViewHandle = {
   setState: (state: GameState | null, menuMode: boolean) => void
   setPreview: (fromStarId: string | null, destStarId: string | null, inRange: boolean) => void
@@ -439,7 +450,7 @@ export function createGalaxyView(
       const explored = player.explored.includes(star.id) || menuMode
       return {
         id: star.id,
-        name: explored ? star.name : '',
+        name: explored ? colonyLabelName(state!, player, star, menuMode) : '',
         x: (proj.x * 0.5 + 0.5) * w,
         y: (-proj.y * 0.5 + 0.5) * h,
         color: (() => {

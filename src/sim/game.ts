@@ -51,7 +51,7 @@ function afterCombat(state: GameState): GameState {
 
 export function applyCommand(state: GameState, command: Command): GameState {
   if (command.type === 'endTurn') return endTurn(state)
-  if (command.type === 'colonize') return acceptColonize(state, command.accept)
+  if (command.type === 'colonize') return acceptColonize(state, command.accept, command.name)
   const next = cloneState(state)
   switch (command.type) {
     case 'selectStar':

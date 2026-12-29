@@ -4,6 +4,7 @@ let ctx: AudioContext | null = null
 let master: GainNode | null = null
 let galaxyBus: GainNode | null = null
 let combatBus: GainNode | null = null
+let fanfareBus: GainNode | null = null
 let started = false
 let muted = false
 let volume = 0.9
@@ -13,6 +14,8 @@ let nextGalaxy = 0
 let nextCombat = 0
 let galaxyStep = 0
 let combatStep = 0
+let fanfareUntil = 0
+let fanfareTimer = 0
 
 const D_DORIAN = [146.83, 164.81, 174.61, 196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0]
 const GALAXY_CHORDS = [
@@ -105,9 +108,54 @@ function playCombatBar(ac: AudioContext, t: number) {
   combatStep += 1
 }
 
+const FANFARE_MELODY = [392.0, 493.88, 587.33, 659.25, 587.33, 783.99, 659.25, 587.33, 493.88, 523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25]
+const FANFARE_BASS = [196.0, 246.94, 220.0, 196.0, 174.61, 196.0, 246.94, 293.66]
+
+function playColonizationPhrase(ac: AudioContext, t: number) {
+  if (!fanfareBus) return
+  const beat = 0.46
+  FANFARE_BASS.forEach((freq, i) => {
+    envTone(ac, fanfareBus!, freq, t + i * beat * 2, beat * 1.9, 'triangle', 0.05, 0.04, 0.28, 520)
+    envTone(ac, fanfareBus!, freq * 1.5, t + i * beat * 2, beat * 1.7, 'sine', 0.022, 0.06, 0.3, 780)
+  })
+  const echo = delaySend(ac, fanfareBus, 0.29, 0.22)
+  FANFARE_MELODY.forEach((freq, i) => {
+    const start = t + 0.18 + i * beat
+    envTone(ac, fanfareBus!, freq, start, 0.52, 'sawtooth', 0.034, 0.012, 0.28, 1800)
+    envTone(ac, fanfareBus!, freq * 2, start, 0.38, 'triangle', 0.014, 0.01, 0.22, 2600)
+    envTone(ac, echo, freq, start, 0.48, 'sine', 0.012, 0.01, 0.3, 1600)
+  })
+  envTone(ac, fanfareBus, 98.0, t, 7.2, 'sine', 0.04, 0.3, 1.4, 240)
+  envTone(ac, fanfareBus, 146.83, t + 7.4, 8.4, 'triangle', 0.036, 0.4, 1.6, 280)
+  envTone(ac, fanfareBus, 196.0, t + 15.2, 2.6, 'sine', 0.03, 0.08, 1.4, 420)
+  envTone(ac, fanfareBus, 392.0, t + 15.4, 2.4, 'triangle', 0.028, 0.04, 1.5, 1400)
+  envTone(ac, fanfareBus, 587.33, t + 15.55, 2.2, 'sine', 0.02, 0.03, 1.4, 2200)
+}
+
+function restoreAfterFanfare() {
+  fanfareUntil = 0
+  if (fanfareTimer) {
+    window.clearTimeout(fanfareTimer)
+    fanfareTimer = 0
+  }
+  if (!ctx) return
+  fadeBus(fanfareBus, 0, 0.45)
+  if (mode === 'combat') {
+    fadeBus(combatBus, 1, 0.8)
+    nextCombat = ctx.currentTime + 0.08
+  } else {
+    fadeBus(galaxyBus, 1, 0.9)
+    nextGalaxy = ctx.currentTime + 0.35
+  }
+}
+
 function tick() {
   if (!ctx || !started) return
   const t = now()
+  if (fanfareUntil > 0) {
+    if (t >= fanfareUntil) restoreAfterFanfare()
+    return
+  }
   if (mode === 'galaxy') {
     if (t >= nextGalaxy - 0.05) {
       playGalaxyPhrase(ctx, Math.max(t + 0.02, nextGalaxy))
@@ -134,10 +182,13 @@ export function startMusic(ac: AudioContext) {
   master.connect(ac.destination)
   galaxyBus = ac.createGain()
   combatBus = ac.createGain()
+  fanfareBus = ac.createGain()
   galaxyBus.gain.value = mode === 'galaxy' ? 1 : 0
   combatBus.gain.value = mode === 'combat' ? 1 : 0
+  fanfareBus.gain.value = 0
   galaxyBus.connect(master)
   combatBus.connect(master)
+  fanfareBus.connect(master)
   nextGalaxy = ac.currentTime + 0.15
   nextCombat = ac.currentTime + 0.15
   timer = window.setInterval(tick, 80)
@@ -168,10 +219,28 @@ export function getMusicVolume() {
   return volume
 }
 
+export function playColonizationFanfare() {
+  if (!ctx || !started || !fanfareBus) return
+  if (fanfareTimer) window.clearTimeout(fanfareTimer)
+  fadeBus(galaxyBus, 0, 0.35)
+  fadeBus(combatBus, 0, 0.35)
+  fadeBus(fanfareBus, 1, 0.2)
+  const start = ctx.currentTime + 0.06
+  playColonizationPhrase(ctx, start)
+  fanfareUntil = start + 18.2
+  fanfareTimer = window.setTimeout(() => restoreAfterFanfare(), 18600)
+}
+
+export function stopColonizationFanfare() {
+  if (fanfareUntil <= 0 && !fanfareTimer) return
+  restoreAfterFanfare()
+}
+
 export function setMusicMode(next: MusicMode) {
   if (mode === next) return
   mode = next
   if (!ctx) return
+  if (fanfareUntil > 0) return
   if (next === 'combat') {
     fadeBus(galaxyBus, 0, 1.1)
     fadeBus(combatBus, 1, 1.1)

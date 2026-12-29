@@ -339,7 +339,7 @@ export type Command =
   | { type: 'sendFleet'; fleetId: string; destStarId: string; ships: Record<string, number> }
   | { type: 'recallFleet'; fleetId: string }
   | { type: 'redirectFleet'; fleetId: string; destStarId: string }
-  | { type: 'colonize'; accept: boolean }
+  | { type: 'colonize'; accept: boolean; name?: string }
   | { type: 'sendTransports'; fromStarId: string; toStarId: string; pop: number }
   | { type: 'transferReserve'; starId: string; amount: number }
   | { type: 'setTax'; rate: number }
