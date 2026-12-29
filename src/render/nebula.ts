@@ -8,8 +8,8 @@ export function createNebula(): THREE.Group {
     opacity: 0.035,
     depthWrite: false,
   })
-  const cloud = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 16), mat)
-  cloud.position.set(-10, -6, 8)
+  const cloud = new THREE.Mesh(new THREE.SphereGeometry(28, 16, 16), mat)
+  cloud.position.set(-32, -18, 24)
   group.add(cloud)
   return group
 }

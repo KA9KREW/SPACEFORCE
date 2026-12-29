@@ -1,4 +1,5 @@
 export * from './galaxyView'
+export * from './galaxySpace'
 export * from './combatView'
 export * from './combatFx'
 export * from './bombardView'

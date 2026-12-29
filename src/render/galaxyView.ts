@@ -28,6 +28,25 @@ import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio,
 import { clampGalaxyDistance, finiteOr, GALAXY_DEFAULT_CAMERA, GALAXY_MAX_DISTANCE, GALAXY_MIN_DISTANCE } from './viewZoom'
 import { createStarfield, parallaxStarfield, tickStarfield } from './starfield'
 import { tickAaaPlanet } from './planetMesh'
+import {
+  GALAXY_FLEET_OFFSET,
+  GALAXY_FLEET_PICK_RADIUS,
+  GALAXY_PICK_RADIUS,
+  GALAXY_PLANET_OFFSET,
+  GALAXY_PLANET_RADIUS,
+  GALAXY_PLANET_RADIUS_COLONY,
+  GALAXY_SHIP_SCALE,
+  GALAXY_STAR_CORE,
+  GALAXY_STAR_CORE_DIM,
+  GALAXY_STAR_CORONA,
+  GALAXY_STAR_CORONA_DIM,
+  GALAXY_TRANSPORT_SCALE,
+  galaxyDefaultCamera,
+  galaxyMaxDistance,
+  galaxyWorldHalfExtent,
+  gameToWorld,
+  parsecsToWorld,
+} from './galaxySpace'
 
 export type GalaxyHit = { starId: string | null; fleetId: string | null }
 
@@ -59,7 +78,8 @@ type StarNode = {
 }
 
 function starPos(star: { x: number; y: number; z: number }, width: number, height: number): THREE.Vector3 {
-  return new THREE.Vector3(star.x - width / 2, star.z * 0.35, star.y - height / 2)
+  const world = gameToWorld(star, width, height)
+  return new THREE.Vector3(world.x, world.y, world.z)
 }
 
 export function createGalaxyView(
@@ -72,7 +92,7 @@ export function createGalaxyView(
   const renderer = createRenderer(canvas)
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x03060f)
-  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600)
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 1800)
   camera.position.set(GALAXY_DEFAULT_CAMERA.x, GALAXY_DEFAULT_CAMERA.y, GALAXY_DEFAULT_CAMERA.z)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
@@ -86,7 +106,7 @@ export function createGalaxyView(
     camera.position.set(GALAXY_DEFAULT_CAMERA.x, GALAXY_DEFAULT_CAMERA.y, GALAXY_DEFAULT_CAMERA.z)
     controls.target.set(0, 0, 0)
     camera.near = 0.1
-    camera.far = 600
+    camera.far = 1800
     camera.updateProjectionMatrix()
     controls.update()
   }
@@ -105,7 +125,14 @@ export function createGalaxyView(
     }
     camera.position.copy(controls.target).add(offset.normalize().multiplyScalar(dist))
     camera.near = finiteOr(camera.near, 0.1)
-    camera.far = Math.max(camera.near + 1, finiteOr(camera.far, 600))
+    camera.far = Math.max(camera.near + 1, finiteOr(camera.far, 1800))
+    if (state) {
+      const half = galaxyWorldHalfExtent(state.width, state.height)
+      const pad = parsecsToWorld(4)
+      controls.target.x = THREE.MathUtils.clamp(controls.target.x, -half.x - pad, half.x + pad)
+      controls.target.z = THREE.MathUtils.clamp(controls.target.z, -half.z - pad, half.z + pad)
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, -4, 8)
+    }
   }
 
   const nebula = createNebula()
@@ -189,26 +216,26 @@ export function createGalaxyView(
       const ownerId = menuMode ? colonyAt(state, star.id)?.ownerId ?? null : visibleColonyOwner(state, player, star.id)
       const color = STAR_COLOR_HEX[star.color]
       const glow = new THREE.Mesh(
-        new THREE.SphereGeometry(explored ? 0.28 : 0.2, 16, 16),
+        new THREE.SphereGeometry(explored ? GALAXY_STAR_CORE : GALAXY_STAR_CORE_DIM, 16, 16),
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: explored ? 0.95 : 0.45 }),
       )
       group.add(glow)
       const corona = new THREE.Mesh(
-        new THREE.SphereGeometry(explored ? 0.52 : 0.36, 16, 16),
+        new THREE.SphereGeometry(explored ? GALAXY_STAR_CORONA : GALAXY_STAR_CORONA_DIM, 16, 16),
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: explored ? 0.22 : 0.1, depthWrite: false }),
       )
       corona.userData.corona = true
       group.add(corona)
       if (state.selectedStarId === star.id) {
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.78, 0.035, 8, 28),
+          new THREE.TorusGeometry(1.38, 0.04, 8, 28),
           new THREE.MeshBasicMaterial({ color: 0xf4c56a, transparent: true, opacity: 0.9 }),
         )
         ring.rotation.x = Math.PI / 2
         ring.userData.selected = true
         group.add(ring)
       }
-      const pick = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 8), new THREE.MeshBasicMaterial({ visible: false }))
+      const pick = new THREE.Mesh(new THREE.SphereGeometry(GALAXY_PICK_RADIUS, 8, 8), new THREE.MeshBasicMaterial({ visible: false }))
       pick.userData.starId = star.id
       group.add(pick)
       if (ownerId) {
@@ -216,7 +243,7 @@ export function createGalaxyView(
           new THREE.ConeGeometry(0.16, 0.42, 6),
           new THREE.MeshBasicMaterial({ color: empireById(state, ownerId)?.color ?? '#fff' }),
         )
-        banner.position.set(0, 0.7, 0)
+        banner.position.set(0, 1.15, 0)
         group.add(banner)
       }
       galaxyRoot.add(group)
@@ -226,12 +253,12 @@ export function createGalaxyView(
         const biome = star.planet.environment
         void loadPlanetMesh({
           biome,
-          radius: ownerId ? 0.62 : 0.42,
+          radius: ownerId ? GALAXY_PLANET_RADIUS_COLONY : GALAXY_PLANET_RADIUS,
           seed: star.x * 13 + star.y * 7,
           colonized: Boolean(ownerId),
         }).then((mesh) => {
           if (token !== current) return
-          mesh.position.set(0.0, 0.05, 0)
+          mesh.position.set(GALAXY_PLANET_OFFSET.x, GALAXY_PLANET_OFFSET.y, GALAXY_PLANET_OFFSET.z)
           group.add(mesh)
           node.planet = mesh
         })
@@ -252,7 +279,7 @@ export function createGalaxyView(
     const pos = starPos(star, state.width, state.height)
     const addRing = (radius: number, color: number) => {
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(Math.max(0.4, radius), 0.03, 8, 64),
+        new THREE.TorusGeometry(Math.max(0.4, parsecsToWorld(radius)), 0.05, 8, 64),
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45 }),
       )
       ring.rotation.x = Math.PI / 2
@@ -286,13 +313,13 @@ export function createGalaxyView(
       const star = fleet.starId ? starById(state, fleet.starId) : null
       if (star) {
         const pos = starPos(star, state.width, state.height)
-        group.position.set(pos.x + 1.55, pos.y + 0.22, pos.z)
+        group.position.set(pos.x + GALAXY_FLEET_OFFSET.x, pos.y + GALAXY_FLEET_OFFSET.y, pos.z + GALAXY_FLEET_OFFSET.z)
       } else {
         group.position.copy(fleetCoursePoint(state, fleet))
       }
       const transport = isTroopTransport(fleet)
       const marker = new THREE.Mesh(
-        new THREE.SphereGeometry(0.55, 8, 8),
+        new THREE.SphereGeometry(GALAXY_FLEET_PICK_RADIUS, 8, 8),
         new THREE.MeshBasicMaterial({ visible: false }),
       )
       marker.userData.fleetId = fleet.id
@@ -300,12 +327,12 @@ export function createGalaxyView(
       group.add(marker)
       fleetPicks.push(marker)
       if (transport) {
-        const fallback = proceduralTransport(empire.color, 0.55)
+        const fallback = proceduralTransport(empire.color, 0.28)
         fallback.userData.flagship = true
         group.add(fallback)
         void loadTroopTransportMesh(empire.color).then((mesh) => {
           if (token !== current) return
-          mesh.scale.multiplyScalar(0.82)
+          mesh.scale.multiplyScalar(GALAXY_TRANSPORT_SCALE)
           mesh.userData.flagship = true
           const previous = group.children.find((child) => child.userData.flagship)
           if (previous) group.remove(previous)
@@ -313,14 +340,14 @@ export function createGalaxyView(
         })
       } else {
         const hull = flagshipHull(empire, fleet)
-        const fallback = proceduralShip(empire.color, hull === 'huge' ? 1.35 : hull === 'large' ? 1.15 : 0.95)
+        const fallback = proceduralShip(empire.color, hull === 'huge' ? 0.46 : hull === 'large' ? 0.4 : 0.34)
         tintShipFaction(fallback, empire.color, 0.36)
         fallback.userData.flagship = true
         group.add(fallback)
         const loader = hull === 'guardian' ? loadGuardianMesh(empire.color) : loadRaceFlagshipMesh(empire.raceId, hull, empire.color)
         void loader.then((mesh) => {
           if (token !== current) return
-          mesh.scale.multiplyScalar(1.85)
+          mesh.scale.multiplyScalar(GALAXY_SHIP_SCALE)
           if (hull === 'guardian') {
             brightenShipMaterials(mesh, 1)
             tintShipFaction(mesh, empire.color, 0.36)
@@ -332,11 +359,11 @@ export function createGalaxyView(
         })
       }
       const trail = new THREE.Mesh(
-        transport ? new THREE.BoxGeometry(0.16, 0.03, 0.06) : new THREE.ConeGeometry(0.08, 0.55, 8),
+        transport ? new THREE.BoxGeometry(0.1, 0.02, 0.04) : new THREE.ConeGeometry(0.05, 0.28, 8),
         new THREE.MeshBasicMaterial({ color: empire.color, transparent: true, opacity: 0.55 }),
       )
       if (!transport) trail.rotation.z = Math.PI / 2
-      trail.position.set(transport ? -0.32 : -0.62, 0, 0)
+      trail.position.set(transport ? -0.18 : -0.28, 0, 0)
       trail.userData.engineTrail = true
       group.add(trail)
       fleetRoot.add(group)
@@ -355,14 +382,14 @@ export function createGalaxyView(
       if (star) {
         const pos = starPos(star, state.width, state.height)
         arrivalShip = new THREE.Group()
-        arrivalShip.position.set(pos.x, 1.6, pos.z)
-        arrivalShip.userData.arrival = { baseY: 1.6, starY: 0.2 }
+        arrivalShip.position.set(pos.x, 1.35, pos.z)
+        arrivalShip.userData.arrival = { baseY: 1.35, starY: 0.18 }
         galaxyRoot.add(arrivalShip)
         const current = token
         const player = playerEmpire(state)
         void loadRaceFlagshipMesh(player.raceId, 'colony', player.color).then((mesh) => {
           if (token !== current || !arrivalShip) return
-          mesh.scale.multiplyScalar(0.7)
+          mesh.scale.multiplyScalar(0.32)
           arrivalShip.add(mesh)
         })
       }
@@ -377,8 +404,8 @@ export function createGalaxyView(
       const mat = dashed
         ? new THREE.LineDashedMaterial({
             color,
-            dashSize: transport ? 0.16 : 0.45,
-            gapSize: transport ? 0.28 : 0.22,
+            dashSize: transport ? 0.5 : 1.4,
+            gapSize: transport ? 0.9 : 0.7,
             transparent: true,
             opacity: 0.92,
           })
@@ -569,7 +596,7 @@ export function createGalaxyView(
       for (const node of starNodes) {
         const arriving = state.pendingColonize?.starId === node.id || state.colonies.some((colony) => colony.starId === node.id && colony.justColonized)
         if (!arriving || !node.planet) continue
-        node.planet.position.y = 0.05 + Math.sin(t * 3) * 0.04
+        node.planet.position.y = GALAXY_PLANET_OFFSET.y + Math.sin(t * 3) * 0.04
         node.planet.rotation.y += dt * 0.4
       }
     }
@@ -594,6 +621,7 @@ export function createGalaxyView(
 
   return {
     setState(next, menu) {
+      const sizeChanged = Boolean(next && (!state || state.width !== next.width || state.height !== next.height))
       const changed =
         !state ||
         !next ||
@@ -609,8 +637,14 @@ export function createGalaxyView(
       menuMode = menu
       if (changed) rebuild()
       else rebuildLines()
-      if (next && !menu) {
-        controls.maxDistance = Math.max(next.width, next.height) * 1.6
+      if (next) {
+        controls.maxDistance = Math.min(GALAXY_MAX_DISTANCE, galaxyMaxDistance(next.width, next.height))
+        if (sizeChanged) {
+          const cam = galaxyDefaultCamera(next.width, next.height)
+          camera.position.set(cam.x, cam.y, cam.z)
+          controls.target.set(0, 0, 0)
+          controls.update()
+        }
       }
     },
     setPreview(fromStarId, destStarId, inRange) {
@@ -661,7 +695,10 @@ function headingForFleet(state: GameState, fleet: { x: number; y: number; starId
 function fleetCoursePoint(state: GameState, fleet: { x: number; y: number; destStarId: string | null; fromStarId: string | null }): THREE.Vector3 {
   const from = fleet.fromStarId ? starById(state, fleet.fromStarId) : null
   const dest = fleet.destStarId ? starById(state, fleet.destStarId) : null
-  if (!from || !dest) return new THREE.Vector3(fleet.x - state.width / 2, 0.2, fleet.y - state.height / 2)
+  if (!from || !dest) {
+    const world = gameToWorld({ x: fleet.x, y: fleet.y }, state.width, state.height)
+    return new THREE.Vector3(world.x, 0.2, world.z)
+  }
   const fromPos = starPos(from, state.width, state.height)
   const destPos = starPos(dest, state.width, state.height)
   const dx = dest.x - from.x

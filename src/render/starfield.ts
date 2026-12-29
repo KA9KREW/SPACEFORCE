@@ -78,9 +78,9 @@ function layer(count: number, radius: number, sizeMin: number, sizeMax: number) 
 
 export function createStarfield(): THREE.Group {
   const group = new THREE.Group()
-  group.add(layer(2200, 280, 1.1, 2.4))
-  group.add(layer(900, 190, 1.8, 3.6))
-  group.add(layer(220, 130, 2.8, 5.2))
+  group.add(layer(2200, 860, 1.1, 2.4))
+  group.add(layer(900, 620, 1.8, 3.6))
+  group.add(layer(220, 420, 2.8, 5.2))
   return group
 }
 
