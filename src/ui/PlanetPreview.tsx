@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { EnvironmentId } from '../data'
-import { createPlanetPreview, type PlanetPreviewHandle } from '../render/planetPreview'
+import { createPlanetPreview, type PlanetPreviewHandle, type PlanetPreviewMode } from '../render/planetPreview'
 
 export function PlanetPreview({
   biome,
@@ -13,18 +13,17 @@ export function PlanetPreview({
   colonized: boolean
   shielded?: boolean
   seed?: number
-  variant?: 'thumb' | 'showcase'
+  variant?: PlanetPreviewMode
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<PlanetPreviewHandle | null>(null)
-  const showcase = variant === 'showcase'
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     let view: PlanetPreviewHandle | null = null
     try {
-      view = createPlanetPreview(canvas, showcase)
+      view = createPlanetPreview(canvas, variant)
     } catch {
       view = null
     }
@@ -39,11 +38,13 @@ export function PlanetPreview({
       view?.dispose()
       viewRef.current = null
     }
-  }, [showcase])
+  }, [variant])
 
   useEffect(() => {
-    void viewRef.current?.setPlanet({ biome, colonized, shielded, seed, rings: showcase })
-  }, [biome, colonized, shielded, seed, showcase])
+    void viewRef.current?.setPlanet({ biome, colonized, shielded, seed, rings: variant !== 'thumb' })
+  }, [biome, colonized, shielded, seed, variant])
 
-  return <canvas ref={canvasRef} className={showcase ? 'planet-showcase-canvas' : 'planet-preview'} data-testid={showcase ? 'planet-showcase-canvas' : 'planet-preview'} />
+  const className = variant === 'hero' ? 'planet-hero-canvas' : variant === 'showcase' ? 'planet-showcase-canvas' : 'planet-preview'
+  const testId = variant === 'hero' ? 'planet-hero-canvas' : variant === 'showcase' ? 'planet-showcase-canvas' : 'planet-preview'
+  return <canvas ref={canvasRef} className={className} data-testid={testId} />
 }

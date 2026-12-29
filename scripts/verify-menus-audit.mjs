@@ -161,8 +161,19 @@ async function runViewport(browser, viewport, tag) {
   assert(await clickText(page, 'Audience'), `${tag}: Audience missing`)
   await page.waitForSelector('[data-testid="audience-modal"]', { timeout: 4000 })
   const audience = await page.evaluate(() => document.body.innerText)
-  for (const label of ['Non-Aggression', 'Alliance', 'Declare War', 'Demand Tribute', 'Threaten']) {
+  for (const label of ['Propose Treaty', 'Form Trade Agreement', 'Threaten / Break Treaty', 'Offer Tribute', 'Exchange Technology', 'Good Bye']) {
     assert(audience.includes(label), `${tag}: Audience missing ${label}`)
+  }
+  assert(await clickText(page, 'Propose Treaty'), `${tag}: Propose Treaty missing`)
+  const treatyMenu = await page.evaluate(() => document.body.innerText)
+  for (const label of ['Non-Aggression Pact', 'Alliance', 'Peace Treaty', 'Back']) {
+    assert(treatyMenu.includes(label), `${tag}: Treaty submenu missing ${label}`)
+  }
+  assert(await clickText(page, 'Back'), `${tag}: Treaty Back missing`)
+  assert(await clickText(page, 'Threaten / Break Treaty'), `${tag}: Threaten menu missing`)
+  const threatMenu = await page.evaluate(() => document.body.innerText)
+  for (const label of ['Declare War', 'Demand Tribute', 'Threaten']) {
+    assert(threatMenu.includes(label), `${tag}: Threat submenu missing ${label}`)
   }
   await assertClean(page, `${tag} audience`, errors)
   await page.keyboard.press('Escape')

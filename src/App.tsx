@@ -35,7 +35,6 @@ import {
   deserializeGame,
   empireById,
   empireGross,
-  factoryCost,
   fleetsAt,
   fuelRange,
   nearestColonyDistance,
@@ -64,11 +63,15 @@ import { InvasionCinema } from './ui/InvasionCinema'
 import { createBombardDemo, createCombatDemo, createInvadeDemo, demoKindFromUrl } from './ui/combatDemo'
 import { PlanetPreview } from './ui/PlanetPreview'
 import { PlanetShowcase } from './ui/PlanetShowcase'
+import { PlanetView } from './ui/PlanetView'
+import { previewColonySlider } from './ui/colonyPreview'
 import { FleetScreen } from './ui/FleetScreen'
 import { ShipPreview3D } from './ui/ShipPreview3D'
 import { inspectDesign, previewDesignId } from './ui/shipReadout'
 import { InstallPrompt } from './ui/InstallPrompt'
-import { AudiencePanel, RacesScreen } from './ui/RacesScreen'
+import { AudiencePanel } from './ui/AudiencePanel'
+import { RacesScreen } from './ui/RacesScreen'
+import { publicUrl } from './ui/publicUrl'
 import { CouncilModal, CouncilVerdictModal, GnnModal, SpyModals, VictoryScreen } from './ui/CampaignModals'
 import { enterImmersive, isTouchDevice, toggleFullscreen } from './ui/fullscreen'
 import { HelpOverlay } from './ui/HelpOverlay'
@@ -120,6 +123,7 @@ export default function App() {
   const [musicVol, setMusicVol] = useState(() => getMusicVolume())
   const [helpOpen, setHelpOpen] = useState(false)
   const [bombardReport, setBombardReport] = useState<BombardReport | null>(null)
+  const [planetView, setPlanetView] = useState<{ starId: string; fromPlanets: boolean } | null>(null)
   const galaxyZoom = useRef<((direction: number) => void) | null>(null)
   const [setup, setSetup] = useState({
     galaxySize: 'medium' as GalaxySize,
@@ -182,12 +186,22 @@ export default function App() {
           return
         }
         if (state?.pendingCouncil || state?.pendingCouncilVerdict || state?.winnerId) return
+        if (overlay === 'reloc' || overlay === 'trans') {
+          setOverlay(planetView ? 'planet' : null)
+          return
+        }
+        if (overlay === 'planet') {
+          setPlanetView(null)
+          setOverlay(null)
+          return
+        }
         if (overlay) {
           setOverlay(null)
           return
         }
         setPreviewDest(null)
         setSelectedFleetId(null)
+        if (state?.selectedStarId) dispatch({ type: 'selectStar', starId: null })
         return
       }
       if (typing(event)) return
@@ -223,7 +237,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [helpOpen, overlay, screen, state])
+  }, [helpOpen, overlay, planetView, screen, state])
 
   useEffect(() => {
     setMusicMode(state?.pendingBattle ? 'combat' : 'galaxy')
@@ -261,6 +275,7 @@ export default function App() {
     setState(game)
     setScreen('game')
     setOverlay(null)
+    setPlanetView(null)
     setSelectedFleetId(null)
     if (isTouchDevice()) void enterImmersive()
   }
@@ -278,6 +293,7 @@ export default function App() {
     setState(saved)
     setScreen('game')
     setOverlay(null)
+    setPlanetView(null)
   }
 
   const onGalaxyClick = (hit: GalaxyHit) => {
@@ -373,15 +389,19 @@ export default function App() {
                 className={`race-card ${setup.raceId === item.id ? 'on' : ''}`}
                 onClick={() => setSetup({ ...setup, raceId: item.id, leaderName: item.defaultLeader, homeworldName: item.homeworld, color: item.color })}
               >
+                <img className="race-card-portrait" src={publicUrl(item.portrait)} alt="" />
                 <b style={{ color: item.color }}>{item.shortName}</b>
                 <span>{item.traits[0]}</span>
               </button>
             ))}
           </div>
           <div className="trait-box">
-            <b>{race.name}</b>
-            <p>{race.lore}</p>
-            <ul>{race.traits.map((trait) => <li key={trait}>{trait}</li>)}</ul>
+            <img className="trait-portrait" src={publicUrl(race.portrait)} alt="" />
+            <div>
+              <b>{race.name}</b>
+              <p>{race.lore}</p>
+              <ul>{race.traits.map((trait) => <li key={trait}>{trait}</li>)}</ul>
+            </div>
           </div>
           <div className="banner-row">
             {BANNER_COLORS.map((color) => (
@@ -409,6 +429,30 @@ export default function App() {
   const showFleetPanel = Boolean(selectedFleetId && selectedFleet)
   const friendlyColony = selectedColony && selectedColony.ownerId === player.id ? selectedColony : null
   const budget = friendlyColony ? productionBudget(state, friendlyColony) : 0
+  const viewedStar = planetView ? starById(state, planetView.starId) : selectedStar
+  const viewedColony = viewedStar ? colonyAt(state, viewedStar.id) : undefined
+  const viewedFriendly = viewedColony && viewedColony.ownerId === player.id ? viewedColony : null
+
+  const closeSidebar = () => {
+    playSfx('click')
+    setSelectedFleetId(null)
+    setPreviewDest(null)
+    dispatch({ type: 'selectStar', starId: null })
+  }
+
+  const openPlanetView = (starId: string, fromPlanets: boolean) => {
+    playSfx('click')
+    dispatch({ type: 'selectStar', starId })
+    setSelectedFleetId(null)
+    setPreviewDest(null)
+    setPlanetView({ starId, fromPlanets })
+    setOverlay('planet')
+  }
+
+  const closePlanetView = () => {
+    setPlanetView(null)
+    setOverlay(null)
+  }
 
   return (
     <div className="app play-screen">
@@ -459,7 +503,8 @@ export default function App() {
               state={state}
               starId={selectedStar.id}
               budget={budget}
-              onPlanet={() => setOverlay('planet')}
+              onPlanet={() => openPlanetView(selectedStar.id, false)}
+              onClose={closeSidebar}
               onReloc={() => setOverlay('reloc')}
               onTrans={() => setOverlay('trans')}
               dispatch={dispatch}
@@ -467,7 +512,13 @@ export default function App() {
               setReserveAmt={setReserveAmt}
             />
           ) : (
-            <StarInfo state={state} starId={selectedStar?.id ?? hoverStarId} />
+            <StarInfo
+              state={state}
+              starId={selectedStar?.id ?? hoverStarId}
+              selected={Boolean(selectedStar)}
+              onClose={closeSidebar}
+              onView={selectedStar?.planet && player.explored.includes(selectedStar.id) ? () => openPlanetView(selectedStar.id, false) : undefined}
+            />
           )}
         </div>
       </div>
@@ -614,10 +665,10 @@ export default function App() {
       {overlay === 'planets' && (
         <Modal title="Planets" onClose={() => setOverlay(null)} wide>
           <table className="data-table">
-            <thead><tr><th>Colony</th><th>Pop</th><th>Fact</th><th>Bases</th><th>Prod</th><th>Waste</th><th>Build</th><th>Ship</th><th>Def</th><th>Ind</th><th>Eco</th><th>Tech</th></tr></thead>
+            <thead><tr><th>Colony</th><th>Pop</th><th>Fact</th><th>Bases</th><th>Prod</th><th>Waste</th><th>Build</th><th>Ship</th><th>Def</th><th>Ind</th><th>Eco</th><th>Tech</th><th></th></tr></thead>
             <tbody>
               {state.colonies.filter((c) => c.ownerId === player.id).map((colony) => (
-                <tr key={colony.starId} onClick={() => { dispatch({ type: 'selectStar', starId: colony.starId }); setOverlay(null) }}>
+                <tr key={colony.starId} data-testid={`planets-row-${colony.starId}`} onClick={() => openPlanetView(colony.starId, true)}>
                   <td>{colony.name}</td>
                   <td>{colony.pop}</td>
                   <td>{colony.factories}</td>
@@ -626,6 +677,10 @@ export default function App() {
                   <td>{Math.floor(colony.waste)}</td>
                   <td>{player.designs.find((design) => design.id === colony.buildDesignId)?.name ?? colony.buildDesignId}</td>
                   {SLIDER_IDS.map((id) => <td key={id}>{colony.sliders[id]}</td>)}
+                  <td className="planets-row-actions">
+                    <button className="btn" data-testid={`planets-view-${colony.starId}`} onClick={(event) => { event.stopPropagation(); openPlanetView(colony.starId, true) }}>View</button>
+                    <button className="btn" data-testid={`planets-map-${colony.starId}`} onClick={(event) => { event.stopPropagation(); playSfx('click'); dispatch({ type: 'selectStar', starId: colony.starId }); setOverlay(null) }}>Map</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -694,41 +749,39 @@ export default function App() {
           </div>
         </Modal>
       )}
-      {overlay === 'planet' && selectedStar?.planet && friendlyColony && (
-        <Modal title={`${friendlyColony.name} · ${ENVIRONMENT_DEFS[selectedStar.planet.environment].name}`} onClose={() => setOverlay(null)}>
-          <div className="planet-modal">
-            <PlanetPreview biome={selectedStar.planet.environment} colonized />
-            <div>
-              <p>Planet Size {selectedStar.planet.maxPop}</p>
-              <p>Factories {friendlyColony.factories}</p>
-              <p>Waste {Math.floor(friendlyColony.waste)}</p>
-              <p>Population {friendlyColony.pop}</p>
-              <p>Growth {friendlyColony.lastGrowth}</p>
-              <p>Bases {friendlyColony.bases}</p>
-              <p>Shield {friendlyColony.planetShield}</p>
-              <p>Reserve {Math.floor(friendlyColony.reserve)} BC</p>
-              <p>Orbit: {orbitFleet ? Object.entries(orbitFleet.ships).filter(([, n]) => n > 0).map(([id, n]) => `${n} ${id}`).join(', ') : 'none'}</p>
-            </div>
-          </div>
-        </Modal>
+      {overlay === 'planet' && planetView && viewedStar?.planet && (
+        <PlanetView
+          state={state}
+          starId={planetView.starId}
+          fromPlanets={planetView.fromPlanets}
+          dispatch={dispatch}
+          onClose={closePlanetView}
+          onBackToPlanets={() => { setPlanetView(null); setOverlay('planets') }}
+          onCycle={(starId) => {
+            dispatch({ type: 'selectStar', starId })
+            setPlanetView({ starId, fromPlanets: planetView.fromPlanets })
+          }}
+          onReloc={() => setOverlay('reloc')}
+          onTrans={() => setOverlay('trans')}
+        />
       )}
-      {overlay === 'reloc' && friendlyColony && (
-        <Modal title="Relocation rally" onClose={() => setOverlay(null)}>
+      {overlay === 'reloc' && viewedFriendly && (
+        <Modal title="Relocation rally" onClose={() => setOverlay(planetView ? 'planet' : null)}>
           <p>Newly built ships will rally toward this colony.</p>
-          <button className="btn" onClick={() => { dispatch({ type: 'setReloc', starId: friendlyColony.starId, destStarId: null }); setOverlay(null) }}>Clear rally</button>
+          <button className="btn" onClick={() => { dispatch({ type: 'setReloc', starId: viewedFriendly.starId, destStarId: null }); setOverlay(planetView ? 'planet' : null) }}>Clear rally</button>
           {state.colonies.filter((c) => c.ownerId === player.id).map((colony) => (
-            <button key={colony.starId} className={`btn ${friendlyColony.relocStarId === colony.starId ? 'primary' : ''}`} onClick={() => { dispatch({ type: 'setReloc', starId: friendlyColony.starId, destStarId: colony.starId }); setOverlay(null) }}>{colony.name}</button>
+            <button key={colony.starId} className={`btn ${viewedFriendly.relocStarId === colony.starId ? 'primary' : ''}`} onClick={() => { dispatch({ type: 'setReloc', starId: viewedFriendly.starId, destStarId: colony.starId }); setOverlay(planetView ? 'planet' : null) }}>{colony.name}</button>
           ))}
         </Modal>
       )}
-      {overlay === 'trans' && friendlyColony && (
-        <Modal title="Transport population" onClose={() => setOverlay(null)}>
+      {overlay === 'trans' && viewedFriendly && (
+        <Modal title="Transport population" onClose={() => setOverlay(planetView ? 'planet' : null)}>
           <label className="audio-row">Colonists to send
-            <input data-testid="trans-pop" type="range" min={1} max={Math.max(1, friendlyColony.pop - 1)} value={Math.min(transPop, Math.max(1, friendlyColony.pop - 1))} onChange={(e) => setTransPop(Number(e.target.value))} />
-            <span>{Math.min(transPop, Math.max(1, friendlyColony.pop - 1))} million</span>
+            <input data-testid="trans-pop" type="range" min={1} max={Math.max(1, viewedFriendly.pop - 1)} value={Math.min(transPop, Math.max(1, viewedFriendly.pop - 1))} onChange={(e) => setTransPop(Number(e.target.value))} />
+            <span>{Math.min(transPop, Math.max(1, viewedFriendly.pop - 1))} million</span>
           </label>
-          {knownColonies(state, player).filter((c) => c.starId !== friendlyColony.starId).map((colony) => (
-            <button key={colony.starId} className="btn" onClick={() => { dispatch({ type: 'sendTransports', fromStarId: friendlyColony.starId, toStarId: colony.starId, pop: Math.min(transPop, friendlyColony.pop - 1) }); setOverlay(null) }}>
+          {knownColonies(state, player).filter((c) => c.starId !== viewedFriendly.starId).map((colony) => (
+            <button key={colony.starId} className="btn" onClick={() => { dispatch({ type: 'sendTransports', fromStarId: viewedFriendly.starId, toStarId: colony.starId, pop: Math.min(transPop, viewedFriendly.pop - 1) }); setOverlay(planetView ? 'planet' : null) }}>
               Send to {colony.name}{colony.ownerId === player.id ? '' : ' (invade)'}
             </button>
           ))}
@@ -780,6 +833,7 @@ function ColonyPanel({
   starId,
   budget,
   onPlanet,
+  onClose,
   onReloc,
   onTrans,
   dispatch,
@@ -790,6 +844,7 @@ function ColonyPanel({
   starId: string
   budget: number
   onPlanet: () => void
+  onClose: () => void
   onReloc: () => void
   onTrans: () => void
   dispatch: (command: Command) => void
@@ -802,12 +857,16 @@ function ColonyPanel({
   const env = star.planet ? ENVIRONMENT_DEFS[star.planet.environment] : null
   return (
     <div className="colony-panel">
-      <button className="planet-head" onClick={onPlanet}>
-        <div>
-          <b>{colony.name}</b>
-          <div className="env-badge">{env?.name}{star.planet?.fertile ? ' · Fertile' : ''}{star.planet && SPECIAL_LABEL[star.planet.special] ? ` · ${SPECIAL_LABEL[star.planet.special]}` : ''}</div>
-        </div>
-      </button>
+      <div className="colony-head">
+        <button className="planet-head" onClick={onPlanet}>
+          <div>
+            <b>{colony.name}</b>
+            <div className="env-badge">{env?.name}{star.planet?.fertile ? ' · Fertile' : ''}{star.planet && SPECIAL_LABEL[star.planet.special] ? ` · ${SPECIAL_LABEL[star.planet.special]}` : ''}</div>
+          </div>
+        </button>
+        <button className="btn" data-testid="colony-view" onClick={onPlanet}>View</button>
+        <button className="btn colony-close" data-testid="colony-close" aria-label="Close colony panel" onClick={onClose}>✕</button>
+      </div>
       <div className="colony-stats">
         <span>Pop {colony.pop}</span>
         <span>Fact {colony.factories}</span>
@@ -830,7 +889,7 @@ function ColonyPanel({
             value={colony.sliders[id]}
             onChange={(e) => dispatch({ type: 'setSlider', starId, slider: id, value: Number(e.target.value) })}
           />
-          <em>{previewSlider(state, starId, id, budget)}</em>
+          <em>{previewColonySlider(state, starId, id, budget)}</em>
         </div>
       ))}
       <label className="build-row">Build
@@ -851,6 +910,7 @@ function ColonyPanel({
           starId={star.id}
           colonized
           shielded={colony.planetShield > 0}
+          onOpen={onPlanet}
           readout={{
             environment: star.planet.environment,
             special: star.planet.special,
@@ -863,22 +923,6 @@ function ColonyPanel({
       )}
     </div>
   )
-}
-
-function previewSlider(state: GameState, starId: string, slider: SliderId, budget: number): string {
-  const colony = colonyAt(state, starId)!
-  const spend = (colony.sliders[slider] / 100) * budget
-  if (slider === 'ship') {
-    const design = playerEmpire(state).designs.find((item) => item.id === colony.buildDesignId)
-    if (!design) return '—'
-    const left = Math.max(0, design.cost - colony.shipProgress)
-    const turns = spend > 0 ? Math.ceil(left / spend) : '∞'
-    return `${turns}t`
-  }
-  if (slider === 'def') return `${Math.floor(spend / 100)}b`
-  if (slider === 'ind') return `${Math.floor(spend / Math.max(1, factoryCost(playerEmpire(state))))}f`
-  if (slider === 'eco') return 'clean'
-  return `${Math.floor(spend)} RP`
 }
 
 function FleetPanel({
@@ -953,7 +997,19 @@ function FleetPanel({
   )
 }
 
-function StarInfo({ state, starId }: { state: GameState; starId: string | null | undefined }) {
+function StarInfo({
+  state,
+  starId,
+  selected,
+  onClose,
+  onView,
+}: {
+  state: GameState
+  starId: string | null | undefined
+  selected: boolean
+  onClose: () => void
+  onView?: () => void
+}) {
   const star = starById(state, starId)
   const player = playerEmpire(state)
   if (!star) return <div className="star-info"><p>Select a star or colony.</p></div>
@@ -964,7 +1020,11 @@ function StarInfo({ state, starId }: { state: GameState; starId: string | null |
   const ownerName = ownerId ? empireById(state, ownerId)?.name : null
   return (
     <div className="star-info">
-      <h3>{explored ? star.name : 'Unexplored star'}</h3>
+      <div className="colony-head">
+        <h3>{explored ? star.name : 'Unexplored star'}</h3>
+        {onView ? <button className="btn" data-testid="colony-view" onClick={onView}>View</button> : null}
+        {selected ? <button className="btn colony-close" data-testid="colony-close" aria-label="Close planet panel" onClick={onClose}>✕</button> : null}
+      </div>
       <p>{star.color} star · {range.toFixed(1)} parsecs from nearest colony</p>
       {explored && star.planet && <p>{ENVIRONMENT_DEFS[star.planet.environment].name} · max pop {star.planet.maxPop} · {SPECIAL_LABEL[star.planet.special] || 'average minerals'}</p>}
       {explored && !star.planet && <p>No habitable planet.</p>}
@@ -984,6 +1044,7 @@ function StarInfo({ state, starId }: { state: GameState; starId: string | null |
           starId={star.id}
           colonized={Boolean(ownerId)}
           shielded={false}
+          onOpen={onView}
           readout={{
             environment: star.planet.environment,
             special: star.planet.special,

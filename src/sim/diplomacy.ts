@@ -1,6 +1,4 @@
 import {
-  OBJECTIVE_LABEL,
-  PERSONALITY_LABEL,
   PERSONALITY_MOD,
   TECH_BY_ID,
   relationsName,
@@ -169,7 +167,7 @@ export function updateContact(state: GameState): void {
 
 export function greeting(empire: Empire, relations: number): string {
   const mood = relationsName(relations)
-  return `${empire.leaderName} of the ${empire.name} (${PERSONALITY_LABEL[empire.personality]} ${OBJECTIVE_LABEL[empire.objective]}) regards you as ${mood}.`
+  return `${empire.leaderName} of the ${empire.name} regards you as ${mood}. Speak, and we shall hear your terms.`
 }
 
 export function tradeCap(state: GameState, aId: string, bId: string): number {

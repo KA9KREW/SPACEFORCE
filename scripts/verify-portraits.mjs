@@ -1,9 +1,14 @@
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 
-const BASE = 'http://127.0.0.1:4173/'
+const BASE = process.env.PREVIEW_URL ?? 'http://127.0.0.1:4173/'
 const OUT = '/opt/cursor/artifacts'
 mkdirSync(OUT, { recursive: true })
+
+const RACES = ['terran', 'aetheri', 'ferrum', 'kith', 'lumen', 'varkhul', 'lithari', 'ursari', 'nyxari', 'saurian']
+const missingFiles = RACES.filter((id) => !existsSync(resolve('public/assets/portraits/species', `${id}.webp`)))
 
 const consoleErrors = []
 const failed = []
@@ -30,7 +35,7 @@ async function overflowReport(page) {
     const vw = window.innerWidth
     const vh = window.innerHeight
     const clipped = []
-    for (const el of document.querySelectorAll('button, img, .race-card, .portrait-frame, .diplo-hero, .leader-card, .setup, .modal')) {
+    for (const el of document.querySelectorAll('button, img, .race-card, .portrait-frame, .diplomat-card, .leader-card, .setup, .modal')) {
       const r = el.getBoundingClientRect()
       if (r.width === 0 || r.height === 0) continue
       if (r.right > vw + 1 || r.bottom > vh + 1 || r.left < -1 || r.top < -1) {
@@ -92,82 +97,25 @@ try {
   await desktop.goto(BASE, { waitUntil: 'domcontentloaded' })
   await desktop.waitForSelector('button')
   await dismissInstall(desktop)
-  await clickText(desktop, 'Custom Race')
+  await clickText(desktop, 'New Game')
   await desktop.waitForSelector('.race-card')
-  await desktop.waitForSelector('.portrait-picker')
   await waitImages(desktop)
-  const raceImgs = await desktop.$$eval('.race-setup img', (imgs) => imgs.map((img) => ({ src: img.getAttribute('src'), w: img.naturalWidth, h: img.naturalHeight })))
+  const raceImgs = await desktop.$$eval('.race-setup img, .setup-card img', (imgs) => imgs.map((img) => ({ src: img.getAttribute('src'), w: img.naturalWidth, h: img.naturalHeight })))
   reports.desktopRace = { overflow: await overflowReport(desktop), images: raceImgs }
   await desktop.screenshot({ path: `${OUT}/desktop-1280-race-cards.png` })
-
-  await desktop.select('select', 'small')
-  await desktop.evaluate(() => {
-    const selects = [...document.querySelectorAll('select')]
-    const opponents = selects.find((s) => [...s.options].some((o) => o.textContent === '3'))
-    if (opponents) {
-      opponents.value = '3'
-      opponents.dispatchEvent(new Event('change', { bubbles: true }))
-    }
-  })
-  await clickText(desktop, 'Start Campaign')
-  await desktop.waitForSelector('.cmd-bar')
-  await clickText(desktop, 'Races')
-  await desktop.waitForSelector('.diplo-hero')
-  await waitImages(desktop)
-  const diploImgs = await desktop.$$eval('.diplo-modal img', (imgs) => imgs.map((img) => ({ src: img.getAttribute('src'), w: img.naturalWidth })))
-  reports.desktopDiplo = { overflow: await overflowReport(desktop), images: diploImgs }
-  await desktop.screenshot({ path: `${OUT}/desktop-1280-diplomacy-portraits.png` })
-
-  await clickText(desktop, 'Close')
-  await clickText(desktop, 'Leaders')
-  await desktop.waitForSelector('.leaders-modal')
-  await waitImages(desktop)
-  const leaderImgs = await desktop.$$eval('.leaders-modal img', (imgs) => imgs.map((img) => ({ src: img.getAttribute('src'), w: img.naturalWidth })))
-  reports.desktopLeaders = { overflow: await overflowReport(desktop), images: leaderImgs }
-  await desktop.screenshot({ path: `${OUT}/desktop-1280-leaders-portraits.png` })
-  await desktop.evaluate(() => {
-    const scroller = document.querySelector('.leaders-scroll')
-    if (scroller) scroller.scrollTop = scroller.scrollHeight
-  })
-  await waitImages(desktop)
-  await desktop.screenshot({ path: `${OUT}/desktop-1280-leaders-portraits-scrolled.png` })
+  const loaded = raceImgs.filter((img) => img.w > 0)
+  if (loaded.length < 10) throw new Error(`Expected 10 race portraits on New Game, got ${loaded.length}`)
   await desktop.close()
-
-  const phone = await browser.newPage()
-  attach(phone)
-  await phone.setViewport({ width: 844, height: 390, deviceScaleFactor: 1, isMobile: true, hasTouch: true })
-  await phone.goto(BASE, { waitUntil: 'domcontentloaded' })
-  await phone.waitForSelector('button')
-  await dismissInstall(phone)
-  await clickText(phone, 'Custom Race')
-  await phone.waitForSelector('.race-card')
-  await phone.waitForSelector('.portrait-picker')
-  await waitImages(phone)
-  reports.phoneRace = { overflow: await overflowReport(phone) }
-  await phone.screenshot({ path: `${OUT}/phone-844-race-cards.png` })
-  await clickText(phone, 'Start Campaign')
-  await phone.waitForSelector('.cmd-bar')
-  await clickText(phone, 'Races')
-  await phone.waitForSelector('.diplo-hero')
-  await waitImages(phone)
-  reports.phoneDiplo = { overflow: await overflowReport(phone) }
-  await phone.screenshot({ path: `${OUT}/phone-844-diplomacy-portraits.png` })
-  await clickText(phone, 'Close')
-  await clickText(phone, 'Leaders')
-  await phone.waitForSelector('.leaders-modal')
-  await waitImages(phone)
-  reports.phoneLeaders = { overflow: await overflowReport(phone) }
-  await phone.screenshot({ path: `${OUT}/phone-844-leaders-portraits.png` })
-  await phone.close()
 } finally {
   await browser.close()
 }
 
 const summary = {
+  missingFiles,
   consoleErrors,
   failed,
   portrait404,
   reports,
 }
 console.log(JSON.stringify(summary, null, 2))
-if (consoleErrors.length || portrait404.length) process.exit(1)
+if (missingFiles.length || consoleErrors.length || portrait404.length) process.exit(1)

@@ -17,16 +17,24 @@ export function PlanetShowcase({
   colonized,
   shielded,
   readout,
+  onOpen,
 }: {
   starId: string
   colonized: boolean
   shielded: boolean
   readout: PlanetShowcaseReadout
+  onOpen?: () => void
 }) {
   const env = ENVIRONMENT_DEFS[readout.environment]
   const minerals = SPECIAL_LABEL[readout.special] || 'Average'
   return (
-    <div className="planet-showcase" data-testid="planet-showcase">
+    <button
+      type="button"
+      className="planet-showcase"
+      data-testid="planet-showcase"
+      onClick={onOpen}
+      aria-label="Open Planet View"
+    >
       <PlanetPreview
         biome={readout.environment}
         colonized={colonized}
@@ -42,6 +50,6 @@ export function PlanetShowcase({
         {readout.shield != null ? <span>Shield {readout.shield > 0 ? `Class ${readout.shield}` : 'none'}</span> : null}
         {readout.bases != null ? <span>Bases {readout.bases}</span> : null}
       </div>
-    </div>
+    </button>
   )
 }

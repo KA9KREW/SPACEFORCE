@@ -10,10 +10,11 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   game: {
     title: 'Control Screen',
     lines: [
-      'Click a star to inspect it. Explored worlds show a live planet view. Friendly colonies keep the five sliders, TRANS, RELOC, and RESERVE.',
+      'Click a star to inspect it. View or the planet preview opens Planet View. Friendly colonies keep the five sliders, TRANS, RELOC, and RESERVE.',
+      'Planets lists your colonies. Click a row or View to open Planet View. Map jumps to that star. ‹ › cycle colonies.',
       'Select orbiting ships to open Fleet Deployment. Green lines are in range. Recall or redirect fleets in transit.',
       'Enter or Space advances Next Turn when no modal is open.',
-      '+ / − zoom the galaxy map. Esc closes the current submenu.',
+      '+ / − zoom the galaxy map. Esc closes the current submenu, then the colony sidebar.',
       'Game · Design · Fleet · Map · Races · Planets · Tech · Next Turn',
     ],
   },
@@ -31,7 +32,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   },
   races: {
     title: 'Races',
-    lines: ['Report shows contacted empires. Audience opens treaties, trade, and tech swaps.', 'Spies sets funding and mission. Internal Security spends 0–20%.', 'Esc or OK closes Races.'],
+    lines: ['Report shows contacted empires. Audience opens the MOO1 chamber: treaty, trade, tribute, and tech exchange.', 'Spies sets funding and mission. Internal Security spends 0–20%.', 'Esc or OK closes Races. Good Bye leaves Audience.'],
   },
   combat: {
     title: 'Tactical Combat',
