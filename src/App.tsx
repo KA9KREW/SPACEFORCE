@@ -965,6 +965,7 @@ function ColonyPanel({
               min={0}
               max={100}
               value={colony.sliders[id]}
+              disabled={colony.locks[id]}
               onChange={(e) => dispatch({ type: 'setSlider', starId, slider: id, value: Number(e.target.value) })}
             />
             <em className={readout.alert ? 'waste' : undefined}>{readout.text}</em>

@@ -61,9 +61,9 @@ export function applyCommand(state: GameState, command: Command): GameState {
       return next
     case 'setSlider': {
       const colony = colonyAt(next, command.starId)
-      if (colony && colony.ownerId === next.playerId) {
+      if (colony && colony.ownerId === next.playerId && !colony.locks[command.slider]) {
         rebalanceSliders(colony, command.slider, command.value)
-        autoReserveEco(next, colony)
+        if (command.slider !== 'eco') autoReserveEco(next, colony)
       }
       return next
     }
@@ -384,11 +384,21 @@ export function deserializeGame(raw: string): GameState | null {
       colony.planetShield ??= 0
       colony.baseProgress ??= 0
       colony.factoryProgress ??= 0
+      colony.refitPaid ??= 0
+      colony.upgradePaid ??= 0
+      colony.atmoPaid ??= 0
+      colony.soilPaid ??= 0
       colony.relocStarId ??= null
       colony.reserve ??= 0
     }
     for (const empire of parsed.empires ?? []) {
       empire.intel ??= {}
+    }
+    for (const colony of parsed.colonies ?? []) {
+      const empire = parsed.empires.find((item) => item.id === colony.ownerId)
+      if (!empire) continue
+      colony.factoryControls ??= 0
+      colony.baseFit ??= 0
     }
     const extra = parsed as GameState & Record<string, unknown>
     delete extra.zoom

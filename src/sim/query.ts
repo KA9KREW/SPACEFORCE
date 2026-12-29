@@ -1,14 +1,18 @@
 import {
+  ARMOR_TABLE,
   DIFFICULTY_AI_BONUS,
   ENVIRONMENT_DEFS,
   RACE_BY_ID,
   STARTING_RANGE,
+  WEAPON_BY_ID,
   industryMultiplier,
+  miniaturize,
   researchMultiplier,
   type RaceDef,
 } from '../data'
 import type { Colony, Empire, Fleet, GameState, SliderId, Star } from './types'
-import { cloneCost, ecoPerBc, factoryCostOf, fieldLevel, fuelOf, hostileEnv, roboticControlsOf, warpOf, wasteRateOf } from './techEffects'
+import { computerStats, shieldStats } from './design'
+import { armorId, battleComputer, bestMissileId, cloneCost, ecoPerBc, ecmLevel, factoryCostOf, fieldLevel, fuelOf, hostileEnv, roboticControlsOf, shieldClass, warpOf, wasteRateOf } from './techEffects'
 
 export function dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
   const dx = a.x - b.x
@@ -46,8 +50,49 @@ export function workerProductivity(empire: Empire): number {
   return raw * raceOf(empire).industry
 }
 
-export function factoryCost(empire: Empire): number {
-  return Math.max(2, factoryCostOf(empire))
+export function factoryCost(empire: Empire, controls = roboticControls(empire)): number {
+  const base = Math.max(2, factoryCostOf(empire))
+  const extra = Math.max(0, controls - 2)
+  return Math.max(2, Math.round(base * (1 + 0.5 * extra)))
+}
+
+export function fittedControls(colony: Colony, empire: Empire): number {
+  return colony.factoryControls > 0 ? colony.factoryControls : roboticControls(empire)
+}
+
+export function factoryRefitDue(colony: Colony, empire: Empire): number {
+  const fitted = fittedControls(colony, empire)
+  const target = roboticControls(empire)
+  if (target <= fitted || colony.factories <= 0) return 0
+  const delta = factoryCost(empire, target) - factoryCost(empire, fitted)
+  return Math.max(0, delta) * colony.factories - (colony.refitPaid ?? 0)
+}
+
+/** MOO1 missile bases carry the best missile, armor, shield, computer, and ECM. */
+export function missileBasePackageCost(empire: Empire): number {
+  const computers = fieldLevel(empire, 'computers')
+  const construction = fieldLevel(empire, 'construction')
+  const force = fieldLevel(empire, 'forceFields')
+  const weapons = fieldLevel(empire, 'weapons')
+  const missile = WEAPON_BY_ID[bestMissileId(empire)]
+  const missileCost = missile ? miniaturize(missile.cost, Math.max(0, weapons - missile.level)) * 3 : 18
+  const armor = ARMOR_TABLE[armorId(empire)]?.medium.cost ?? 0
+  const armorCost = miniaturize(armor, Math.max(0, construction - 1))
+  const shield = shieldClass(empire)
+  const shieldCost = miniaturize(shieldStats(shield, 'medium').cost, Math.max(0, force - 1))
+  const computer = battleComputer(empire)
+  const computerCost = miniaturize(computerStats(computer, 'medium').cost, Math.max(0, computers - 1))
+  const ecm = ecmLevel(empire)
+  const ecmCost = miniaturize(computerStats(ecm, 'medium').cost, Math.max(0, computers - 1))
+  return Math.max(1, missileCost + armorCost + shieldCost + computerCost + ecmCost)
+}
+
+export function baseUpgradeDue(colony: Colony, empire: Empire): number {
+  if (colony.bases <= 0) return 0
+  const fitted = colony.baseFit > 0 ? colony.baseFit : missileBasePackageCost(empire)
+  const delta = missileBasePackageCost(empire) - fitted
+  if (delta <= 0) return 0
+  return delta * colony.bases - (colony.upgradePaid ?? 0)
 }
 
 export function warpSpeed(empire: Empire): number {
@@ -115,12 +160,12 @@ export function travelEta(state: GameState, fleet: Fleet, dest: Star): number {
 }
 
 export function operatedFactories(colony: Colony, empire: Empire): number {
-  return Math.min(colony.factories, colony.pop * roboticControls(empire))
+  return Math.min(colony.factories, colony.pop * fittedControls(colony, empire))
 }
 
-export function maxFactories(_colony: Colony, star: Star, empire: Empire): number {
+export function maxFactories(colony: Colony, star: Star, empire: Empire): number {
   const maxPop = star.planet?.maxPop ?? 0
-  return maxPop * roboticControls(empire)
+  return maxPop * fittedControls(colony, empire)
 }
 
 export function colonyGross(state: GameState, colony: Colony): number {
@@ -214,7 +259,8 @@ export function growthRate(colony: Colony, star: Star, empire: Empire): number {
   let rate = 0.1 * (1 - fill)
   const race = raceOf(empire)
   if (race.hostileGrowthAlways || ENVIRONMENT_DEFS[planet.environment].hostile) rate *= 0.5
-  if (planet.fertile && !race.hostileGrowthAlways) rate *= 1.5
+  if (planet.gaia && !race.hostileGrowthAlways) rate *= 2
+  else if (planet.fertile && !race.hostileGrowthAlways) rate *= 1.5
   rate *= race.growth
   return Math.max(0, rate)
 }
