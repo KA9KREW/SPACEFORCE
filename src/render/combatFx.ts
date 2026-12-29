@@ -88,7 +88,7 @@ function additive(color: number, opacity: number) {
 }
 
 function metal(color: number) {
-  return new THREE.MeshStandardMaterial({ color, metalness: 0.72, roughness: 0.28, emissive: color, emissiveIntensity: 0.18 })
+  return new THREE.MeshStandardMaterial({ color, metalness: 0.72, roughness: 0.34 })
 }
 
 export function makeBeamBolt(from: THREE.Vector3, to: THREE.Vector3, weaponId?: string): THREE.Group {

@@ -111,9 +111,13 @@ export function createGalaxyView(
   const nebula = createNebula()
   const starfield = createStarfield()
   scene.add(nebula, starfield)
-  applyPbrLighting(scene, renderer, 1.34)
-  scene.environmentIntensity = 1.28
-  const galaxyFill = new THREE.AmbientLight(0xd7e8ff, 0.42)
+  const lights = applyPbrLighting(scene, renderer, 1.06)
+  lights.hemi.intensity = 0.68
+  lights.key.intensity = 1.88
+  lights.rim.intensity = 0.7
+  lights.fill.intensity = 0.38
+  scene.environmentIntensity = 0.84
+  const galaxyFill = new THREE.AmbientLight(0xd7e8ff, 0.2)
   scene.add(galaxyFill)
 
   const galaxyRoot = new THREE.Group()
@@ -302,8 +306,6 @@ export function createGalaxyView(
         void loadTroopTransportMesh(empire.color).then((mesh) => {
           if (token !== current) return
           mesh.scale.multiplyScalar(0.82)
-          brightenShipMaterials(mesh, 1.5)
-          tintShipFaction(mesh, empire.color, 0.46)
           mesh.userData.flagship = true
           const previous = group.children.find((child) => child.userData.flagship)
           if (previous) group.remove(previous)
@@ -312,24 +314,23 @@ export function createGalaxyView(
       } else {
         const hull = flagshipHull(empire, fleet)
         const fallback = proceduralShip(empire.color, hull === 'huge' ? 1.35 : hull === 'large' ? 1.15 : 0.95)
-        tintShipFaction(fallback, empire.color, 0.4)
+        tintShipFaction(fallback, empire.color, 0.36)
         fallback.userData.flagship = true
         group.add(fallback)
         const loader = hull === 'guardian' ? loadGuardianMesh(empire.color) : loadRaceFlagshipMesh(empire.raceId, hull, empire.color)
         void loader.then((mesh) => {
           if (token !== current) return
           mesh.scale.multiplyScalar(1.85)
-          brightenShipMaterials(mesh, 1.45)
-          tintShipFaction(mesh, empire.color, 0.4)
+          if (hull === 'guardian') {
+            brightenShipMaterials(mesh, 1)
+            tintShipFaction(mesh, empire.color, 0.36)
+          }
           mesh.userData.flagship = true
           const previous = group.children.find((child) => child.userData.flagship)
           if (previous) group.remove(previous)
           group.add(mesh)
         })
       }
-      const glow = new THREE.PointLight(empire.color, transport ? 2.1 : 1.6, transport ? 3.8 : 3.2)
-      glow.position.set(-0.55, 0, 0)
-      group.add(glow)
       const trail = new THREE.Mesh(
         transport ? new THREE.BoxGeometry(0.16, 0.03, 0.06) : new THREE.ConeGeometry(0.08, 0.55, 8),
         new THREE.MeshBasicMaterial({ color: empire.color, transparent: true, opacity: 0.55 }),
@@ -362,8 +363,6 @@ export function createGalaxyView(
         void loadRaceFlagshipMesh(player.raceId, 'colony', player.color).then((mesh) => {
           if (token !== current || !arrivalShip) return
           mesh.scale.multiplyScalar(0.7)
-          brightenShipMaterials(mesh, 1.35)
-          tintShipFaction(mesh, player.color, 0.4)
           arrivalShip.add(mesh)
         })
       }

@@ -83,7 +83,7 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
   renderer.setPixelRatio(rendererPixelRatio())
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.4
+  renderer.toneMappingExposure = 1.05
   renderer.setClearColor(0x07101c, 1)
 
   const scene = new THREE.Scene()
@@ -91,13 +91,13 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
   scene.background = backdrop
 
   const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 80)
-  const hemi = new THREE.HemisphereLight(0xe6f2ff, 0x3b4a68, 1.8)
-  const ambient = new THREE.AmbientLight(0xffffff, 0.9)
-  const key = new THREE.DirectionalLight(0xfff6e8, 3.0)
+  const hemi = new THREE.HemisphereLight(0xe6f2ff, 0x3b4a68, 0.82)
+  const ambient = new THREE.AmbientLight(0xffffff, 0.26)
+  const key = new THREE.DirectionalLight(0xfff6e8, 1.85)
   key.position.set(4.6, 6.4, 5.2)
-  const fill = new THREE.DirectionalLight(0x99ccff, 1.6)
+  const fill = new THREE.DirectionalLight(0x99ccff, 0.52)
   fill.position.set(-5.2, 2.4, 4.4)
-  const rim = new THREE.DirectionalLight(0xd8ecff, 2.2)
+  const rim = new THREE.DirectionalLight(0xd8ecff, 0.88)
   rim.position.set(-1.4, 5.6, -6.2)
   scene.add(hemi, ambient, key, fill, rim)
 
@@ -105,7 +105,7 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
   const room = new RoomEnvironment()
   const env = pmrem.fromScene(room, 0.04).texture
   scene.environment = env
-  scene.environmentIntensity = 1.22
+  scene.environmentIntensity = 0.86
   pmrem.dispose()
   disposeObject3D(room)
 
@@ -280,7 +280,7 @@ export function createShipPreview(canvas: HTMLCanvasElement): ShipPreviewHandle 
           scene.remove(hull)
           disposeObject3D(hull)
         }
-        applyEnvIntensity(mesh, 1.25)
+        applyEnvIntensity(mesh, 1)
         hull = mesh
         scene.add(mesh)
         zoom = 1

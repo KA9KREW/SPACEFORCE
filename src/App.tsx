@@ -64,7 +64,7 @@ import { TechScreen } from './ui/TechScreen'
 import { DesignScreen } from './ui/DesignScreen'
 import { CombatScreen } from './ui/CombatScreen'
 import { BombardCinema } from './ui/BombardCinema'
-import { createBombardDemo, createCombatDemo, createInvadeDemo, createLandingDemo, demoKindFromUrl, landingDemoStartsLanded } from './ui/combatDemo'
+import { createBombardDemo, createCombatDemo, createGalaxyDemo, createInvadeDemo, createLandingDemo, demoKindFromUrl, landingDemoStartsLanded } from './ui/combatDemo'
 import { isColonyLandingEnabled, setColonyLandingEnabled } from './ui/colonyLandingSettings'
 import { isInvasionSceneEnabled, setInvasionSceneEnabled } from './ui/invasionSceneSettings'
 import { PlanetPreview } from './ui/PlanetPreview'
@@ -182,7 +182,16 @@ export default function App() {
   useEffect(() => {
     const kind = demoKindFromUrl()
     if (!kind) return
-    const game = kind === 'combat' ? createCombatDemo() : kind === 'bombard' ? createBombardDemo() : kind === 'landing' ? createLandingDemo() : createInvadeDemo()
+    const game =
+      kind === 'combat'
+        ? createCombatDemo()
+        : kind === 'bombard'
+          ? createBombardDemo()
+          : kind === 'landing'
+            ? createLandingDemo()
+            : kind === 'galaxy'
+              ? createGalaxyDemo()
+              : createInvadeDemo()
     setState(game)
     setScreen('game')
     setOverlay(null)

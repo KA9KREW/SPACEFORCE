@@ -430,7 +430,7 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
           disposeObject3D(mesh)
           return
         }
-        brightenShipMaterials(mesh, 0.72)
+        brightenShipMaterials(mesh, 0.92)
         const hullKey = stack.designId === 'guardian' ? 'huge' : stack.hull === 'colony' ? 'colony' : hull
         lockShipPose(mesh, faceFor(stack.x, stack.ownerId))
         fitHullInsideTile(mesh, hullKey)

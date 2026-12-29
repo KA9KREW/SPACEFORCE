@@ -82,11 +82,28 @@ function normalizeLoadedHull(loaded: THREE.Group, scale: number): THREE.Group {
   return wrapper
 }
 
+const FACTION_TINT_MIN = 0.25
+const FACTION_TINT_MAX = 0.4
+const FACTION_TINT_DEFAULT = 0.36
+
+function factionTintAmount(amount: number): number {
+  if (!Number.isFinite(amount)) return FACTION_TINT_DEFAULT
+  return THREE.MathUtils.clamp(amount, FACTION_TINT_MIN, FACTION_TINT_MAX)
+}
+
+function isEngineGlowMaterial(mesh: THREE.Mesh, mat: THREE.Material): boolean {
+  if (mesh.userData.engineTrail || mesh.userData.engineGlow) return true
+  const label = `${mesh.name} ${mat.name}`.toLowerCase()
+  if (/(engine|thruster|exhaust|glow)/.test(label)) return true
+  const std = mat as THREE.MeshStandardMaterial
+  return Boolean(std.emissiveMap)
+}
+
 export function proceduralShip(color: string, scale: number): THREE.Group {
   const group = new THREE.Group()
-  const hull = new THREE.MeshStandardMaterial({ color, metalness: 0.62, roughness: 0.28, emissive: color, emissiveIntensity: 0.16 })
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1a2438, metalness: 0.7, roughness: 0.34 })
-  const glow = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x66d4ff, emissiveIntensity: 1.4, metalness: 0.2, roughness: 0.2 })
+  const hull = new THREE.MeshStandardMaterial({ color, metalness: 0.62, roughness: 0.34 })
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1a2438, metalness: 0.7, roughness: 0.38 })
+  const glow = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x66d4ff, emissiveIntensity: 0.85, metalness: 0.2, roughness: 0.28 })
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.62, 6, 12), hull)
   body.rotation.z = Math.PI / 2
   group.add(body)
@@ -105,24 +122,23 @@ export function proceduralShip(color: string, scale: number): THREE.Group {
   const engine = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.12, 10), glow)
   engine.rotation.z = Math.PI / 2
   engine.position.x = -0.46
+  engine.userData.engineGlow = true
   group.add(engine)
   group.scale.setScalar(scale)
   return group
 }
 
-export function tintShipFaction(root: THREE.Object3D, factionColor: string, intensity = 0.42) {
+export function tintShipFaction(root: THREE.Object3D, factionColor: string, amount = FACTION_TINT_DEFAULT) {
   const tint = new THREE.Color(factionColor)
+  const mix = factionTintAmount(amount)
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh
     if (!mesh.isMesh || !mesh.material || mesh.userData.engineTrail) return
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     for (const mat of mats) {
+      if (isEngineGlowMaterial(mesh, mat)) continue
       const std = mat as THREE.MeshStandardMaterial
-      if (std.color) std.color.lerp(tint, 0.34)
-      if (std.emissive) {
-        std.emissive.copy(tint)
-        std.emissiveIntensity = Math.max(std.emissiveIntensity ?? 0, intensity)
-      }
+      if (std.color) std.color.lerp(tint, mix)
     }
   })
 }
@@ -132,18 +148,14 @@ export function proceduralTransport(color: string, scale: number): THREE.Group {
   const hull = new THREE.MeshStandardMaterial({
     color: '#c5d0dc',
     metalness: 0.48,
-    roughness: 0.38,
-    emissive: color,
-    emissiveIntensity: 0.16,
+    roughness: 0.42,
   })
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.4, 0.54), hull)
   group.add(body)
   const podMat = new THREE.MeshStandardMaterial({
     color: '#8ea0b4',
     metalness: 0.4,
-    roughness: 0.42,
-    emissive: color,
-    emissiveIntensity: 0.1,
+    roughness: 0.46,
   })
   for (const z of [-0.36, 0.36]) {
     const pod = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.28, 0.22), podMat)
@@ -153,7 +165,7 @@ export function proceduralTransport(color: string, scale: number): THREE.Group {
   const nose = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, 0.38), hull)
   nose.position.set(0.64, 0, 0)
   group.add(nose)
-  tintShipFaction(group, color, 0.38)
+  tintShipFaction(group, color, 0.36)
   group.scale.setScalar(scale)
   return group
 }
@@ -297,15 +309,20 @@ export async function loadMappedModelIfPresent(path: string, scale = 1): Promise
   return normalizeLoadedHull(loaded, scale)
 }
 
-export function brightenShipMaterials(root: THREE.Object3D, intensity = 1.28) {
+export function brightenShipMaterials(root: THREE.Object3D, intensity = 1) {
+  const env = THREE.MathUtils.clamp(intensity, 0.55, 1.08)
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh
     if (!mesh.isMesh || !mesh.material) return
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     for (const mat of mats) {
       const std = mat as THREE.MeshStandardMaterial
-      if ('envMapIntensity' in std) std.envMapIntensity = intensity
-      if ('emissiveIntensity' in std && std.emissiveIntensity < 0.18) std.emissiveIntensity = 0.12
+      if ('envMapIntensity' in std) std.envMapIntensity = env
+      if (isEngineGlowMaterial(mesh, mat)) continue
+      if (std.emissive) {
+        std.emissive.setHex(0x000000)
+        std.emissiveIntensity = 0
+      }
     }
   })
 }
@@ -317,8 +334,8 @@ export async function loadTroopTransportMesh(factionColor: string): Promise<THRE
     const loaded = await tryLoad(path)
     if (loaded) {
       const group = normalizeLoadedHull(loaded, 1.12)
-      brightenShipMaterials(group, 1.45)
-      tintShipFaction(group, factionColor, 0.46)
+      brightenShipMaterials(group, 1)
+      tintShipFaction(group, factionColor, 0.36)
       return group
     }
   }
@@ -332,8 +349,8 @@ export async function loadRaceFlagshipMesh(raceId: string, hull: string, faction
     const loaded = await tryLoad(path)
     if (loaded) {
       const group = normalizeLoadedHull(loaded, scale)
-      brightenShipMaterials(group)
-      tintShipFaction(group, factionColor, 0.4)
+      brightenShipMaterials(group, 1)
+      tintShipFaction(group, factionColor, 0.36)
       return group
     }
   }

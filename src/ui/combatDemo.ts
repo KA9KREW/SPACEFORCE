@@ -1,4 +1,4 @@
-import { canColonize, colonyAt, createBattle, createGame, quoteDesign, resolveInvasion, type GameState } from '../sim'
+import { canColonize, colonyAt, createBattle, createGame, dist, quoteDesign, resolveInvasion, type GameState } from '../sim'
 
 function armedGame(): GameState {
   const state = createGame({
@@ -240,7 +240,86 @@ export function landingDemoStartsLanded(): boolean {
   return new URLSearchParams(window.location.search).get('landed') === '1'
 }
 
-export function demoKindFromUrl(): 'combat' | 'bombard' | 'invade' | 'landing' | null {
+export function createGalaxyDemo(): GameState {
+  const state = createGame({
+    seed: 42,
+    galaxySize: 'medium',
+    difficulty: 'average',
+    opponents: 4,
+    raceId: 'terran',
+    color: '#3a8cff',
+    leaderName: 'Chancellor',
+    homeworldName: 'Terra',
+  })
+  const player = state.empires[0]!
+  const homeColony = state.colonies.find((colony) => colony.ownerId === player.id)
+  const home = state.stars.find((star) => star.id === homeColony?.starId) ?? state.stars[0]!
+  const nearby = [...state.stars]
+    .filter((star) => star.id !== home.id)
+    .sort((a, b) => dist(home, a) - dist(home, b))
+  for (const star of nearby.slice(0, 8)) {
+    if (!player.explored.includes(star.id)) player.explored.push(star.id)
+  }
+  nearby.slice(0, 4).forEach((star, index) => {
+    const foe = state.empires[index + 1]
+    if (foe) {
+      const fleet = state.fleets.find((item) => item.ownerId === foe.id && item.starId)
+      if (fleet) {
+        fleet.starId = star.id
+        fleet.x = star.x
+        fleet.y = star.y
+        fleet.destStarId = null
+        fleet.fromStarId = null
+      }
+    }
+    state.fleets.push({
+      id: `demo-escort-${index}`,
+      ownerId: player.id,
+      starId: star.id,
+      destStarId: null,
+      fromStarId: null,
+      x: star.x,
+      y: star.y,
+      ships: { scout: 2, colony: index === 0 ? 1 : 0 },
+      remaining: 0,
+      speed: 2,
+      arrived: false,
+    })
+  })
+  const dest = nearby[1] ?? nearby[0]
+  if (dest) {
+    state.fleets.push({
+      id: 'demo-transport',
+      ownerId: player.id,
+      starId: null,
+      destStarId: dest.id,
+      fromStarId: home.id,
+      x: (home.x + dest.x) / 2,
+      y: (home.y + dest.y) / 2,
+      ships: { transport: 12 },
+      remaining: 2,
+      speed: 1,
+      arrived: false,
+    })
+    state.fleets.push({
+      id: 'demo-transit',
+      ownerId: player.id,
+      starId: null,
+      destStarId: dest.id,
+      fromStarId: home.id,
+      x: home.x * 0.4 + dest.x * 0.6,
+      y: home.y * 0.4 + dest.y * 0.6,
+      ships: { scout: 3 },
+      remaining: 1,
+      speed: 2,
+      arrived: false,
+    })
+  }
+  state.selectedStarId = home.id
+  return state
+}
+
+export function demoKindFromUrl(): 'combat' | 'bombard' | 'invade' | 'landing' | 'galaxy' | null {
   if (typeof window === 'undefined') return null
   const params = new URLSearchParams(window.location.search)
   const demo = params.get('demo') ?? params.get('cinema')
@@ -248,5 +327,6 @@ export function demoKindFromUrl(): 'combat' | 'bombard' | 'invade' | 'landing' |
   if (demo === 'bombard' || demo === 'assault' || demo === '1') return 'bombard'
   if (demo === 'invade' || demo === 'invasion') return 'invade'
   if (demo === 'landing' || demo === 'colonize') return 'landing'
+  if (demo === 'galaxy' || demo === 'map') return 'galaxy'
   return null
 }
