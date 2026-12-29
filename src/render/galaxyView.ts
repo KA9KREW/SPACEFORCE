@@ -245,7 +245,7 @@ export function createGalaxyView(
         const pos = starPos(star, state.width, state.height)
         group.position.set(pos.x + 1.55, pos.y + 0.22, pos.z)
       } else {
-        group.position.set(fleet.x - state.width / 2, 0.2, fleet.y - state.height / 2)
+        group.position.copy(fleetCoursePoint(state, fleet))
       }
       const transport = isTroopTransport(fleet)
       const marker = new THREE.Mesh(
@@ -304,10 +304,11 @@ export function createGalaxyView(
       group.userData.transport = transport
       group.userData.target = group.position.clone()
       const previous = lastFleetPos.get(fleet.id)
-      if (previous) group.position.copy(previous)
+      if (previous && fleet.starId) group.position.copy(previous)
       group.userData.bank = 0
       group.userData.heading = headingForFleet(state, fleet)
-      if (transport) group.rotation.y = group.userData.heading as number
+      if (!fleet.starId) orientAlongCourse(group, state, fleet)
+      else group.rotation.y = group.userData.heading as number
     }
     if (state.pendingColonize) {
       const star = starById(state, state.pendingColonize.starId)
@@ -492,14 +493,15 @@ export function createGalaxyView(
       const fleet = child.userData.fleet as { x: number; y: number; starId: string | null; destStarId: string | null; fromStarId: string | null } | undefined
       const transport = Boolean(child.userData.transport)
       if (fleet && state && !fleet.starId) {
-        const bob = transport ? 0 : Math.sin(t * 2.4 + child.position.x) * 0.06
-        child.userData.target = new THREE.Vector3(fleet.x - state.width / 2, 0.25 + bob, fleet.y - state.height / 2)
+        child.userData.target = fleetCoursePoint(state, fleet)
         child.userData.heading = headingForFleet(state, fleet)
+        child.position.copy(child.userData.target as THREE.Vector3)
+        orientAlongCourse(child, state, fleet)
       } else if (!transport) {
         child.position.y = (child.userData.target?.y ?? child.position.y) + Math.sin(t * 1.8 + child.position.x) * 0.05
       }
       const target = child.userData.target as THREE.Vector3 | undefined
-      if (target) {
+      if (target && fleet?.starId) {
         const before = child.position.clone()
         child.position.lerp(target, 1 - Math.exp(-dt * 3.2))
         if (!transport) {
@@ -510,8 +512,10 @@ export function createGalaxyView(
           child.rotation.z = 0
         }
       }
-      const heading = (child.userData.heading as number | undefined) ?? child.rotation.y
-      child.rotation.y = transport ? heading : THREE.MathUtils.lerp(child.rotation.y, heading, 1 - Math.exp(-dt * 4.5))
+      if (fleet?.starId) {
+        const heading = (child.userData.heading as number | undefined) ?? child.rotation.y
+        child.rotation.y = transport ? heading : THREE.MathUtils.lerp(child.rotation.y, heading, 1 - Math.exp(-dt * 4.5))
+      }
       const trail = child.children.find((item) => item.userData.engineTrail) as THREE.Mesh | undefined
       if (trail) {
         const mat = trail.material as THREE.MeshBasicMaterial
@@ -609,6 +613,35 @@ function headingForFleet(state: GameState, fleet: { x: number; y: number; starId
   if (Math.hypot(dx, dz) < 0.001) return 0
   return Math.atan2(-dz, dx)
 }
+
+function fleetCoursePoint(state: GameState, fleet: { x: number; y: number; destStarId: string | null; fromStarId: string | null }): THREE.Vector3 {
+  const from = fleet.fromStarId ? starById(state, fleet.fromStarId) : null
+  const dest = fleet.destStarId ? starById(state, fleet.destStarId) : null
+  if (!from || !dest) return new THREE.Vector3(fleet.x - state.width / 2, 0.2, fleet.y - state.height / 2)
+  const fromPos = starPos(from, state.width, state.height)
+  const destPos = starPos(dest, state.width, state.height)
+  const dx = dest.x - from.x
+  const dy = dest.y - from.y
+  const len2 = dx * dx + dy * dy
+  const t = len2 < 1e-6 ? 0 : THREE.MathUtils.clamp(((fleet.x - from.x) * dx + (fleet.y - from.y) * dy) / len2, 0, 1)
+  return fromPos.lerp(destPos, t)
+}
+
+function orientAlongCourse(group: THREE.Object3D, state: GameState, fleet: { destStarId: string | null; fromStarId: string | null; x: number; y: number }) {
+  const from = fleet.fromStarId ? starById(state, fleet.fromStarId) : null
+  const dest = fleet.destStarId ? starById(state, fleet.destStarId) : null
+  const dir = new THREE.Vector3(1, 0, 0)
+  if (from && dest) {
+    dir.copy(starPos(dest, state.width, state.height).sub(starPos(from, state.width, state.height)))
+  } else {
+    dir.set(1, 0, 0)
+  }
+  if (dir.lengthSq() < 1e-8) dir.set(1, 0, 0)
+  else dir.normalize()
+  group.quaternion.setFromUnitVectors(FLEET_NOSE, dir)
+}
+
+const FLEET_NOSE = new THREE.Vector3(1, 0, 0)
 
 function fleetSignature(state: GameState): string {
   return state.fleets
