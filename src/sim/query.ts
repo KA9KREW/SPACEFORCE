@@ -139,6 +139,15 @@ export function shipCount(fleet: Fleet): number {
   return Object.values(fleet.ships).reduce((sum, n) => sum + n, 0)
 }
 
+export function troopCount(fleet: Fleet): number {
+  return Math.max(0, fleet.ships.transport ?? 0)
+}
+
+export function isTroopTransport(fleet: Fleet): boolean {
+  if (troopCount(fleet) <= 0) return false
+  return Object.entries(fleet.ships).every(([designId, count]) => designId === 'transport' || count <= 0)
+}
+
 export function empireShipMaintenance(state: GameState, empireId: string): number {
   const empire = empireById(state, empireId)
   if (!empire) return 0

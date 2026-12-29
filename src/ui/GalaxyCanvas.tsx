@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createGalaxyView, type GalaxyHit, type GalaxyViewHandle } from '../render/galaxyView'
-import type { StarLabel } from '../render/labels'
+import type { StarLabel, TransportBadge } from '../render/labels'
 import type { GameState } from '../sim'
 
 type Props = {
@@ -31,6 +31,7 @@ export function GalaxyCanvas({
   const hoverRef = useRef(onHover)
   const clickRef = useRef(onClick)
   const [labels, setLabels] = useState<StarLabel[]>([])
+  const [badges, setBadges] = useState<TransportBadge[]>([])
   useEffect(() => {
     hoverRef.current = onHover
     clickRef.current = onClick
@@ -46,6 +47,7 @@ export function GalaxyCanvas({
         (id) => hoverRef.current(id),
         (hit) => clickRef.current(hit),
         (next) => setLabels(next),
+        (next) => setBadges(next),
       )
     } catch {
       view = null
@@ -85,6 +87,18 @@ export function GalaxyCanvas({
           .map((label) => (
             <span key={label.id} className="star-label" style={{ left: label.x, top: label.y, color: label.color }}>
               {label.name}
+            </span>
+          ))}
+        {badges
+          .filter((badge) => badge.visible)
+          .map((badge) => (
+            <span
+              key={badge.id}
+              className="transport-badge"
+              data-testid="transport-badge"
+              style={{ left: badge.x, top: badge.y, color: badge.color, borderColor: badge.color }}
+            >
+              {badge.text}
             </span>
           ))}
       </div>

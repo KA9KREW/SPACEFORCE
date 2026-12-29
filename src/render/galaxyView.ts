@@ -10,16 +10,18 @@ import {
   fleetVisibleTo,
   fleetsAt,
   fuelRange,
+  isTroopTransport,
   playerEmpire,
   scannerRange,
   shipCount,
   starById,
+  troopCount,
   visibleColonyOwner,
 } from '../sim'
-import type { GameState } from '../sim'
-import { brightenShipMaterials, loadGuardianMesh, loadPlanetMesh, loadRaceFlagshipMesh, proceduralShip } from './assets'
+import type { Fleet, GameState } from '../sim'
+import { brightenShipMaterials, loadGuardianMesh, loadPlanetMesh, loadRaceFlagshipMesh, loadTroopTransportMesh, proceduralShip, proceduralTransport } from './assets'
 import { applyPbrLighting } from './lighting'
-import type { StarLabel } from './labels'
+import type { StarLabel, TransportBadge } from './labels'
 import { createNebula, tickNebula } from './nebula'
 import { clearAndDispose, disposeScene } from './dispose'
 import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio, type PostStack } from './postfx'
@@ -53,6 +55,7 @@ export function createGalaxyView(
   onHover: (starId: string | null) => void,
   onClick: (hit: GalaxyHit) => void,
   onLabels: (labels: StarLabel[]) => void,
+  onBadges: (badges: TransportBadge[]) => void = () => undefined,
 ): GalaxyViewHandle {
   const renderer = createRenderer(canvas)
   const scene = new THREE.Scene()
@@ -244,46 +247,64 @@ export function createGalaxyView(
       } else {
         group.position.set(fleet.x - state.width / 2, 0.2, fleet.y - state.height / 2)
       }
+      const transport = isTroopTransport(fleet)
       const marker = new THREE.Mesh(
-        new THREE.SphereGeometry(0.55, 8, 8),
+        new THREE.SphereGeometry(transport ? 0.78 : 0.55, 8, 8),
         new THREE.MeshBasicMaterial({ visible: false }),
       )
       marker.userData.fleetId = fleet.id
       marker.userData.starId = fleet.starId
       group.add(marker)
       fleetPicks.push(marker)
-      const hull = flagshipHull(empire, fleet)
-      const fallback = proceduralShip(empire.color, hull === 'huge' ? 1.35 : hull === 'large' ? 1.15 : 0.95)
-      fallback.userData.flagship = true
-      group.add(fallback)
-      const loader = hull === 'guardian' ? loadGuardianMesh(empire.color) : loadRaceFlagshipMesh(empire.raceId, hull, empire.color)
-      void loader.then((mesh) => {
-        if (token !== current) return
-        mesh.scale.multiplyScalar(1.85)
-        brightenShipMaterials(mesh, 1.45)
-        mesh.userData.flagship = true
-        const previous = group.children.find((child) => child.userData.flagship)
-        if (previous) group.remove(previous)
-        group.add(mesh)
-      })
-      const glow = new THREE.PointLight(empire.color, 1.6, 3.2)
+      if (transport) {
+        const fallback = proceduralTransport(empire.color, 1.45)
+        fallback.userData.flagship = true
+        group.add(fallback)
+        void loadTroopTransportMesh(empire.color).then((mesh) => {
+          if (token !== current) return
+          mesh.scale.multiplyScalar(2.15)
+          brightenShipMaterials(mesh, 1.5)
+          mesh.userData.flagship = true
+          const previous = group.children.find((child) => child.userData.flagship)
+          if (previous) group.remove(previous)
+          group.add(mesh)
+        })
+      } else {
+        const hull = flagshipHull(empire, fleet)
+        const fallback = proceduralShip(empire.color, hull === 'huge' ? 1.35 : hull === 'large' ? 1.15 : 0.95)
+        fallback.userData.flagship = true
+        group.add(fallback)
+        const loader = hull === 'guardian' ? loadGuardianMesh(empire.color) : loadRaceFlagshipMesh(empire.raceId, hull, empire.color)
+        void loader.then((mesh) => {
+          if (token !== current) return
+          mesh.scale.multiplyScalar(1.85)
+          brightenShipMaterials(mesh, 1.45)
+          mesh.userData.flagship = true
+          const previous = group.children.find((child) => child.userData.flagship)
+          if (previous) group.remove(previous)
+          group.add(mesh)
+        })
+      }
+      const glow = new THREE.PointLight(empire.color, transport ? 2.1 : 1.6, transport ? 3.8 : 3.2)
       glow.position.set(-0.55, 0, 0)
       group.add(glow)
       const trail = new THREE.Mesh(
-        new THREE.ConeGeometry(0.08, 0.55, 8),
+        transport ? new THREE.BoxGeometry(0.42, 0.08, 0.16) : new THREE.ConeGeometry(0.08, 0.55, 8),
         new THREE.MeshBasicMaterial({ color: empire.color, transparent: true, opacity: 0.55 }),
       )
-      trail.rotation.z = Math.PI / 2
-      trail.position.set(-0.62, 0, 0)
+      if (!transport) trail.rotation.z = Math.PI / 2
+      trail.position.set(transport ? -0.78 : -0.62, 0, 0)
       trail.userData.engineTrail = true
       group.add(trail)
       fleetRoot.add(group)
       group.userData.fleet = fleet
+      group.userData.transport = transport
       group.userData.target = group.position.clone()
       const previous = lastFleetPos.get(fleet.id)
       if (previous) group.position.copy(previous)
       group.userData.bank = 0
       group.userData.heading = headingForFleet(state, fleet)
+      if (transport) group.rotation.y = group.userData.heading as number
     }
     if (state.pendingColonize) {
       const star = starById(state, state.pendingColonize.starId)
@@ -307,28 +328,54 @@ export function createGalaxyView(
   function rebuildLines() {
     clearAndDispose(lineRoot)
     if (!state) return
-    const addLine = (from: THREE.Vector3, to: THREE.Vector3, color: number) => {
+    const addLine = (from: THREE.Vector3, to: THREE.Vector3, color: THREE.ColorRepresentation, dashed: boolean, transport = false) => {
       const geo = new THREE.BufferGeometry().setFromPoints([from, to])
-      const mat = new THREE.LineDashedMaterial({ color, dashSize: 0.45, gapSize: 0.22, transparent: true, opacity: 0.9 })
+      const mat = dashed
+        ? new THREE.LineDashedMaterial({
+            color,
+            dashSize: transport ? 0.16 : 0.45,
+            gapSize: transport ? 0.28 : 0.22,
+            transparent: true,
+            opacity: 0.92,
+          })
+        : new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.88 })
       const line = new THREE.Line(geo, mat)
-      line.computeLineDistances()
+      if (dashed) line.computeLineDistances()
       line.userData.pulse = true
+      line.userData.transport = transport
       lineRoot.add(line)
     }
     const viewer = playerEmpire(state)
     for (const fleet of state.fleets) {
       if (!fleet.destStarId || !fleet.fromStarId) continue
+      if (!menuMode && !fleetVisibleTo(state, viewer, fleet) && fleet.ownerId !== viewer.id) continue
       if (!menuMode && fleet.ownerId !== viewer.id && !fleetDestIntel(state, viewer, fleet)) continue
       const from = starById(state, fleet.fromStarId)
       const dest = starById(state, fleet.destStarId)
       if (!from || !dest) continue
-      addLine(starPos(from, state.width, state.height), starPos(dest, state.width, state.height), fleet.ownerId === viewer.id ? 0x3dff7a : 0xffb347)
+      const empire = empireById(state, fleet.ownerId)
+      if (isTroopTransport(fleet)) {
+        addLine(
+          starPos(from, state.width, state.height),
+          starPos(dest, state.width, state.height),
+          empire?.color ?? (fleet.ownerId === viewer.id ? 0x3dff7a : 0xffb347),
+          true,
+          true,
+        )
+      } else {
+        addLine(
+          starPos(from, state.width, state.height),
+          starPos(dest, state.width, state.height),
+          fleet.ownerId === viewer.id ? 0x3dff7a : 0xffb347,
+          false,
+        )
+      }
     }
     if (preview.from && preview.dest) {
       const from = starById(state, preview.from)
       const dest = starById(state, preview.dest)
       if (from && dest) {
-        addLine(starPos(from, state.width, state.height), starPos(dest, state.width, state.height), preview.inRange ? 0x3dff7a : 0xff3b3b)
+        addLine(starPos(from, state.width, state.height), starPos(dest, state.width, state.height), preview.inRange ? 0x3dff7a : 0xff3b3b, true)
       }
     }
   }
@@ -367,6 +414,7 @@ export function createGalaxyView(
   function emitLabels() {
     if (!state) {
       onLabels([])
+      onBadges([])
       return
     }
     const w = canvas.clientWidth
@@ -390,6 +438,24 @@ export function createGalaxyView(
       }
     })
     onLabels(labels)
+    const badges: TransportBadge[] = []
+    for (const child of fleetRoot.children) {
+      const fleet = child.userData.fleet as Fleet | undefined
+      if (!fleet || !child.userData.transport) continue
+      if (!menuMode && !fleetVisibleTo(state, player, fleet)) continue
+      child.getWorldPosition(proj)
+      proj.project(camera)
+      const empire = empireById(state, fleet.ownerId)
+      badges.push({
+        id: fleet.id,
+        text: `${troopCount(fleet)}T`,
+        x: (proj.x * 0.5 + 0.5) * w,
+        y: (-proj.y * 0.5 + 0.5) * h,
+        color: empire?.color ?? '#d7e6ff',
+        visible: proj.z < 1,
+      })
+    }
+    onBadges(badges)
   }
 
   function tick() {
@@ -413,22 +479,28 @@ export function createGalaxyView(
     }
     for (const child of fleetRoot.children) {
       const fleet = child.userData.fleet as { x: number; y: number; starId: string | null; destStarId: string | null; fromStarId: string | null } | undefined
+      const transport = Boolean(child.userData.transport)
       if (fleet && state && !fleet.starId) {
-        child.userData.target = new THREE.Vector3(fleet.x - state.width / 2, 0.25 + Math.sin(t * 2.4 + child.position.x) * 0.06, fleet.y - state.height / 2)
+        const bob = transport ? 0 : Math.sin(t * 2.4 + child.position.x) * 0.06
+        child.userData.target = new THREE.Vector3(fleet.x - state.width / 2, 0.25 + bob, fleet.y - state.height / 2)
         child.userData.heading = headingForFleet(state, fleet)
-      } else {
+      } else if (!transport) {
         child.position.y = (child.userData.target?.y ?? child.position.y) + Math.sin(t * 1.8 + child.position.x) * 0.05
       }
       const target = child.userData.target as THREE.Vector3 | undefined
       if (target) {
         const before = child.position.clone()
         child.position.lerp(target, 1 - Math.exp(-dt * 3.2))
-        const dx = child.position.x - before.x
-        child.userData.bank = THREE.MathUtils.lerp(child.userData.bank ?? 0, THREE.MathUtils.clamp(dx * 8, -0.45, 0.45), 0.12)
-        child.rotation.z = child.userData.bank
+        if (!transport) {
+          const dx = child.position.x - before.x
+          child.userData.bank = THREE.MathUtils.lerp(child.userData.bank ?? 0, THREE.MathUtils.clamp(dx * 8, -0.45, 0.45), 0.12)
+          child.rotation.z = child.userData.bank
+        } else {
+          child.rotation.z = 0
+        }
       }
       const heading = (child.userData.heading as number | undefined) ?? child.rotation.y
-      child.rotation.y = THREE.MathUtils.lerp(child.rotation.y, heading, 1 - Math.exp(-dt * 4.5))
+      child.rotation.y = transport ? heading : THREE.MathUtils.lerp(child.rotation.y, heading, 1 - Math.exp(-dt * 4.5))
       const trail = child.children.find((item) => item.userData.engineTrail) as THREE.Mesh | undefined
       if (trail) {
         const mat = trail.material as THREE.MeshBasicMaterial
@@ -450,8 +522,8 @@ export function createGalaxyView(
     }
     const pulse = 0.55 + 0.45 * Math.sin(t * 6)
     for (const line of lineRoot.children) {
-      const mat = (line as THREE.Line).material as THREE.LineDashedMaterial
-      mat.opacity = pulse
+      const mat = (line as THREE.Line).material as THREE.LineBasicMaterial | THREE.LineDashedMaterial
+      mat.opacity = line.userData.transport ? 0.62 + 0.3 * Math.sin(t * 5.2) : pulse
     }
     emitLabels()
     if (post) post.render()
@@ -528,7 +600,9 @@ function headingForFleet(state: GameState, fleet: { x: number; y: number; starId
 }
 
 function fleetSignature(state: GameState): string {
-  return state.fleets.map((fleet) => `${fleet.id}:${fleet.starId ?? ''}:${fleet.x.toFixed(2)}:${fleet.y.toFixed(2)}:${fleet.destStarId ?? ''}`).join('|')
+  return state.fleets
+    .map((fleet) => `${fleet.id}:${fleet.starId ?? ''}:${fleet.x.toFixed(2)}:${fleet.y.toFixed(2)}:${fleet.destStarId ?? ''}:${troopCount(fleet)}:${shipCount(fleet)}`)
+    .join('|')
 }
 
 void ENVIRONMENT_DEFS

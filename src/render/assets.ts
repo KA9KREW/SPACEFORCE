@@ -110,6 +110,54 @@ export function proceduralShip(color: string, scale: number): THREE.Group {
   return group
 }
 
+function addTransportTrim(group: THREE.Group, factionColor: string) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.64, 0.03, 8, 28),
+    new THREE.MeshBasicMaterial({ color: factionColor, transparent: true, opacity: 0.95 }),
+  )
+  ring.rotation.x = Math.PI / 2
+  ring.userData.transportTrim = true
+  group.add(ring)
+  const glow = new THREE.Mesh(
+    new THREE.TorusGeometry(0.76, 0.014, 8, 28),
+    new THREE.MeshBasicMaterial({ color: factionColor, transparent: true, opacity: 0.42, depthWrite: false }),
+  )
+  glow.rotation.x = Math.PI / 2
+  glow.userData.transportTrim = true
+  group.add(glow)
+}
+
+export function proceduralTransport(color: string, scale: number): THREE.Group {
+  const group = new THREE.Group()
+  const hull = new THREE.MeshStandardMaterial({
+    color: '#c5d0dc',
+    metalness: 0.48,
+    roughness: 0.38,
+    emissive: color,
+    emissiveIntensity: 0.16,
+  })
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.4, 0.54), hull)
+  group.add(body)
+  const podMat = new THREE.MeshStandardMaterial({
+    color: '#8ea0b4',
+    metalness: 0.4,
+    roughness: 0.42,
+    emissive: color,
+    emissiveIntensity: 0.1,
+  })
+  for (const z of [-0.36, 0.36]) {
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.28, 0.22), podMat)
+    pod.position.set(-0.06, 0, z)
+    group.add(pod)
+  }
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, 0.38), hull)
+  nose.position.set(0.64, 0, 0)
+  group.add(nose)
+  addTransportTrim(group, color)
+  group.scale.setScalar(scale)
+  return group
+}
+
 const HULL_SCALE: Record<HullId, number> = {
   small: 0.55,
   medium: 0.78,
@@ -254,6 +302,21 @@ export function brightenShipMaterials(root: THREE.Object3D, intensity = 1.28) {
       if ('emissiveIntensity' in std && std.emissiveIntensity < 0.18) std.emissiveIntensity = 0.12
     }
   })
+}
+
+export async function loadTroopTransportMesh(factionColor: string): Promise<THREE.Group> {
+  const support = ASSETS.support as Record<string, string>
+  const path = support.troopTransport
+  if (path) {
+    const loaded = await tryLoad(path)
+    if (loaded) {
+      const group = normalizeLoadedHull(loaded, 1.12)
+      brightenShipMaterials(group, 1.45)
+      addTransportTrim(group, factionColor)
+      return group
+    }
+  }
+  return proceduralTransport(factionColor, 1.12)
 }
 
 export async function loadRaceFlagshipMesh(raceId: string, hull: string, factionColor: string): Promise<THREE.Group> {

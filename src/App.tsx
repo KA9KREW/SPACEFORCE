@@ -42,8 +42,10 @@ import {
   productionBudget,
   fleetDestIntel,
   fleetVisibleTo,
+  isTroopTransport,
   knownColonies,
   scannerRange,
+  troopCount,
   serializeGame,
   starById,
   travelEta,
@@ -300,12 +302,21 @@ export default function App() {
     if (!state) return
     playSfx('click')
     if (selectedFleetId && hit.starId) {
-      setPreviewDest(hit.starId)
-      return
+      const selected = state.fleets.find((item) => item.id === selectedFleetId)
+      if (selected && !isTroopTransport(selected)) {
+        setPreviewDest(hit.starId)
+        return
+      }
     }
     if (hit.fleetId) {
       const fleet = state.fleets.find((item) => item.id === hit.fleetId)
       if (fleet && fleet.ownerId !== state.playerId && !fleetVisibleTo(state, playerEmpire(state), fleet)) return
+      if (fleet && isTroopTransport(fleet)) {
+        setSelectedFleetId(fleet.id)
+        setSendCounts({ ...fleet.ships })
+        setPreviewDest(null)
+        return
+      }
       if (fleet?.ownerId === state.playerId) {
         setSelectedFleetId(fleet.id)
         setSendCounts({ ...fleet.ships })
@@ -426,7 +437,8 @@ export default function App() {
     )
   }
 
-  const showFleetPanel = Boolean(selectedFleetId && selectedFleet)
+  const showTransportPanel = Boolean(selectedFleet && isTroopTransport(selectedFleet) && fleetVisibleTo(state, player, selectedFleet))
+  const showFleetPanel = Boolean(selectedFleetId && selectedFleet && !isTroopTransport(selectedFleet))
   const friendlyColony = selectedColony && selectedColony.ownerId === player.id ? selectedColony : null
   const budget = friendlyColony ? productionBudget(state, friendlyColony) : 0
   const viewedStar = planetView ? starById(state, planetView.starId) : selectedStar
@@ -469,7 +481,21 @@ export default function App() {
           zoomRef={galaxyZoom}
         />
         <div className="side-panel">
-          {showFleetPanel && selectedFleet ? (
+          {showTransportPanel && selectedFleet ? (
+            <TransportPanel
+              state={state}
+              fleetId={selectedFleet.id}
+              onClose={() => {
+                setSelectedFleetId(null)
+                setPreviewDest(null)
+              }}
+              onRecall={() => {
+                dispatch({ type: 'recallFleet', fleetId: selectedFleet.id })
+                setSelectedFleetId(null)
+                setPreviewDest(null)
+              }}
+            />
+          ) : showFleetPanel && selectedFleet ? (
             <FleetPanel
               state={state}
               fleetId={selectedFleet.id}
@@ -921,6 +947,60 @@ function ColonyPanel({
           }}
         />
       )}
+    </div>
+  )
+}
+
+function TransportPanel({
+  state,
+  fleetId,
+  onClose,
+  onRecall,
+}: {
+  state: GameState
+  fleetId: string
+  onClose: () => void
+  onRecall: () => void
+}) {
+  const fleet = state.fleets.find((item) => item.id === fleetId)
+  const player = playerEmpire(state)
+  if (!fleet || !fleetVisibleTo(state, player, fleet)) {
+    return (
+      <div className="transport-panel" data-testid="transport-panel">
+        <h3>Troop Transport</h3>
+        <p className="muted">Transport contact lost.</p>
+        <button className="btn" onClick={onClose}>Close</button>
+      </div>
+    )
+  }
+  const empire = empireById(state, fleet.ownerId)
+  const origin = starById(state, fleet.fromStarId ?? fleet.starId)
+  const intel = fleetDestIntel(state, player, fleet)
+  const dest = intel ? starById(state, intel.destStarId) : null
+  const originVisible = Boolean(origin && (fleet.ownerId === player.id || player.explored.includes(origin.id)))
+  const own = fleet.ownerId === player.id
+  return (
+    <div className="transport-panel" data-testid="transport-panel">
+      <div className="colony-head">
+        <h3>Troop Transport</h3>
+        <button className="btn colony-close" data-testid="transport-close" aria-label="Close transport panel" onClick={onClose}>✕</button>
+      </div>
+      <p><b style={{ color: empire?.color }}>{empire?.name ?? 'Unknown empire'}</b></p>
+      <p>{troopCount(fleet)} troops aboard</p>
+      <p>
+        {(originVisible ? origin?.name : 'Unknown origin')} → {dest?.name ?? (own ? starById(state, fleet.destStarId)?.name : 'Unknown destination')}
+      </p>
+      <p className="muted">
+        {fleet.destStarId
+          ? intel || own
+            ? `ETA ${intel?.remaining ?? fleet.remaining} turns`
+            : 'Destination unknown'
+          : 'In orbit'}
+      </p>
+      <div className="row">
+        {own && fleet.destStarId ? <button className="btn" onClick={onRecall}>Recall</button> : null}
+        <button className="btn" onClick={onClose}>Close</button>
+      </div>
     </div>
   )
 }
