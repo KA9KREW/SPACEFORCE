@@ -7,6 +7,10 @@ function enqueue(state: GameState, kind: GnnEventKind | 'news', title: string, t
   state.gnnQueue.push({ kind, title, text, starId })
 }
 
+export function enqueueNews(state: GameState, title: string, text: string, starId?: string): void {
+  enqueue(state, 'news', title, text, starId)
+}
+
 function pickVictim(state: GameState, rng: Rng, bad: boolean): string | null {
   const living = state.empires.filter((empire) => state.colonies.filter((colony) => colony.ownerId === empire.id).length > 4)
   if (living.length === 0) return null

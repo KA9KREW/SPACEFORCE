@@ -7,6 +7,7 @@ import {
   type TreatyKind,
 } from '../data'
 import { dist, empireById, empireGross, fuelRange, starById } from './query'
+import { enqueueNews } from './events'
 import { fieldLevel } from './techEffects'
 import { Rng } from './rng'
 import type { DiploLink, Empire, GameState } from './types'
@@ -278,8 +279,12 @@ export function declareWar(state: GameState, aId: string, bId: string): void {
   ba.wars += 1
   ab.baseDp -= 5
   ba.baseDp -= 5
-  applyDp(state, aId, bId, -5)
-  applyDp(state, bId, aId, -5)
+  // 1oom game_diplo_start_war: relations fall to -76..-100.
+  const rng = new Rng(state.rngState)
+  const rel = -75 - rng.int(1, 25)
+  state.rngState = rng.state
+  ab.relations = rel
+  ba.relations = rel
 }
 
 function signPeace(state: GameState, aId: string, bId: string, rng: Rng): void {
@@ -505,6 +510,7 @@ export function answerAudience(state: GameState, accept: boolean): void {
   const offer = state.pendingAudience
   state.pendingAudience = null
   if (!offer) return
+  if (offer.kind === 'warning') return
   if (!accept) {
     wearPatience(state, offer.fromId, offer.toId, 'tempTreaty', true)
     return
@@ -558,16 +564,7 @@ export function runAiDiplomacy(state: GameState, rng: Rng): void {
           state.pendingAudience = { fromId: ai.id, toId: other.id, kind: 'trade', tradeBc: cap, text: `${ai.leaderName} offers a trade agreement of ${cap} BC.` }
         }
       }
-      const wantsWar =
-        (ai.personality === 'aggressive' || ai.personality === 'ruthless' || ai.objective === 'militarist') &&
-        myPower > theirPower * 1.3 &&
-        link.relations < 0 &&
-        rng.chance(state.turn > 70 ? 0.16 : 0.08)
-      if (wantsWar) {
-        if (other.isPlayer && !state.pendingAudience) {
-          state.pendingAudience = { fromId: ai.id, toId: other.id, kind: 'war', text: `${ai.leaderName} declares war on your empire!` }
-        } else if (!other.isPlayer) declareWar(state, ai.id, other.id)
-      }
+      wageWar(state, other.id, ai.id, rng)
       if (link.relations >= 19 && rng.chance(0.06) && other.isPlayer && !state.pendingAudience) {
         const give = unknownTechs(ai, other)[0]
         const want = unknownTechs(other, ai)[0]
@@ -584,6 +581,109 @@ export function runAiDiplomacy(state: GameState, rng: Rng): void {
       }
     }
   }
+}
+
+const DIFFICULTY_INDEX = { simple: 0, easy: 1, average: 2, hard: 3, impossible: 4 } as const
+const HULL_W: Record<string, number> = { small: 1, medium: 5, large: 25, huge: 125, colony: 5 }
+
+function fleetWeight(state: GameState, empireId: string): number {
+  const empire = empireById(state, empireId)
+  if (!empire) return 1
+  let sum = 0
+  for (const fleet of state.fleets) {
+    if (fleet.ownerId !== empireId) continue
+    for (const [designId, count] of Object.entries(fleet.ships)) {
+      if (count <= 0 || designId === 'transport') continue
+      const hull = empire.designs.find((design) => design.id === designId)?.hull ?? 'small'
+      sum += count * (HULL_W[hull] ?? 1)
+    }
+  }
+  return Math.max(1, Math.min(3250000, sum))
+}
+
+function ratioWeight(rng: Rng, a: number, b: number): number {
+  let ratio = Math.round(((a - b) * 100) / Math.max(1, b))
+  ratio = Math.max(-300, Math.min(300, ratio))
+  if (ratio === 0) return 0
+  if (ratio < 0) return -rng.int(1, -ratio)
+  return rng.int(1, ratio)
+}
+
+function announceWar(state: GameState, attackerId: string, defenderId: string): void {
+  const attacker = empireById(state, attackerId)
+  const defender = empireById(state, defenderId)
+  if (!attacker || !defender) return
+  declareWar(state, attackerId, defenderId)
+  if (defender.isPlayer || attacker.isPlayer) {
+    const text = `${attacker.leaderName} of the ${attacker.name} has declared war on ${defender.isPlayer ? 'your empire' : defender.name}.`
+    enqueueNews(state, 'Declaration of War', text)
+    state.events.push({ id: `war-${state.turn}-${attackerId}-${defenderId}`, turn: state.turn, text })
+    if (defender.isPlayer && !state.pendingAudience) {
+      state.pendingAudience = { fromId: attackerId, toId: defenderId, kind: 'warning', text }
+    }
+  }
+}
+
+function wageWarDo(state: GameState, victimId: string, actorId: string, rng: Rng): void {
+  const actor = getLink(state, actorId, victimId)
+  if (actor.treaty === 'alliance' || actor.treaty === 'nap') {
+    if (DIFFICULTY_INDEX[state.difficulty] < 2) return
+    const expansionist = empireById(state, actorId)?.objective === 'expansionist'
+    const breakAlliance = actor.treaty === 'alliance' && (rng.int(0, 3) === 0 || (rng.int(0, 1) === 0 && expansionist))
+    const breakNap = actor.treaty === 'nap' && (rng.int(0, 1) === 0 || expansionist)
+    if (breakAlliance || breakNap) {
+      const cap = actor.treaty === 'nap' ? 20 : 30
+      actor.treaty = 'none'
+      getLink(state, victimId, actorId).treaty = 'none'
+      oathBreak(state, actorId, victimId)
+      if (actor.relations > 30) {
+        actor.relations = cap
+        getLink(state, victimId, actorId).relations = cap
+      }
+    }
+    return
+  }
+  if (actor.treaty === 'peace' && actor.peaceLeft > 0) return
+  announceWar(state, actorId, victimId)
+}
+
+/**
+ * 1oom game_ai_classic_diplo_wage_war. p1 is the victim, p2 is the AI considering war.
+ * Declarations take effect immediately; the human is notified and cannot reject them.
+ */
+export function wageWar(state: GameState, victimId: string, actorId: string, rng: Rng): void {
+  const actor = empireById(state, actorId)
+  const victim = empireById(state, victimId)
+  if (!actor || !victim || actor.isPlayer) return
+  const link = getLink(state, actorId, victimId)
+  if (link.treaty === 'war' || !link.contacted) return
+  const difficulty = DIFFICULTY_INDEX[state.difficulty]
+  const ceasefire = link.treaty === 'peace' && link.peaceLeft > 0
+  if (actor.personality === 'erratic' && rng.int(1, 300) <= difficulty && (victim.isPlayer ? !ceasefire : true)) {
+    announceWar(state, actorId, victimId)
+  } else {
+    if (rng.int(0, 19) === 0 && (actor.objective === 'militarist' || actor.objective === 'expansionist') && actor.personality !== 'honorable' && (victim.isPlayer ? !ceasefire : true)) {
+      const fleet = ratioWeight(rng, fleetWeight(state, victimId), fleetWeight(state, actorId))
+      const score = link.relations - fleet + PERSONALITY_MOD[actor.personality]
+      if (score < -150) wageWarDo(state, victimId, actorId, rng)
+    }
+    if (rng.int(0, 19) === 0 && (victim.isPlayer ? !ceasefire : true)) {
+      const prod = ratioWeight(rng, Math.max(1, empireGross(state, victimId)), Math.max(1, empireGross(state, actorId)))
+      const score = link.relations - prod + PERSONALITY_MOD[actor.personality]
+      if (score < -150) wageWarDo(state, victimId, actorId, rng)
+    }
+  }
+  if (victim.isPlayer && difficulty >= 2) {
+    let wars = 0
+    for (const other of state.empires) {
+      if (other.id !== victimId && getLink(state, victimId, other.id).treaty === 'war') wars += 1
+    }
+    if (wars < difficulty && link.relations < -30) {
+      const chance = Math.floor(-link.relations / 10)
+      if (rng.int(1, 10) <= chance) wageWarDo(state, victimId, actorId, rng)
+    }
+  }
+  if (link.relations <= -80 && getLink(state, actorId, victimId).treaty !== 'war') wageWarDo(state, victimId, actorId, rng)
 }
 
 export function applyCouncilVoteRelations(state: GameState, voterId: string, votedFor: string | null, candidates: [string, string]): void {

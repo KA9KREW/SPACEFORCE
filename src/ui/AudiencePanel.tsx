@@ -114,7 +114,11 @@ export function AudiencePanel({
               <p className="eyebrow">{other.leaderName} speaks</p>
               <p>{offer.text}</p>
             </div>
-            {incoming ? (
+            {incoming && offer.kind === 'warning' ? (
+              <div className="audience-menu">
+                <button className="btn primary" onClick={() => dispatch({ type: 'answerAudience', accept: true })}>Acknowledge</button>
+              </div>
+            ) : incoming ? (
               <div className="audience-menu">
                 <button className="btn primary" onClick={() => dispatch({ type: 'answerAudience', accept: true })}>Accept</button>
                 <button className="btn" onClick={() => dispatch({ type: 'answerAudience', accept: false })}>Reject</button>

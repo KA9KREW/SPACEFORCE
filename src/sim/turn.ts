@@ -1,5 +1,6 @@
 import { GUARDIAN_ID } from '../data'
-import { playerColonizeReady, runAi } from './ai'
+import { playerColonizeReady, runAi, tryAiColonizeAll } from './ai'
+import { sanitizeOrphanShips } from './aiScrap'
 import { resolveBombardment } from './bombard'
 import { autoResolveBattle, combatShips, createBattle } from './combat'
 import { autoReserveEco, foundColony, resolveColony } from './colony'
@@ -27,6 +28,7 @@ export function endTurn(state: GameState): GameState {
   runAi(next)
   moveFleets(next)
   exploreArrivals(next)
+  tryAiColonizeAll(next)
   refreshExplored(next)
   if (openEncounters(next)) {
     next.midTurn = true
@@ -79,6 +81,7 @@ export function resumeTurn(state: GameState): GameState {
 }
 
 export function sanitizeLoadedGame(state: GameState): GameState {
+  sanitizeOrphanShips(state)
   state.fleets = (state.fleets ?? []).filter((fleet) => fleet.ownerId === GUARDIAN_ID || Object.values(fleet.ships ?? {}).some((count) => count > 0))
   state.pendingBattleReport ??= null
   if (state.pendingBattle?.done && !state.pendingBattleReport) state.pendingBattle = null
@@ -138,11 +141,12 @@ function openEncounters(state: GameState): boolean {
       const troops = fleets.filter((fleet) => fleet.ownerId !== colony.ownerId).reduce((sum, fleet) => sum + (fleet.ships.transport ?? 0), 0)
       const stillDefended = colonyAt(state, starId) && (colonyAt(state, starId)!.bases > 0 || fleets.some((fleet) => fleet.ownerId === colony.ownerId && combatShips(fleet.ships) > 0))
       if (troops > 0 && colonyAt(state, starId) && !stillDefended) {
-        const invader = fleets.find((fleet) => (fleet.ships.transport ?? 0) > 0 && fleet.ownerId !== colony.ownerId)
+        const defenderId = colony.ownerId
+        const invader = fleets.find((fleet) => (fleet.ships.transport ?? 0) > 0 && fleet.ownerId !== defenderId)
         if (invader) {
           const report = resolveInvasion(state, starId, invader.ownerId, troops)
           for (const fleet of fleets) if (fleet.ownerId === invader.ownerId) fleet.ships.transport = 0
-          if (invader.ownerId === state.playerId || colony.ownerId === state.playerId) {
+          if (invader.ownerId === state.playerId || defenderId === state.playerId) {
             state.pendingInvasion = report
             return true
           }

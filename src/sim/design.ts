@@ -237,6 +237,9 @@ export function starterDesigns(empire: Empire): ShipDesign[] {
   fighter.legal = true
   colony.legal = true
   colony.cost = 500
+  scout.designedYear = 1
+  fighter.designedYear = 1
+  colony.designedYear = 1
   return [scout, fighter, colony]
 }
 

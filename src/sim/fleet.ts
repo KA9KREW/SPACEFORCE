@@ -165,3 +165,53 @@ export function exploreArrivals(state: GameState): void {
 export function fleetDistanceLeft(fleet: Fleet, dest: { x: number; y: number }): number {
   return dist({ x: fleet.x, y: fleet.y }, dest)
 }
+
+/** Launch troop transports from a colony. Used by the player command and classic AI (1oom trans_en / trans_own). */
+export function launchTransports(
+  state: GameState,
+  ownerId: string,
+  fromStarId: string,
+  toStarId: string,
+  pop: number,
+): boolean {
+  const from = state.colonies.find((colony) => colony.starId === fromStarId)
+  const toStar = starById(state, toStarId)
+  if (!from || !toStar || from.ownerId !== ownerId) return false
+  const moving = Math.max(0, Math.min(from.pop - 1, Math.floor(pop)))
+  if (moving <= 0) return false
+  const to = state.colonies.find((colony) => colony.starId === toStarId)
+  if (to && to.ownerId === ownerId) {
+    from.pop -= moving
+    to.pop += moving
+    if (toStar.planet && to.pop > toStar.planet.maxPop) {
+      from.pop += to.pop - toStar.planet.maxPop
+      to.pop = toStar.planet.maxPop
+    }
+    return true
+  }
+  if (!to || to.ownerId === ownerId) return false
+  const origin = starById(state, from.starId)
+  if (!origin) return false
+  from.pop -= moving
+  const fleet: Fleet = {
+    id: `trans-${state.turn}-${state.fleets.length}-${ownerId}`,
+    ownerId,
+    starId: null,
+    destStarId: to.starId,
+    fromStarId: from.starId,
+    x: origin.x,
+    y: origin.y,
+    ships: { transport: moving },
+    remaining: 1,
+    speed: 1,
+    arrived: false,
+  }
+  if (!canReach(state, { ...fleet, starId: from.starId, destStarId: null }, toStar)) {
+    from.pop += moving
+    return false
+  }
+  fleet.speed = fleetWarp(state, { ...fleet, starId: from.starId })
+  fleet.remaining = Math.max(1, Math.ceil(Math.hypot(origin.x - toStar.x, origin.y - toStar.y) / Math.max(1, fleet.speed)))
+  state.fleets.push(fleet)
+  return true
+}

@@ -1,6 +1,6 @@
 import { generateGame } from './galaxy'
 import { autoReserveEco, rebalanceSliders } from './colony'
-import { orderFleet, recallFleet, redirectFleet } from './fleet'
+import { launchTransports, orderFleet, recallFleet, redirectFleet } from './fleet'
 import { acceptColonize, cloneState, endTurn, resumeAfterUi, resumeTurn, sanitizeLoadedGame } from './turn'
 import {
   answerAudience,
@@ -18,7 +18,7 @@ import {
 import { finishSabotage, finishSteal, setSpyMission, setSpySpend, skipCovert } from './espionage'
 import { ackGnn } from './events'
 import { castPlayerVote, resolveCouncilVerdict } from './council'
-import { canReach, colonyAt, designWarp, empireById, fleetWarp, starById } from './query'
+import { colonyAt, empireById } from './query'
 import { canFitDesign, quoteDesign } from './design'
 import { equalizeResearch, rebalanceResearch } from './research'
 import { availableProjects } from './techEffects'
@@ -93,47 +93,7 @@ export function applyCommand(state: GameState, command: Command): GameState {
       redirectFleet(next, command.fleetId, command.destStarId)
       return next
     case 'sendTransports': {
-      const from = colonyAt(next, command.fromStarId)
-      const toStar = starById(next, command.toStarId)
-      const to = colonyAt(next, command.toStarId)
-      if (!from || !toStar || from.ownerId !== next.playerId) return next
-      const moving = Math.max(0, Math.min(from.pop - 1, Math.floor(command.pop)))
-      if (moving <= 0) return next
-      if (to && to.ownerId === next.playerId) {
-        from.pop -= moving
-        to.pop += moving
-        const dest = starById(next, to.starId)
-        if (dest?.planet && to.pop > dest.planet.maxPop) {
-          from.pop += to.pop - dest.planet.maxPop
-          to.pop = dest.planet.maxPop
-        }
-        return next
-      }
-      if (!to || to.ownerId === next.playerId) return next
-      const origin = starById(next, from.starId)
-      if (!origin) return next
-      from.pop -= moving
-      const fleet = {
-        id: `trans-${next.turn}-${next.fleets.length}`,
-        ownerId: next.playerId,
-        starId: null as string | null,
-        destStarId: to.starId,
-        fromStarId: from.starId,
-        x: origin.x,
-        y: origin.y,
-        ships: { transport: moving },
-        remaining: 1,
-        speed: 1,
-        arrived: false,
-      }
-      if (!canReach(next, { ...fleet, starId: from.starId, destStarId: null }, toStar)) {
-        from.pop += moving
-        return next
-      }
-      fleet.speed = fleetWarp(next, { ...fleet, starId: from.starId })
-      fleet.remaining = Math.max(1, Math.ceil(Math.hypot(origin.x - toStar.x, origin.y - toStar.y) / Math.max(1, fleet.speed)))
-      next.fleets.push(fleet)
-      void designWarp
+      launchTransports(next, next.playerId, command.fromStarId, command.toStarId, command.pop)
       return next
     }
     case 'transferReserve': {

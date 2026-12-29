@@ -50,6 +50,8 @@ export type ShipDesign = {
   power: number
   powerMax: number
   legal: boolean
+  /** Campaign turn the design was created. Used by classic AI scrap (1oom srd->year). */
+  designedYear?: number
 }
 
 export const STARTING_FLEET: Record<string, number> = {

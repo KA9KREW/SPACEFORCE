@@ -115,6 +115,8 @@ export type Empire = {
   personality: Personality
   objective: Objective
   securityPct: number
+  /** Turns until the next classic AI redesign cycle (1oom ai_p2_countdown). */
+  aiDesignCountdown?: number
 }
 
 export type GameEvent = {
