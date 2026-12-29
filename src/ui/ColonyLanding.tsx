@@ -4,10 +4,17 @@ import { playColonizationFanfare, stopColonizationFanfare, unlockAudio } from '.
 import { createLandingView, type LandingViewHandle } from '../render/landingView'
 import { defaultColonyName, sanitizeColonyName, COLONY_NAME_MAX, empireById, playerEmpire, starById, type GameState } from '../sim'
 import { landingBackdropPath, marineSpritePath, racePlural } from './colonyBackdrop'
+import {
+  FLAG_PLANT_MS,
+  NAME_BOX_DELAY_MS,
+  WALK_DELAY_MS,
+  WALK_MS,
+  colonyNameBoxVisible,
+  explorerWalkPose,
+  shouldAutoFocusColonyName,
+} from './colonyLandingUi'
+import { isTouchDevice } from './fullscreen'
 import { publicUrl } from './publicUrl'
-
-const WALK_DELAY_MS = 500
-const WALK_MS = 3400
 
 function loadKnockout(path: string): Promise<string | null> {
   return new Promise((resolve) => {
@@ -79,23 +86,30 @@ export function ColonyLanding({
   const player = playerEmpire(state)
   const race = RACE_BY_ID[player.raceId]
   const fallback = defaultColonyName(star?.name ?? 'Colony')
+  const touch = isTouchDevice()
+  const skipToPlanted = Boolean(startLanded)
   const [name, setName] = useState(fallback)
-  const [phase, setPhase] = useState<'descend' | 'landed' | 'walk'>(startLanded || namingOnly ? 'walk' : 'descend')
+  const [phase, setPhase] = useState<'descend' | 'landed' | 'walk' | 'plant' | 'ready'>(
+    namingOnly || skipToPlanted ? 'ready' : 'descend',
+  )
   const [fade, setFade] = useState<'in' | 'out' | null>('in')
   const [marine, setMarine] = useState<string | null>(null)
-  const [walkT, setWalkT] = useState(0)
-  const [planted, setPlanted] = useState(false)
+  const [walkT, setWalkT] = useState(skipToPlanted ? 1 : 0)
+  const [editing, setEditing] = useState(() => !isTouchDevice())
+  const [keyboardOpen, setKeyboardOpen] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewRef = useRef<LandingViewHandle | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const boxRef = useRef<HTMLFormElement>(null)
   const confirming = useRef(false)
-  const walkStarted = useRef(Boolean(startLanded || namingOnly))
+  const walkStarted = useRef(Boolean(namingOnly || skipToPlanted))
   const phaseRef = useRef(phase)
   const nameRef = useRef(name)
   const skipRef = useRef<() => void>(() => undefined)
   const finishRef = useRef<(raw: string) => void>(() => undefined)
-  const showNaming = namingOnly || phase === 'walk'
+  const flagSettled = phase === 'ready'
+  const showNaming = colonyNameBoxVisible({ namingOnly, flagSettled })
+  const showFlag = phase === 'plant' || phase === 'ready'
   const caption = `In the year ${state.year} the ${racePlural(race?.shortName ?? player.name)} form a new colony`
   const backdrop = landingBackdropPath(star?.planet?.environment)
   const empire = empireById(state, player.id)
@@ -108,11 +122,21 @@ export function ColonyLanding({
     window.setTimeout(() => onConfirm(sanitizeColonyName(raw, fallback)), 420)
   }
 
+  const jumpToPlanted = () => {
+    viewRef.current?.skipToLanded()
+    walkStarted.current = true
+    setWalkT(1)
+    setPhase('ready')
+  }
+
   const skipDescent = () => {
     if (namingOnly || phaseRef.current !== 'descend') return
-    viewRef.current?.skipToLanded()
-    setPhase('walk')
-    walkStarted.current = true
+    jumpToPlanted()
+  }
+
+  const beginEdit = () => {
+    setEditing(true)
+    window.setTimeout(() => inputRef.current?.focus(), 20)
   }
 
   useEffect(() => {
@@ -141,7 +165,7 @@ export function ColonyLanding({
     const canvas = canvasRef.current
     if (!canvas) return
     const view = createLandingView(canvas, {
-      startLanded: Boolean(startLanded),
+      startLanded: skipToPlanted,
       onLanded: () => setPhase((current) => (current === 'descend' ? 'landed' : current)),
     })
     viewRef.current = view
@@ -154,7 +178,7 @@ export function ColonyLanding({
       view.dispose()
       viewRef.current = null
     }
-  }, [namingOnly, startLanded])
+  }, [namingOnly, skipToPlanted])
 
   useEffect(() => {
     if (namingOnly || phase !== 'landed' || walkStarted.current) return
@@ -172,7 +196,7 @@ export function ColonyLanding({
     const tick = (now: number) => {
       const u = Math.min(1, (now - started) / WALK_MS)
       setWalkT(u)
-      if (u >= 1) setPlanted(true)
+      if (u >= 1) setPhase('plant')
       else frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
@@ -180,22 +204,35 @@ export function ColonyLanding({
   }, [phase, namingOnly])
 
   useEffect(() => {
+    if (phase !== 'plant' || namingOnly) return
+    let nameTimer = 0
+    const plantTimer = window.setTimeout(() => {
+      nameTimer = window.setTimeout(() => setPhase('ready'), NAME_BOX_DELAY_MS)
+    }, FLAG_PLANT_MS)
+    return () => {
+      window.clearTimeout(plantTimer)
+      window.clearTimeout(nameTimer)
+    }
+  }, [phase, namingOnly])
+
+  useEffect(() => {
     if (!showNaming) return
+    if (!shouldAutoFocusColonyName(touch)) return
     const id = window.setTimeout(() => inputRef.current?.focus(), 40)
     return () => window.clearTimeout(id)
-  }, [showNaming])
+  }, [showNaming, touch])
 
   useEffect(() => {
     const place = () => {
       const box = boxRef.current
       const vv = window.visualViewport
-      if (!box || !vv) return
-      const visibleBottom = vv.offsetTop + vv.height
-      const rect = box.getBoundingClientRect()
-      if (rect.bottom > visibleBottom - 8) {
-        box.style.top = `${Math.max(12, visibleBottom - rect.height - 12)}px`
+      if (!box) return
+      if (keyboardOpen && touch && vv) {
+        box.style.top = `${Math.max(8, vv.offsetTop + 8)}px`
+        box.style.transform = 'translate(-50%, 0)'
       } else {
         box.style.top = ''
+        box.style.transform = ''
       }
     }
     place()
@@ -207,7 +244,7 @@ export function ColonyLanding({
       window.visualViewport?.removeEventListener('scroll', place)
       window.removeEventListener('resize', place)
     }
-  }, [showNaming])
+  }, [keyboardOpen, showNaming, touch])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -215,7 +252,7 @@ export function ColonyLanding({
         event.preventDefault()
         skipRef.current()
       }
-      if (event.key === 'Escape' && (namingOnly || phaseRef.current === 'walk')) {
+      if (event.key === 'Escape' && (namingOnly || phaseRef.current === 'ready')) {
         event.preventDefault()
         finishRef.current('')
       }
@@ -225,16 +262,12 @@ export function ColonyLanding({
   }, [namingOnly])
 
   const explorerStyle = useMemo(() => {
-    const start = 92
-    const end = 16
-    const x = start + (end - start) * walkT
-    const bob = phase === 'walk' && walkT < 1 ? Math.abs(Math.sin(walkT * Math.PI * 10)) * 5 : Math.sin(walkT * 8) * 1.2
-    const sway = phase === 'walk' && walkT < 1 ? Math.sin(walkT * Math.PI * 10) * 3 : 0
+    const pose = explorerWalkPose(walkT, typeof window === 'undefined' ? 390 : window.innerHeight)
     return {
-      left: `${x}%`,
-      transform: `translate(-50%, ${-bob}px) rotate(${sway}deg) scaleX(-1)`,
+      left: `${pose.xPct}%`,
+      transform: `translate(-50%, ${pose.yPx}px) rotate(${pose.leanDeg}deg)`,
     }
-  }, [phase, walkT])
+  }, [walkT])
 
   if (!pending || !star) return null
 
@@ -252,11 +285,14 @@ export function ColonyLanding({
           <div className="colony-landing-clouds" style={{ backgroundImage: `url(${publicUrl('assets/planets/clouds.webp')})` }} />
           <div className="colony-landing-mute" />
           <canvas ref={canvasRef} className="colony-landing-ship" />
-          {(phase === 'walk' || planted) && marine && (
+          {(phase === 'walk' || phase === 'plant' || phase === 'ready') && marine && (
             <img className="colony-landing-explorer" src={marine} alt="" style={explorerStyle} />
           )}
-          {planted && (
-            <div className="colony-landing-flag" style={{ ['--flag' as string]: empire?.color ?? player.color }}>
+          {showFlag && (
+            <div
+              className={`colony-landing-flag ${phase === 'plant' ? 'planting' : ''}`}
+              style={{ ['--flag' as string]: empire?.color ?? player.color }}
+            >
               <span className="colony-landing-pole" />
               <span className="colony-landing-cloth" />
             </div>
@@ -280,7 +316,7 @@ export function ColonyLanding({
       {showNaming && (
         <form
           ref={boxRef}
-          className="colony-name-box"
+          className={`colony-name-box ${keyboardOpen ? 'keyboard-open' : ''}`}
           data-testid="colony-name-box"
           onClick={(event) => event.stopPropagation()}
           onSubmit={(event) => {
@@ -290,19 +326,46 @@ export function ColonyLanding({
         >
           <label>
             Colony Name...
-            <input
-              ref={inputRef}
-              data-testid="colony-name-input"
-              value={name}
-              maxLength={COLONY_NAME_MAX}
-              autoCapitalize="words"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="done"
-              onChange={(event) => setName(event.target.value.slice(0, COLONY_NAME_MAX))}
-            />
+            {editing || !touch ? (
+              <input
+                ref={inputRef}
+                data-testid="colony-name-input"
+                value={name}
+                maxLength={COLONY_NAME_MAX}
+                autoCapitalize="words"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+                onFocus={() => setKeyboardOpen(touch)}
+                onBlur={() => {
+                  setKeyboardOpen(false)
+                  if (touch) setEditing(false)
+                }}
+                onChange={(event) => setName(event.target.value.slice(0, COLONY_NAME_MAX))}
+              />
+            ) : (
+              <button
+                type="button"
+                className="colony-name-value"
+                data-testid="colony-name-input"
+                onClick={beginEdit}
+              >
+                {name}
+              </button>
+            )}
           </label>
-          <button className="btn primary" type="submit" data-testid="colony-name-confirm">Confirm</button>
+          {touch && (
+            <button
+              type="button"
+              className="btn colony-name-edit"
+              data-testid="colony-name-edit"
+              aria-label="Edit colony name"
+              onClick={beginEdit}
+            >
+              ✎
+            </button>
+          )}
+          <button className="btn primary colony-name-confirm" type="submit" data-testid="colony-name-confirm">Confirm</button>
         </form>
       )}
       {fade && <div className={`colony-landing-fade ${fade}`} />}

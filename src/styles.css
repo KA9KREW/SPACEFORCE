@@ -1072,12 +1072,15 @@ button { cursor: pointer; }
 }
 .colony-landing-flag {
   position: absolute;
-  left: 18.5%;
+  left: 36%;
   bottom: 8.5%;
   width: 28px;
   height: 34px;
   z-index: 2;
   pointer-events: none;
+}
+.colony-landing-flag.planting {
+  animation: colony-flag-plant 0.7s ease-out forwards;
 }
 .colony-landing-pole {
   position: absolute;
@@ -1130,6 +1133,25 @@ button { cursor: pointer; }
   border-radius: 4px;
 }
 .colony-name-box .btn { justify-self: end; min-height: 26px; padding: 0.08rem 0.55rem; }
+.colony-name-value {
+  width: 100%;
+  min-height: 28px;
+  padding: 0.12rem 0.35rem;
+  text-align: left;
+  background: #0b1220;
+  border: 1px solid #4a628c;
+  border-radius: 4px;
+}
+.colony-name-edit {
+  position: absolute;
+  right: 0.42rem;
+  top: 1.55rem;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0.04rem 0.28rem;
+}
+.colony-name-confirm { min-height: 36px; width: 100%; justify-self: stretch; }
+.colony-name-box.keyboard-open { top: 8px; transform: translate(-50%, 0); }
 .colony-landing-fade {
   position: absolute;
   inset: 0;
@@ -1147,6 +1169,10 @@ button { cursor: pointer; }
   0%, 100% { transform: skewY(0deg) scaleX(1); }
   50% { transform: skewY(-8deg) scaleX(0.92); }
 }
+@keyframes colony-flag-plant {
+  from { transform: translateY(12px) scaleY(0.15); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
 @keyframes colony-fade-in {
   from { opacity: 1; }
   to { opacity: 0; }
@@ -1158,10 +1184,12 @@ button { cursor: pointer; }
 @media (max-width: 960px), (max-height: 520px) {
   .colony-landing-caption { top: 0.28rem; font-size: 0.78rem; }
   .colony-landing-explorer { height: 46px; bottom: 6%; }
-  .colony-landing-flag { left: 17%; bottom: 7%; height: 28px; }
+  .colony-landing-flag { left: 36%; bottom: 7%; height: 28px; }
   .colony-landing-cloth { width: 16px; height: 10px; }
   .colony-name-box { top: 34%; min-width: min(200px, 68vw); padding: 0.28rem 0.36rem; }
+  .colony-name-box.keyboard-open { top: 8px; }
   .colony-name-box label { font-size: 0.74rem; }
-  .colony-name-box input { min-height: 26px; }
+  .colony-name-box input, .colony-name-value { min-height: 26px; }
+  .colony-name-confirm { min-height: 34px; }
   .colony-landing-skip { min-height: 26px; font-size: 0.72rem; }
 }
