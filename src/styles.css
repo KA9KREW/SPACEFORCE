@@ -1048,7 +1048,6 @@ button { cursor: pointer; }
   height: clamp(42px, 12vh, 78px);
   width: auto;
   pointer-events: none;
-  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55));
   z-index: 2;
 }
 .colony-landing-flag {

@@ -141,7 +141,6 @@ export function ColonyLanding({
     const canvas = canvasRef.current
     if (!canvas) return
     const view = createLandingView(canvas, {
-      color: player.color,
       startLanded: Boolean(startLanded),
       onLanded: () => setPhase((current) => (current === 'descend' ? 'landed' : current)),
     })
@@ -155,7 +154,7 @@ export function ColonyLanding({
       view.dispose()
       viewRef.current = null
     }
-  }, [namingOnly, player.color, startLanded])
+  }, [namingOnly, startLanded])
 
   useEffect(() => {
     if (namingOnly || phase !== 'landed' || walkStarted.current) return

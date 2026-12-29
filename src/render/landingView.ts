@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { ASSETS } from '../data'
-import { brightenShipMaterials, loadMappedModelIfPresent, tintShipFaction } from './assets'
+import { loadMappedModelIfPresent } from './assets'
 import { disposeObject3D, disposeScene } from './dispose'
 import { rendererPixelRatio } from './postfx'
 
@@ -13,6 +13,7 @@ export type LandingViewHandle = {
 
 const DESCENT_SECONDS = 5.5
 const SETTLE_SECONDS = 0.55
+const SHIP_SCALE = 1.55 * 1.35
 
 function easeOutCubic(t: number): number {
   return 1 - (1 - t) ** 3
@@ -58,33 +59,20 @@ function findGearNodes(root: THREE.Object3D): THREE.Object3D[] {
   return found
 }
 
-async function loadColonyHull(color: string): Promise<THREE.Group | null> {
+async function loadColonyHull(): Promise<THREE.Group | null> {
   const ships = ASSETS.ships as Record<string, string>
   const support = ASSETS.support as Record<string, string>
   const paths = [ships.colony, support.troopTransport, support.freighter].filter(Boolean)
   for (const path of paths) {
-    const hull = await loadMappedModelIfPresent(path, 1.55)
-    if (!hull) continue
-    brightenShipMaterials(hull, 0.92)
-    tintShipFaction(hull, color, 0.38)
-    hull.traverse((obj) => {
-      const mesh = obj as THREE.Mesh
-      if (!mesh.isMesh || !mesh.material) return
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-      for (const mat of mats) {
-        const std = mat as THREE.MeshStandardMaterial
-        if ('envMapIntensity' in std) std.envMapIntensity = 0.72
-        if (std.roughness !== undefined) std.roughness = Math.min(0.78, (std.roughness ?? 0.45) + 0.12)
-      }
-    })
-    return hull
+    const hull = await loadMappedModelIfPresent(path, SHIP_SCALE)
+    if (hull) return hull
   }
   return null
 }
 
 export function createLandingView(
   canvas: HTMLCanvasElement,
-  opts: { color: string; startLanded?: boolean; onLanded?: () => void },
+  opts: { startLanded?: boolean; onLanded?: () => void },
 ): LandingViewHandle {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(rendererPixelRatio())
@@ -121,16 +109,16 @@ export function createLandingView(
 
   const glowMap = glowTexture()
   const engine = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, transparent: true, depthWrite: false, opacity: 0.85 }))
-  engine.scale.set(0.55, 0.28, 1)
-  engine.position.set(0.05, -0.28, 0.1)
+  engine.scale.set(0.74, 0.38, 1)
+  engine.position.set(0.07, -0.38, 0.1)
   shipRoot.add(engine)
 
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.72, 24),
+    new THREE.CircleGeometry(0.97, 24),
     new THREE.MeshBasicMaterial({ color: 0x050308, transparent: true, opacity: 0, depthWrite: false }),
   )
   shadow.rotation.x = -Math.PI / 2
-  shadow.position.set(-1.15, -0.62, 0.05)
+  shadow.position.set(-1.58, -0.78, 0.05)
   scene.add(shadow)
 
   const dustMap = dustTexture()
@@ -144,7 +132,7 @@ export function createLandingView(
   dustGeom.setAttribute('position', new THREE.BufferAttribute(dustPos, 3))
   const dust = new THREE.Points(
     dustGeom,
-    new THREE.PointsMaterial({ map: dustMap, transparent: true, depthWrite: false, size: 0.16, opacity: 0.0 }),
+    new THREE.PointsMaterial({ map: dustMap, transparent: true, depthWrite: false, size: 0.22, opacity: 0.0 }),
   )
   scene.add(dust)
 
@@ -155,9 +143,9 @@ export function createLandingView(
   let landedAt = 0
   let skipped = Boolean(opts.startLanded)
   let notified = false
-  const restX = -1.22
-  const restY = -0.18
-  const startY = 2.35
+  const restX = -1.62
+  const restY = -0.28
+  const startY = 2.85
 
   const resize = () => {
     const width = Math.max(1, canvas.clientWidth)
@@ -170,13 +158,13 @@ export function createLandingView(
 
   const burstDust = () => {
     for (let i = 0; i < dustCount; i += 1) {
-      dustPos[i * 3] = restX + (Math.random() - 0.5) * 0.7
-      dustPos[i * 3 + 1] = restY - 0.42
-      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 0.35
+      dustPos[i * 3] = restX + (Math.random() - 0.5) * 0.95
+      dustPos[i * 3 + 1] = restY - 0.52
+      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 0.42
       dustVel[i] = {
-        x: (Math.random() - 0.5) * 0.55,
-        y: 0.18 + Math.random() * 0.35,
-        z: (Math.random() - 0.5) * 0.2,
+        x: (Math.random() - 0.5) * 0.7,
+        y: 0.22 + Math.random() * 0.42,
+        z: (Math.random() - 0.5) * 0.24,
         life: 0.55 + Math.random() * 0.45,
       }
     }
@@ -195,7 +183,7 @@ export function createLandingView(
     }
   }
 
-  void loadColonyHull(opts.color).then((loaded) => {
+  void loadColonyHull().then((loaded) => {
     if (!alive || !loaded) return
     loaded.rotation.y = Math.PI
     shipRoot.add(loaded)
