@@ -121,6 +121,8 @@ export type Empire = {
   aiDesignTechKey?: string
   aiDesignsCreated?: number
   aiDesignsScrapped?: number
+  /** Turns until the next colony-slider rebalance (1oom ai_p3_countdown). */
+  aiSliderCountdown?: number
 }
 
 export type GameEvent = {

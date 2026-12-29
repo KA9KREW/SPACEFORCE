@@ -1,5 +1,6 @@
 import {
   AFFINITY_CHANCE,
+  AI_RESEARCH_COST,
   BASE_HP,
   DIFFICULTY_RESEARCH,
   GRADE_COST,
@@ -49,10 +50,14 @@ export function affinityChance(empire: Empire, field: TechField): number {
   return AFFINITY_CHANCE[gradeOf(empire, field)] ?? 0.5
 }
 
-/** Computer players always pay the Average multiplier. */
+/** Racial research grade. 1oom applies this to both human and computer players. */
 export function costModifier(empire: Empire, field: TechField): number {
-  if (!empire.isPlayer) return 1
   return GRADE_COST[gradeOf(empire, field)] ?? 1
+}
+
+export function researchScale(empire: Empire, difficulty: Difficulty): number {
+  if (!empire.isPlayer) return AI_RESEARCH_COST
+  return DIFFICULTY_RESEARCH[difficulty] ?? 30
 }
 
 export function researchBaseCost(difficulty: Difficulty, level: number, modifier: number): number {
@@ -63,13 +68,15 @@ export function researchBaseCost(difficulty: Difficulty, level: number, modifier
 export function projectCost(empire: Empire, difficulty: Difficulty, field: TechField): number {
   const project = empire.tech.project[field]
   if (!project) return 0
+  const scale = researchScale(empire, difficulty)
+  const modifier = costModifier(empire, field)
   if (project.startsWith('advanced:')) {
     const level = Number(project.split(':')[1] ?? fieldLevel(empire, field) + 5)
-    return researchBaseCost(difficulty, level, costModifier(empire, field))
+    return Math.max(1, Math.round(scale * level * level * modifier))
   }
   const tech = TECH_BY_ID[project]
   if (!tech) return 0
-  return researchBaseCost(difficulty, tech.level, costModifier(empire, field))
+  return Math.max(1, Math.round(scale * tech.level * tech.level * modifier))
 }
 
 /** +1% chance per extra 2% of base cost. At double cost the chance is 50. */

@@ -1,7 +1,9 @@
 import {
   ARMOR_TABLE,
+  BASE_MAINTENANCE,
   DIFFICULTY_AI_BONUS,
   ENVIRONMENT_DEFS,
+  SHIP_MAINTENANCE_RATE,
   RACE_BY_ID,
   STARTING_RANGE,
   WEAPON_BY_ID,
@@ -193,6 +195,9 @@ export function isTroopTransport(fleet: Fleet): boolean {
   return Object.entries(fleet.ships).every(([designId, count]) => designId === 'transport' || count <= 0)
 }
 
+/** 1oom transport hulls cost 50 BC; maintenance is 2% of that. */
+export const TRANSPORT_COST = 50
+
 export function empireShipMaintenance(state: GameState, empireId: string): number {
   const empire = empireById(state, empireId)
   if (!empire) return 0
@@ -200,29 +205,49 @@ export function empireShipMaintenance(state: GameState, empireId: string): numbe
   for (const fleet of state.fleets) {
     if (fleet.ownerId !== empireId) continue
     for (const [designId, count] of Object.entries(fleet.ships)) {
+      if (count <= 0) continue
+      if (designId === 'transport') {
+        cost += TRANSPORT_COST * SHIP_MAINTENANCE_RATE * count
+        continue
+      }
       const design = empire.designs.find((item) => item.id === designId)
-      if (design) cost += design.cost * 0.02 * count
+      if (design) cost += design.cost * SHIP_MAINTENANCE_RATE * count
     }
   }
   for (const colony of state.colonies) {
-    if (colony.ownerId === empireId) cost += colony.bases * 2
+    if (colony.ownerId !== empireId) continue
+    const packageCost = colony.baseFit > 0 ? colony.baseFit : missileBasePackageCost(empire)
+    cost += colony.bases * Math.max(BASE_MAINTENANCE, packageCost * SHIP_MAINTENANCE_RATE)
   }
   return cost
+}
+
+export function empireBoostedGross(state: GameState, empireId: string): number {
+  const empire = empireById(state, empireId)
+  if (!empire) return 0
+  return empireGross(state, empireId) * difficultyBonus(state, empire)
 }
 
 export function colonyRebelling(colony: Colony): boolean {
   return colony.rebels > 0 && colony.rebels >= Math.ceil(colony.pop * 0.5)
 }
 
+/**
+ * 1oom production: difficulty bonus first, then empire-wide maintenance and tax
+ * as a percent of boosted gross. Bankrupt empires keep a 1 BC floor.
+ */
 export function colonyNet(state: GameState, colony: Colony): number {
   if (colonyRebelling(colony)) return 0
-  const grossEmpire = empireGross(state, colony.ownerId)
-  if (grossEmpire <= 0) return 0
-  const share = colonyGross(state, colony) / grossEmpire
-  const maintenance = empireShipMaintenance(state, colony.ownerId) * share
   const empire = empireById(state, colony.ownerId)
-  const tax = empire ? empire.taxRate * colonyGross(state, colony) : 0
-  return Math.max(0, colonyGross(state, colony) - maintenance - tax)
+  if (!empire) return 0
+  const bonus = difficultyBonus(state, empire)
+  const boosted = colonyGross(state, colony) * bonus
+  const empireBoosted = empireBoostedGross(state, colony.ownerId)
+  if (empireBoosted <= 0) return 0
+  const maintenance = empireShipMaintenance(state, colony.ownerId)
+  const tax = empire.taxRate * empireBoosted
+  const actual = Math.max(1, empireBoosted - maintenance - tax)
+  return boosted * (actual / empireBoosted)
 }
 
 export function starContested(state: GameState, starId: string, ownerId: string): boolean {

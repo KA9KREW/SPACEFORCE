@@ -34,7 +34,8 @@ SpaceForce is a commercial-clean reboot of *Master of Orion* (1993). Rules follo
 - Worker productivity = `(planetology × 3 + 50) / 100`, then × population, rounded down. Kithari double this.
 - Each operated factory produces 1 RP. A colonist operates `2 + Ferrum bonus` factories at start.
 - Gross income = worker RP + operated factories (+ trade in later milestones).
-- Ship maintenance = 2% of hull cost per turn. Bases cost 2 BC.
+- Ship maintenance = 2% of hull cost per turn, including transports at 50 BC. Bases pay 2% of the current base package (minimum 2 BC).
+- Difficulty scales computer-player production by 1.0 / 0.8 / 1.25 / 1.5 / 2.0 (Simple through Impossible) before maintenance.
 - Reserve tax skims up to 20% of production; half of the skim reaches the treasury.
 - Industry / ship / defense spending on Poor–Ultra Rich worlds uses the mineral multiplier.
 
@@ -262,7 +263,7 @@ Rules follow Chapters 7–10 of the Official Strategy Guide. SpaceForce names ma
 
 ### Research
 
-- Base cost = difficulty (20/25/30/35/40) × level² × racial cost multiplier (Excellent 0.6, Good 0.8, Average 1, Poor 1.25). Computer players always use Average.
+- Base cost = difficulty (20/25/30/35/40) × level² × racial cost multiplier (Excellent 0.6, Good 0.8, Average 1, Poor 1.25). Computer players always use the factor 20, still with racial grades.
 - Six empire sliders total 100, with locks. Equal sets 16/16/16/16/18/18.
 - Continuous investment earns interest of min(15% of invested, 2 × this turn spend). A zero allotment shelves the project and cuts invested research by 10%.
 - After the base cost is paid, breakthrough chance rises 1% per extra 2% of base cost.

@@ -490,21 +490,20 @@ function roleNeedsUpgrade(state: GameState, empire: Empire, role: DesignRole): b
   const candidate = commitDesign(state, empire, draft, 'candidate')
   if (!candidate) return false
   if (role === 'colony') return false
-  // OSG p.186: keep older designs in production unless the new one is clearly better.
-  return designCombatValue(candidate) > designCombatValue(current) * 1.35
+  // Redesign only when the new hull is at least 15% better.
+  return designCombatValue(candidate) >= designCombatValue(current) * 1.15
 }
 
 /**
- * Guide-driven AI design: always use the best current tech, fill role templates,
- * and re-evaluate on research as well as the classic 9–20 turn cycle.
+ * Guide-driven AI design: fill role templates, keep a 9–20 turn minimum interval,
+ * and replace a live design only when the candidate is 15%+ better.
  */
 export function designAiShips(state: GameState, empire: Empire, force = false): void {
   const rng = new Rng(state.rngState)
   const techKey = designTechKey(empire)
-  const techChanged = empire.aiDesignTechKey !== techKey
   empire.aiDesignCountdown = (empire.aiDesignCountdown ?? rng.int(9, 20)) - (force ? 99 : 1)
   refitColonyShip(state, empire)
-  if (!force && !techChanged && (empire.aiDesignCountdown ?? 0) > 0 && empire.designs.length >= 3) {
+  if (!force && (empire.aiDesignCountdown ?? 0) > 0 && empire.designs.length >= 3) {
     state.rngState = rng.state
     return
   }
@@ -513,7 +512,7 @@ export function designAiShips(state: GameState, empire: Empire, force = false): 
 
   const roles = desiredRoles(state, empire)
   const keep = new Set(roles)
-  const replaceExisting = force || techChanged
+  const replaceExisting = true
 
   if (maintenanceHeavy(state, empire) && empire.designs.length > 2) {
     const scrap = worstObsolete(state, empire, keep)
@@ -532,7 +531,7 @@ export function designAiShips(state: GameState, empire: Empire, force = false): 
     const quoted = commitDesign(state, empire, draftForRole(state, empire, role), `ai-${empire.id}-${role}-${state.turn}`)
     if (!quoted) continue
     const existing = empire.designs.find((design) => designRoleOf(design) === role && role !== 'colony')
-    if (existing && designCombatValue(quoted) > designCombatValue(existing) * 1.35) {
+    if (existing && designCombatValue(quoted) >= designCombatValue(existing) * 1.15) {
       scrapTracked(state, empire, existing.id)
     }
     if (empire.designs.length < MAX_DESIGNS) {

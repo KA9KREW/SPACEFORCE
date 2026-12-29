@@ -252,6 +252,9 @@ export const DIFFICULTY_RESEARCH: Record<string, number> = {
   impossible: 40,
 }
 
+/** 1oom `game_num_tech_costmula`: computer players always pay the Simple/20 factor. */
+export const AI_RESEARCH_COST = 20
+
 export const AFFINITY_CHANCE: Record<string, number> = {
   excellent: 0.8,
   good: 0.65,

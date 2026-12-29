@@ -109,10 +109,19 @@ export function clampOpponents(size: GalaxySize, opponents: number): number {
 export const DIFFICULTIES = ['simple', 'easy', 'average', 'hard', 'impossible'] as const
 export type Difficulty = (typeof DIFFICULTIES)[number]
 
+/** 1oom `game_update_production`: Simple 1.0, Easy 0.8, Average 1.25, Hard 1.5, Impossible 2.0. */
 export const DIFFICULTY_AI_BONUS: Record<Difficulty, number> = {
-  simple: 0.7,
-  easy: 0.85,
-  average: 1,
-  hard: 1.25,
-  impossible: 1.5,
+  simple: 1,
+  easy: 0.8,
+  average: 1.25,
+  hard: 1.5,
+  impossible: 2,
+}
+
+export const DIFFICULTY_INDEX: Record<Difficulty, number> = {
+  simple: 0,
+  easy: 1,
+  average: 2,
+  hard: 3,
+  impossible: 4,
 }

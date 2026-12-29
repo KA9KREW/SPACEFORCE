@@ -81,6 +81,36 @@ export const STARTING_DP: Record<RaceId, Record<RaceId, number>> = {
   lithari: { aetheri: 0, ursari: 7, nyxari: -7, terran: 7, kithari: 0, ferrum: 0, varkhul: 0, lumen: 0, saurian: 0, lithari: 0 },
 }
 
+/**
+ * 1oom `game_num_tbl_trait1` / `trait2`, mapped onto SpaceForce races.
+ * Each leader rolls one of 10 personality slots and 12 objective slots.
+ */
+export const RACE_PERSONALITY_TABLE: Record<RaceId, readonly Personality[]> = {
+  terran: ['honorable', 'honorable', 'honorable', 'honorable', 'honorable', 'honorable', 'honorable', 'pacifist', 'pacifist', 'erratic'],
+  varkhul: ['ruthless', 'ruthless', 'ruthless', 'ruthless', 'ruthless', 'ruthless', 'ruthless', 'aggressive', 'aggressive', 'xenophobic'],
+  lithari: ['xenophobic', 'xenophobic', 'xenophobic', 'xenophobic', 'xenophobic', 'xenophobic', 'xenophobic', 'aggressive', 'aggressive', 'erratic'],
+  saurian: ['aggressive', 'aggressive', 'aggressive', 'aggressive', 'aggressive', 'aggressive', 'aggressive', 'erratic', 'erratic', 'ruthless'],
+  lumen: ['pacifist', 'pacifist', 'pacifist', 'pacifist', 'pacifist', 'pacifist', 'pacifist', 'honorable', 'erratic', 'erratic'],
+  aetheri: ['honorable', 'honorable', 'honorable', 'honorable', 'honorable', 'honorable', 'honorable', 'pacifist', 'pacifist', 'erratic'],
+  kithari: ['xenophobic', 'xenophobic', 'xenophobic', 'xenophobic', 'xenophobic', 'xenophobic', 'xenophobic', 'aggressive', 'aggressive', 'ruthless'],
+  ursari: ['aggressive', 'aggressive', 'aggressive', 'aggressive', 'aggressive', 'aggressive', 'aggressive', 'erratic', 'erratic', 'ruthless'],
+  ferrum: ['erratic', 'erratic', 'erratic', 'erratic', 'erratic', 'erratic', 'erratic', 'aggressive', 'aggressive', 'xenophobic'],
+  nyxari: ['aggressive', 'aggressive', 'aggressive', 'aggressive', 'aggressive', 'aggressive', 'aggressive', 'ruthless', 'ruthless', 'xenophobic'],
+}
+
+export const RACE_OBJECTIVE_TABLE: Record<RaceId, readonly Objective[]> = {
+  terran: ['diplomat', 'diplomat', 'diplomat', 'diplomat', 'militarist', 'expansionist', 'technologist', 'industrialist', 'industrialist', 'diplomat', 'technologist', 'ecologist'],
+  varkhul: ['diplomat', 'militarist', 'militarist', 'militarist', 'militarist', 'technologist', 'expansionist', 'expansionist', 'technologist', 'technologist', 'industrialist', 'ecologist'],
+  lithari: ['diplomat', 'militarist', 'expansionist', 'expansionist', 'expansionist', 'expansionist', 'technologist', 'technologist', 'technologist', 'industrialist', 'industrialist', 'ecologist'],
+  saurian: ['diplomat', 'technologist', 'militarist', 'ecologist', 'ecologist', 'technologist', 'industrialist', 'expansionist', 'expansionist', 'expansionist', 'expansionist', 'expansionist'],
+  lumen: ['diplomat', 'diplomat', 'technologist', 'militarist', 'expansionist', 'technologist', 'technologist', 'technologist', 'technologist', 'industrialist', 'industrialist', 'ecologist'],
+  aetheri: ['diplomat', 'militarist', 'militarist', 'militarist', 'expansionist', 'expansionist', 'expansionist', 'technologist', 'industrialist', 'expansionist', 'technologist', 'ecologist'],
+  kithari: ['diplomat', 'militarist', 'militarist', 'expansionist', 'expansionist', 'technologist', 'technologist', 'industrialist', 'ecologist', 'ecologist', 'ecologist', 'ecologist'],
+  ursari: ['diplomat', 'ecologist', 'ecologist', 'ecologist', 'ecologist', 'expansionist', 'expansionist', 'technologist', 'technologist', 'technologist', 'industrialist', 'ecologist'],
+  ferrum: ['diplomat', 'militarist', 'expansionist', 'expansionist', 'technologist', 'technologist', 'technologist', 'industrialist', 'industrialist', 'industrialist', 'industrialist', 'ecologist'],
+  nyxari: ['diplomat', 'diplomat', 'technologist', 'technologist', 'militarist', 'expansionist', 'diplomat', 'technologist', 'technologist', 'industrialist', 'industrialist', 'ecologist'],
+}
+
 export const RACE_PERSONALITY_WEIGHTS: Record<RaceId, Partial<Record<Personality, number>>> = {
   aetheri: { honorable: 3, pacifist: 3, erratic: 1, aggressive: 1 },
   ursari: { honorable: 3, aggressive: 3, pacifist: 1, ruthless: 1 },

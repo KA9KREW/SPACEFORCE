@@ -6,9 +6,8 @@ import {
   GALAXY_SIZES,
   HOME_STAR_NAME,
   RACE_BY_ID,
-  OBJECTIVES,
-  PERSONALITIES,
-  RACE_PERSONALITY_WEIGHTS,
+  RACE_OBJECTIVE_TABLE,
+  RACE_PERSONALITY_TABLE,
   RACES,
   STAR_COLOR_HEX,
   STAR_NAMES,
@@ -30,7 +29,6 @@ import { rollTechTree } from './research'
 import { dist, refreshExplored } from './query'
 import { Rng } from './rng'
 import type { Colony, DiploLink, Empire, Fleet, GameState, NewGameOptions, Planet, Star } from './types'
-import type { Personality } from '../data'
 
 const SIZE_COLOR_WEIGHT: Record<GalaxySize, Record<StarColor, number>> = {
   small: { red: 7, green: 6, yellow: 4, blue: 4, white: 2, neutron: 1 },
@@ -217,16 +215,9 @@ function claimEmpireColor(preferred: string, used: Set<string>): string {
   return preferred
 }
 
-function pickPersonality(rng: Rng, raceId: RaceId): Personality {
-  const weights = RACE_PERSONALITY_WEIGHTS[raceId]
-  const entries = PERSONALITIES.map((id) => ({ id, w: weights[id] ?? 1 }))
-  const total = entries.reduce((sum, item) => sum + item.w, 0)
-  let roll = rng.next() * total
-  for (const item of entries) {
-    roll -= item.w
-    if (roll <= 0) return item.id
-  }
-  return 'honorable'
+function pickFromTable<T>(rng: Rng, table: readonly T[], fallback: T): T {
+  if (table.length === 0) return fallback
+  return table[rng.int(0, table.length - 1)] ?? fallback
 }
 
 function makeEmpire(id: string, raceId: RaceId, color: string, leaderName: string, homeworldName: string, isPlayer: boolean, rng: Rng): Empire {
@@ -245,8 +236,8 @@ function makeEmpire(id: string, raceId: RaceId, color: string, leaderName: strin
     designs: [],
     explored: [],
     intel: {},
-    personality: isPlayer ? 'honorable' : pickPersonality(rng, raceId),
-    objective: rng.pick(OBJECTIVES),
+    personality: isPlayer ? 'honorable' : pickFromTable(rng, RACE_PERSONALITY_TABLE[raceId], 'honorable'),
+    objective: isPlayer ? 'diplomat' : pickFromTable(rng, RACE_OBJECTIVE_TABLE[raceId], 'expansionist'),
     securityPct: isPlayer ? 0 : 4,
   }
 }

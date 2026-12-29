@@ -32,13 +32,17 @@ describe('Guide-driven AI ship design', () => {
     expect(pickWeaponVsShield(['laser', 'fusion-beam'], 7, (weapon) => weapon.level)).toBe('fusion-beam')
   })
 
-  it('redesigns with newly researched tech instead of waiting out the old cycle', () => {
+  it('waits out the redesign interval, then upgrades when the new design is 15% better', () => {
     const state = game(42)
     const ai = state.empires.find((empire) => !empire.isPlayer)!
     designAiShips(state, ai, true)
     const beforeWarp = Math.max(...ai.designs.map((design) => design.warp))
+    const beforeCreated = ai.aiDesignsCreated ?? 0
     ai.aiDesignCountdown = 12
     ai.tech.known.push('engine-4', 'computer-5', 'armor-zortrium', 'shield-5', 'fusion-beam')
+    designAiShips(state, ai)
+    expect(ai.aiDesignsCreated ?? 0).toBe(beforeCreated)
+    ai.aiDesignCountdown = 1
     designAiShips(state, ai)
     expect(Math.max(...ai.designs.map((design) => design.warp))).toBeGreaterThan(beforeWarp)
     expect(ai.designs.some((design) => design.computer >= 5 || design.armor === 'zortrium' || design.weapons.some((mount) => mount.id === 'fusion-beam'))).toBe(true)
@@ -56,7 +60,7 @@ describe('Guide-driven AI ship design', () => {
     expect(ai.designs.length).toBe(MAX_DESIGNS)
     const weakest = [...ai.designs].filter((design) => designRoleOf(design) !== 'colony').sort((a, b) => designCombatValue(a) - designCombatValue(b))[0]!
     ai.tech.known.push('engine-5', 'computer-7', 'armor-andrium', 'shield-7', 'phasor', 'neutron')
-    ai.aiDesignCountdown = 8
+    ai.aiDesignCountdown = 1
     designAiShips(state, ai)
     expect(ai.designs.length).toBeLessThanOrEqual(MAX_DESIGNS)
     expect(ai.designs.some((design) => design.id === weakest.id && designCombatValue(design) === designCombatValue(weakest))).toBe(false)

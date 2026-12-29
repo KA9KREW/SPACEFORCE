@@ -93,10 +93,10 @@ function nearbyHabitable(state: GameState, ownerId: string) {
 
 describe('Impossible AI scaling', () => {
   it('gives Impossible AI the MOO1 production bonus and a real campaign threat', () => {
-    expect(DIFFICULTY_AI_BONUS.impossible).toBe(1.5)
+    expect(DIFFICULTY_AI_BONUS.impossible).toBe(2)
     let state = impossibleGame(7, 3)
     const ai = state.empires.find((empire) => !empire.isPlayer)!
-    expect(difficultyBonus(state, ai)).toBe(1.5)
+    expect(difficultyBonus(state, ai)).toBe(2)
     expect(difficultyBonus(state, state.empires[0]!)).toBe(1)
     const startColonies = state.colonies.filter((colony) => colony.ownerId !== state.playerId).length
     const startKnown = ai.tech.known.length

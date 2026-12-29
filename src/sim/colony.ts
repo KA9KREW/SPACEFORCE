@@ -4,7 +4,6 @@ import {
   cleanupCost,
   colonyNet,
   defOutput,
-  difficultyBonus,
   ecoNeeded,
   empireById,
   factoryCost,
@@ -93,7 +92,7 @@ export function autoReserveEco(state: GameState, colony: Colony): void {
   if (colony.locks.eco) return
   const empire = empireById(state, colony.ownerId)
   if (!empire) return
-  const production = productionBudget(state, colony) * difficultyBonus(state, empire)
+  const production = productionBudget(state, colony)
   ensureClean(colony, ecoNeeded(colony, empire), production)
 }
 
@@ -112,8 +111,7 @@ export function resolveColony(state: GameState, colony: Colony, events: string[]
     colony.plague -= 1
     events.push(`Plague on ${colony.name} killed ${lost} million.`)
   }
-  const bonus = difficultyBonus(state, empire)
-  const net = colonyNet(state, colony) * bonus
+  const net = colonyNet(state, colony)
   const extra = Math.min(colony.reserve, net)
   colony.reserve -= extra
   const production = net + extra

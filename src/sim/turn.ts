@@ -11,7 +11,7 @@ import { collectCovertCosts, resolveSpies, runAiSpies } from './espionage'
 import { flushGnn, maybeDiplomaticNews, tickGnn } from './events'
 import { exploreArrivals, moveFleets } from './fleet'
 import { resolveInvasion } from './ground'
-import { colonyAt, colonyGross, empireById, refreshExplored, starById, starContested } from './query'
+import { colonyAt, empireBoostedGross, empireById, refreshExplored, starById, starContested } from './query'
 import { transportsShotDown } from './transports'
 import { advanceEmpireResearch } from './research'
 import { Rng } from './rng'
@@ -28,6 +28,7 @@ export function endTurn(state: GameState): GameState {
   next.settledStars = []
   runAi(next)
   moveFleets(next)
+  unloadFriendlyTransports(next)
   exploreArrivals(next)
   tryAiColonizeAll(next)
   refreshExplored(next)
@@ -110,6 +111,21 @@ export function resumeAfterUi(state: GameState): GameState {
 
 function hostileArmed(fleets: GameState['fleets'], ownerId: string) {
   return fleets.find((fleet) => fleet.ownerId !== ownerId && combatShips(fleet.ships) > 0)
+}
+
+function unloadFriendlyTransports(state: GameState): void {
+  for (const fleet of state.fleets) {
+    if (!fleet.starId) continue
+    const troops = fleet.ships.transport ?? 0
+    if (troops <= 0) continue
+    const colony = colonyAt(state, fleet.starId)
+    if (!colony || colony.ownerId !== fleet.ownerId) continue
+    const star = starById(state, fleet.starId)
+    const cap = star?.planet?.maxPop ?? colony.pop + troops
+    colony.pop = Math.min(cap, colony.pop + troops)
+    fleet.ships.transport = 0
+  }
+  state.fleets = state.fleets.filter((fleet) => fleet.ownerId === GUARDIAN_ID || Object.values(fleet.ships).some((count) => count > 0))
 }
 
 function landTransports(state: GameState, starId: string): boolean {
@@ -274,10 +290,7 @@ function resolveColonies(state: GameState): void {
 function collectTax(state: GameState): void {
   for (const empire of state.empires) {
     if (empire.taxRate <= 0) continue
-    const gross = state.colonies
-      .filter((colony) => colony.ownerId === empire.id)
-      .reduce((sum, colony) => sum + colonyGross(state, colony), 0)
-    empire.treasury += gross * empire.taxRate * 0.5
+    empire.treasury += empireBoostedGross(state, empire.id) * empire.taxRate * 0.5
   }
 }
 

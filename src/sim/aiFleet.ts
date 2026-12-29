@@ -1,5 +1,5 @@
 import { WEAPON_BY_ID, type SpecialId } from '../data'
-import { launchTransports, orderFleet } from './fleet'
+import { launchTransports, orderFleet, redirectFleet } from './fleet'
 import { colonyShipId } from './aiDesign'
 import { combatShips } from './combat'
 import { getLink } from './diplomacy'
@@ -489,14 +489,67 @@ function inboundTransports(state: GameState, empireId: string, starId: string): 
   return state.fleets.some((fleet) => fleet.ownerId === empireId && fleet.destStarId === starId && (fleet.ships.transport ?? 0) > 0)
 }
 
-function invasionTroops(state: GameState, attackerId: string, defenderId: string, defenderPop: number): number {
+/** Safety margin over the PR #45/#51 ground-force formula, including race and tech. */
+export function invasionTroops(state: GameState, attackerId: string, defenderId: string, defenderPop: number): number {
   const attack = Math.max(1, 100 + groundBonus(state, attackerId, false))
   const defend = Math.max(1, 100 + groundBonus(state, defenderId, true))
-  return Math.max(1, Math.ceil((defenderPop * defend * 1.2) / attack))
+  return Math.max(1, Math.ceil((defenderPop * defend * 1.5) / attack))
 }
 
-/** 1oom trans_en, with troop counts sized from defender pop and the MOO1 ground-force formula. */
+function inboundTroopCount(state: GameState, empireId: string, starId: string): number {
+  return state.fleets
+    .filter((fleet) => fleet.ownerId === empireId && (fleet.destStarId === starId || fleet.starId === starId))
+    .reduce((sum, fleet) => sum + (fleet.ships.transport ?? 0), 0)
+}
+
+function unloadTransports(state: GameState, fleet: Fleet): void {
+  if (!fleet.starId) return
+  const colony = colonyAt(state, fleet.starId)
+  const troops = fleet.ships.transport ?? 0
+  if (!colony || colony.ownerId !== fleet.ownerId || troops <= 0) return
+  const star = starById(state, fleet.starId)
+  const cap = star?.planet?.maxPop ?? colony.pop + troops
+  colony.pop = Math.min(cap, colony.pop + troops)
+  fleet.ships.transport = 0
+}
+
+/** Return or redirect troop fleets that no longer have a valid invasion. */
+function pruneStrandedTransports(state: GameState, empire: Empire): void {
+  for (const fleet of [...state.fleets]) {
+    if (fleet.ownerId !== empire.id) continue
+    const troops = fleet.ships.transport ?? 0
+    if (troops <= 0) continue
+    if (fleet.starId) {
+      const colony = colonyAt(state, fleet.starId)
+      if (colony?.ownerId === empire.id) {
+        unloadTransports(state, fleet)
+        continue
+      }
+      if (!colony) {
+        const home = nearestOwned(state, empire.id, starById(state, fleet.starId) ?? { x: fleet.x, y: fleet.y }, false)
+        if (home && home !== fleet.starId) orderFleet(state, fleet.id, home, { transport: troops })
+        continue
+      }
+      const needed = invasionTroops(state, empire.id, colony.ownerId, colony.pop)
+      const orbit = orbitThreat(state, fleet.starId, empire.id)
+      if (orbit <= 0 || colony.bases > 0 || troops < needed) {
+        const home = nearestOwned(state, empire.id, starById(state, fleet.starId) ?? { x: fleet.x, y: fleet.y }, false)
+        if (home) orderFleet(state, fleet.id, home, { transport: troops })
+      }
+    } else if (fleet.destStarId) {
+      const dest = colonyAt(state, fleet.destStarId)
+      if (!dest || dest.ownerId === empire.id) {
+        const home = nearestOwned(state, empire.id, { x: fleet.x, y: fleet.y }, false)
+        if (home) redirectFleet(state, fleet.id, home)
+      }
+    }
+  }
+  state.fleets = state.fleets.filter((fleet) => Object.values(fleet.ships).some((count) => count > 0))
+}
+
+/** 1oom trans_en, sized with a safety margin over defending troops. */
 function sendEnemyTransports(state: GameState, empire: Empire): void {
+  pruneStrandedTransports(state, empire)
   const sources = state.colonies.filter((colony) => {
     const star = starById(state, colony.starId)
     const maxPop = star?.planet?.maxPop ?? 0
@@ -514,23 +567,28 @@ function sendEnemyTransports(state: GameState, empire: Empire): void {
     if (orbitThreat(state, colony.starId, empire.id) <= 0) continue
     if (colony.bases > 0) continue
     if (state.fleets.some((fleet) => fleet.starId === colony.starId && fleet.ownerId === colony.ownerId && combatShips(fleet.ships) > 0)) continue
-    if (inboundTransports(state, empire.id, colony.starId)) continue
     const needed = invasionTroops(state, empire.id, colony.ownerId, colony.pop)
-    let best: Colony | null = null
-    let bestDist = Infinity
-    for (const source of sources) {
-      if (used.has(source.starId)) continue
-      const from = starById(state, source.starId)
-      if (!from) continue
-      const d = dist(from, star)
-      if (d < bestDist && nearestColonyDistance(state, empire.id, star) <= fuelRange(empire) + 0.05) {
-        bestDist = d
-        best = source
+    const already = inboundTroopCount(state, empire.id, colony.starId)
+    if (already >= needed) continue
+    let remaining = needed - already
+    const ranked = sources
+      .filter((source) => !used.has(source.starId))
+      .map((source) => {
+        const from = starById(state, source.starId)
+        return { source, dist: from ? dist(from, star) : Infinity }
+      })
+      .filter((item) => item.dist <= fuelRange(empire) + 3.05)
+      .sort((a, b) => a.dist - b.dist)
+    for (const item of ranked) {
+      if (remaining <= 0) break
+      const available = Math.max(0, item.source.pop - 1)
+      if (available <= 0) continue
+      const send = Math.min(available, remaining)
+      if (launchTransports(state, empire.id, item.source.starId, colony.starId, send)) {
+        used.add(item.source.starId)
+        remaining -= send
       }
     }
-    if (!best) continue
-    const sized = Math.min(Math.floor(best.pop / 2), Math.max(needed, 1))
-    if (launchTransports(state, empire.id, best.starId, colony.starId, sized)) used.add(best.starId)
   }
 }
 
@@ -578,6 +636,7 @@ export function moveAiShips(state: GameState, empire: Empire): void {
   sendIdle(state, empire, fronts)
   sendEnemyTransports(state, empire)
   sendOwnTransports(state, empire)
+  pruneStrandedTransports(state, empire)
   state.rngState = rng.state
 }
 

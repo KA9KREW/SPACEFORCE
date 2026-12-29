@@ -378,6 +378,8 @@ export function deserializeGame(raw: string): GameState | null {
     }
     for (const empire of parsed.empires ?? []) {
       empire.intel ??= {}
+      empire.aiDesignCountdown ??= 12
+      empire.aiSliderCountdown ??= 8
       grantStartingTechs(empire)
     }
     if (parsed.pendingTech && STARTING_TECH_IDS.includes(parsed.pendingTech.id)) {
