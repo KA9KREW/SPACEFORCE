@@ -105,6 +105,7 @@ export function BombardCinema({
     const drawShip = (x: number, y: number, color: string) => {
       ctx.save()
       ctx.translate(x, y)
+      ctx.rotate(Math.PI / 2)
       ctx.fillStyle = '#24344f'
       ctx.fillRect(-28, 2, 22, 5)
       ctx.fillRect(4, 2, 18, 5)
@@ -160,7 +161,6 @@ export function BombardCinema({
         canvas.width = width
         canvas.height = height
       }
-      const t = (now - started) / 1000
       ctx.fillStyle = '#050814'
       ctx.fillRect(0, 0, width, height)
       for (let i = 0; i < 80; i += 1) {
@@ -194,9 +194,9 @@ export function BombardCinema({
       ctx.stroke()
 
       const shipColor = attacker?.color ?? '#6ec8ff'
-      drawShip(width * 0.28, height * 0.16 + Math.sin(t * 1.4) * 3, shipColor)
-      drawShip(width * 0.5, height * 0.12 + Math.cos(t * 1.2) * 3, shipColor)
-      drawShip(width * 0.72, height * 0.17 + Math.sin(t * 1.1) * 3, shipColor)
+      drawShip(width * 0.28, height * 0.16, shipColor)
+      drawShip(width * 0.5, height * 0.12, shipColor)
+      drawShip(width * 0.72, height * 0.17, shipColor)
 
       if (report) {
         for (const bomb of bombs) {

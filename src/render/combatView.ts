@@ -217,9 +217,17 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
   }
 
   const faceFor = (stackX: number, ownerId: string) => {
-    if (!battle || !game) return stackX <= 4 ? 0 : Math.PI
-    const leftSide = ownerId === game.playerId || stackX <= 4
-    return leftSide ? Math.PI : 0
+    const leftSide = game ? ownerId === game.playerId || stackX <= 4 : stackX <= 4
+    return leftSide ? 0 : Math.PI
+  }
+
+  const lockShipPose = (mesh: THREE.Object3D, facing: number) => {
+    mesh.rotation.order = 'YXZ'
+    mesh.rotation.y = facing
+    mesh.rotation.x = -0.42
+    mesh.rotation.z = 0
+    mesh.userData.facing = facing
+    mesh.userData.lockedFacing = facing
   }
 
   const rebuildMissiles = () => {
@@ -328,12 +336,9 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
         mesh.scale.multiplyScalar(stack.hull === 'large' || stack.hull === 'huge' ? 1.28 : 1.42)
         const previous = lastPos.get(stack.id)
         mesh.position.copy(previous ?? dest)
-        mesh.rotation.order = 'YXZ'
-        mesh.rotation.y = faceFor(stack.x, stack.ownerId)
-        mesh.rotation.x = -0.42
         mesh.userData.stackId = stack.id
         mesh.userData.target = dest
-        mesh.userData.facing = mesh.rotation.y
+        lockShipPose(mesh, faceFor(stack.x, stack.ownerId))
         if (stack.id === selectedId || stack.id === battle?.activeId) {
           const ring = new THREE.Mesh(
             new THREE.TorusGeometry(0.42, 0.02, 8, 28),
@@ -358,14 +363,26 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
     tickNebula(nebula, now)
     ships.traverse((obj) => {
       if (obj.userData.planet) tickAaaPlanet(obj as THREE.Group, dt)
+    })
+    for (const obj of ships.children) {
       const target = obj.userData.target as THREE.Vector3 | undefined
       if (target) obj.position.lerp(target, 1 - Math.exp(-dt * 6))
-      if (typeof obj.userData.facing === 'number') {
-        obj.rotation.order = 'YXZ'
-        obj.rotation.y = obj.userData.facing as number
-        obj.rotation.x = -0.42
+      if (typeof obj.userData.lockedFacing !== 'number') continue
+      const locked = obj.userData.lockedFacing as number
+      let facing = locked
+      if (target) {
+        const dx = target.x - obj.position.x
+        const dz = target.z - obj.position.z
+        if (dx * dx + dz * dz > 0.0008) facing = Math.atan2(-dz, dx)
       }
-    })
+      const current = obj.rotation.y
+      const delta = Math.atan2(Math.sin(facing - current), Math.cos(facing - current))
+      obj.rotation.order = 'YXZ'
+      obj.rotation.y = current + delta * (1 - Math.exp(-dt * 10))
+      obj.rotation.x = -0.42
+      obj.rotation.z = 0
+      obj.userData.facing = obj.rotation.y
+    }
     missiles.traverse((obj) => {
       const target = obj.userData.target as THREE.Vector3 | undefined
       if (target) obj.position.lerp(target, 1 - Math.exp(-dt * 8))
