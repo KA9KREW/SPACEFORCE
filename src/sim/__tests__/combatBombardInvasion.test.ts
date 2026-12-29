@@ -74,7 +74,7 @@ describe('MOO1 bombing math', () => {
     expect(lost.factoriesLost).toBeLessThanOrEqual(60)
   })
 
-  it('applies tactical bomb damage to the colony and leaves missile bases untouched', () => {
+  it('lets tactical bombs damage missile bases and still kill population and factories', () => {
     const state = game(13)
     const colony = foeColony(state)
     colony.bases = 4
@@ -102,7 +102,7 @@ describe('MOO1 bombing math', () => {
       attacker.weapons = [{ id: 'nuclear-bomb', count: 8, heavy: false, ammo: 80 }]
       fireAt(state, attacker.id, planet.id)
     }
-    expect(colony.bases).toBe(basesBefore)
+    expect(colony.bases).toBeLessThan(basesBefore)
     expect(colony.pop).toBeLessThan(50)
     expect(colony.factories).toBeLessThan(40)
   })

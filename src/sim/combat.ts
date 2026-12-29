@@ -434,16 +434,15 @@ function hurt(
     return
   }
   const bomb = kind === 'bomb' || kind === 'bio'
-  if (target.designId === 'base' && bomb) return
-  if (target.designId === 'planet') {
-    if (!bomb) {
-      const bases = battle.stacks.find((stack) => stack.id === 'bases')
-      if (bases && stackCount(bases) > 0) {
-        const killed = applyHits(bases, damage, stream)
-        const colony = colonyAt(state, battle.starId)
-        if (colony) colony.bases = stackCount(bases)
-        if (killed > 0) battle.fx.push({ kind: 'explode', fromX: bases.x, fromY: bases.y, toX: bases.x, toY: bases.y, hit: true })
-      }
+  if (target.designId === 'planet' || (target.designId === 'base' && bomb)) {
+    const bases = battle.stacks.find((stack) => stack.id === 'bases')
+    if (bases && stackCount(bases) > 0) {
+      const killed = applyHits(bases, damage, stream)
+      const colony = colonyAt(state, battle.starId)
+      if (colony) colony.bases = stackCount(bases)
+      if (killed > 0) battle.fx.push({ kind: 'explode', fromX: bases.x, fromY: bases.y, toX: bases.x, toY: bases.y, hit: true })
+    } else if (target.designId === 'base') {
+      applyHits(target, damage, stream)
     }
     applyColonyBombDamage(state, battle, damage, bomb)
     return
@@ -474,7 +473,7 @@ export function fireAt(state: GameState, stackId: string, targetId: string): voi
     const range = weaponRange(stack, mount.id, mount.heavy) + (stack.weapons && stack.designId !== 'base' ? 0 : 0)
     const baseRange = stack.designId === 'base' && (def.kind === 'missile' || def.kind === 'torpedo') ? range * 2 : range
     if (dist > baseRange) continue
-    if ((def.kind === 'bomb' || def.kind === 'bio') && target.designId !== 'planet') continue
+    if ((def.kind === 'bomb' || def.kind === 'bio') && target.designId !== 'planet' && target.designId !== 'base') continue
     const shots = def.shots * mount.count * def.volley
     for (let shot = 0; shot < shots; shot += 1) {
       if (def.ammo > 0) {

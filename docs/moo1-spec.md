@@ -275,7 +275,7 @@ Rules follow Chapters 7–10 of the Official Strategy Guide. SpaceForce names ma
 - Six design slots. Hull space grows 2% per construction level. Miniaturization follows Table 10-2.
 - Tactical grid is 10×8. Initiative is maneuver + battle computer + 3 for a scanner. Beam hit chance uses the equal-level 50% table. Missile hit chance is clamp(5, 100, 50 + (attack − defense + tier) × 10).
 - Shields subtract from each hit. Stack spillover applies only to streaming beams. Retreat returns ships to the nearest friendly colony.
-- Bombardment fires 10 beam volleys and full missile and bomb racks. Orbital bombing converts damage with 1oom pop HP 200 and factory HP 50 (±20% roll) and never damages missile bases. Tactical bombs use the same HP pools; ship weapons that hit the planet destroy bases. Transports land the turn they arrive; bases and defending ships shoot them down first.
+- Bombardment fires 10 beam volleys and full missile and bomb racks. Orbital bombing converts damage with 1oom pop HP 200 and factory HP 50 (±20% roll) and never damages missile bases. In tactical combat, any planet-targeted weapon can destroy bases; leftover bases halve colony damage. Transports land the turn they arrive; bases and defending ships shoot them down first.
 - Ground combat force is race bonus + armor tier×5 + best battle suit + personal shield tier×10 + hand weapon. Battle suits do not stack; Powered Armor replaces earlier suits. The defender has a +5 edge. Each round both sides roll 1..100 plus force; the lower roll loses one troop. Each captured factory has a 2% salvage chance, capped at six techs.
 
 ## Milestone 3 — diplomacy, spies, council, Aethelgard
