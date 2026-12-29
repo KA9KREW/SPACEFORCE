@@ -94,13 +94,15 @@ button { cursor: pointer; }
 .row, .menu-actions, .banner-row { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
 .stack { display: grid; gap: 0.45rem; }
 
-.menu-screen, .setup-screen { position: relative; }
+.menu-screen, .setup-screen { position: relative; height: 100%; overflow: auto; }
 .menu-screen .galaxy-stage { position: absolute; inset: 0; }
 .menu-card, .setup-card {
   position: relative;
   z-index: 2;
-  margin: 6vh auto;
+  margin: 0.6rem auto;
   width: min(920px, calc(100% - 1.5rem));
+  max-height: calc(100% - 1.2rem);
+  overflow: auto;
   background: rgba(8, 12, 24, 0.88);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -126,6 +128,7 @@ button { cursor: pointer; }
 .race-card-portrait {
   width: 100%;
   aspect-ratio: 1;
+  max-height: 108px;
   object-fit: cover;
   object-position: top center;
   border-radius: 4px;
