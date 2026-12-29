@@ -128,7 +128,7 @@ button { cursor: pointer; }
 .swatch { width: 1.3rem; height: 1.3rem; border-radius: 50%; border: 2px solid transparent; display: inline-block; }
 .swatch.on { border-color: #fff; }
 
-.play-screen { display: grid; grid-template-rows: 1fr auto auto; height: 100%; }
+.play-screen { display: grid; grid-template-rows: 1fr auto auto; height: 100%; position: relative; }
 .play-main { display: grid; grid-template-columns: 1fr minmax(300px, 360px); min-height: 0; }
 .galaxy-stage { position: relative; min-width: 0; min-height: 0; height: 100%; }
 .galaxy-canvas { width: 100%; height: 100%; display: block; }
@@ -139,7 +139,9 @@ button { cursor: pointer; }
   background: var(--panel);
   border-left: 1px solid var(--line);
   padding: 0.5rem;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   min-height: 0;
 }
 .colony-panel, .fleet-panel, .star-info {
@@ -151,9 +153,26 @@ button { cursor: pointer; }
   width: 100%;
   min-height: 0;
 }
-.colony-panel, .star-info { overflow: hidden; }
+.colony-panel, .star-info {
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  min-height: 0;
+}
 .colony-panel > :not(.planet-showcase),
 .star-info > :not(.planet-showcase) { flex-shrink: 0; }
+.colony-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.28rem;
+  align-items: start;
+}
+.colony-head h3 { margin: 0; }
+.colony-close {
+  min-width: 32px;
+  padding: 0.2rem 0.42rem;
+  font-weight: 700;
+}
 .fleet-panel { overflow: hidden; }
 .fleet-panel > :not(.fleet-deploy-preview) { flex-shrink: 0; }
 .planet-head {
@@ -202,7 +221,99 @@ button { cursor: pointer; }
   border-radius: 8px;
   overflow: hidden;
   background: #02050d;
+  padding: 0;
+  width: 100%;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+.planet-showcase:hover { border-color: #9fd4ff; }
+.planets-row-actions { display: flex; gap: 0.22rem; white-space: nowrap; }
+.planets-row-actions .btn { padding: 0.12rem 0.38rem; min-height: 24px; font-size: 0.78rem; }
+.data-table tbody tr { cursor: pointer; }
+.planet-view {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #070d18;
+  overflow: hidden;
+}
+.planet-view-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  background: #0b1220;
+}
+.planet-view-cycle { display: flex; gap: 0.25rem; }
+.planet-view-cycle .btn { min-width: 34px; padding: 0.2rem 0.45rem; font-size: 1.05rem; }
+.planet-view-title { min-width: 0; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.planet-view-title h2 { margin: 0; font-size: 1.12rem; }
+.planet-view-actions { display: flex; gap: 0.3rem; }
+.planet-view-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+.planet-view-hero {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #02050d;
+  border-right: 1px solid var(--line);
+}
+.planet-hero-canvas { width: 100%; height: 100%; display: block; background: #02050d; touch-action: none; }
+.planet-view-badges {
+  position: absolute;
+  left: 0.45rem;
+  bottom: 0.45rem;
+  display: grid;
+  gap: 0.16rem;
+  pointer-events: none;
+}
+.planet-view-badges span {
+  padding: 0.12rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(4, 10, 20, 0.72);
+  border: 1px solid #3d5a86;
+  font-size: 0.78rem;
+  color: #d7e6ff;
+}
+.planet-view-side {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0.5rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+.planet-view-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.22rem;
+}
+.planet-view-stats span {
+  background: #0c1424;
+  border: 1px solid #243552;
+  border-radius: 4px;
+  padding: 0.18rem 0.32rem;
+  font-size: 0.86rem;
+}
+.planet-scout-card {
+  display: grid;
+  gap: 0.28rem;
+  background: #0c1424;
+  border: 1px solid #243552;
+  border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+}
+.planet-scout-card p { margin: 0; }
 .planet-showcase-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #02050d; }
 .planet-showcase-readout {
   position: absolute;
@@ -511,10 +622,41 @@ button { cursor: pointer; }
   .env-badge { font-size: 0.64rem; padding: 0.02rem 0.28rem; }
   .colony-stats { font-size: 0.62rem; gap: 0.08rem; }
   .colony-stats span { padding: 0.02rem 0.08rem; }
-  .planet-showcase { flex: 1 1 56px; min-height: 52px; max-height: 78px; }
+  .planet-showcase { flex: 0 0 108px; min-height: 108px; max-height: none; }
+  .colony-head { position: sticky; top: 0; z-index: 2; background: var(--panel); padding-bottom: 0.12rem; }
   .planet-showcase-readout { font-size: 0.52rem; padding: 0.1rem 0.22rem; top: 0.16rem; right: 0.16rem; max-width: 62%; }
   .planet-showcase-readout b { font-size: 0.56rem; }
-  .side-panel { padding: 0.22rem 0.28rem; overflow: hidden; }
+  .side-panel {
+    padding: 0.22rem 0.28rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    min-height: 0;
+  }
+  .colony-panel, .star-info {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+  .colony-head { gap: 0.16rem; }
+  .colony-close { min-width: 28px; min-height: 28px; padding: 0.08rem 0.32rem; }
+  .planet-view-top { padding: 0.16rem 0.28rem; gap: 0.22rem; }
+  .planet-view-title h2 { font-size: 0.86rem; }
+  .planet-view-cycle .btn { min-width: 28px; min-height: 26px; padding: 0.04rem 0.28rem; }
+  .planet-view-actions .btn { min-height: 26px; padding: 0.06rem 0.32rem; font-size: 0.72rem; }
+  .planet-view-side { padding: 0.22rem 0.28rem; gap: 0.12rem; }
+  .planet-view-stats { gap: 0.1rem; }
+  .planet-view-stats span { font-size: 0.64rem; padding: 0.06rem 0.16rem; }
+  .planet-view-side .slider-row { grid-template-columns: 22px 24px minmax(0, 1fr) 42px; font-size: 0.68rem; }
+  .planet-view-side .slider-row input { height: 14px; }
+  .planet-view-side .lock { min-width: 22px; min-height: 22px; }
+  .planet-view-side .build-row { font-size: 0.7rem; }
+  .planet-view-side .btn { min-height: 22px; padding: 0.06rem 0.28rem; font-size: 0.7rem; }
+  .planet-view-side .audio-row { font-size: 0.62rem; gap: 0.04rem; }
+  .planet-view-side .audio-row input { height: 14px; }
+  .planet-view-badges span { font-size: 0.58rem; padding: 0.04rem 0.28rem; }
+  .planet-scout-card { padding: 0.28rem 0.35rem; font-size: 0.72rem; gap: 0.12rem; }
+  .planets-row-actions .btn { min-height: 20px; font-size: 0.64rem; padding: 0.04rem 0.22rem; }
   .tech-known { display: none; }
   .report-row { grid-template-columns: 62px 1fr 1fr; font-size: 0.68rem; }
   .colony-panel, .fleet-panel, .star-info { gap: 0.1rem; }
