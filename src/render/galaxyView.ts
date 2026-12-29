@@ -249,7 +249,7 @@ export function createGalaxyView(
       }
       const transport = isTroopTransport(fleet)
       const marker = new THREE.Mesh(
-        new THREE.SphereGeometry(transport ? 0.78 : 0.55, 8, 8),
+        new THREE.SphereGeometry(0.55, 8, 8),
         new THREE.MeshBasicMaterial({ visible: false }),
       )
       marker.userData.fleetId = fleet.id
@@ -257,12 +257,12 @@ export function createGalaxyView(
       group.add(marker)
       fleetPicks.push(marker)
       if (transport) {
-        const fallback = proceduralTransport(empire.color, 1.45)
+        const fallback = proceduralTransport(empire.color, 0.55)
         fallback.userData.flagship = true
         group.add(fallback)
         void loadTroopTransportMesh(empire.color).then((mesh) => {
           if (token !== current) return
-          mesh.scale.multiplyScalar(2.15)
+          mesh.scale.multiplyScalar(0.82)
           brightenShipMaterials(mesh, 1.5)
           mesh.userData.flagship = true
           const previous = group.children.find((child) => child.userData.flagship)
@@ -289,11 +289,11 @@ export function createGalaxyView(
       glow.position.set(-0.55, 0, 0)
       group.add(glow)
       const trail = new THREE.Mesh(
-        transport ? new THREE.BoxGeometry(0.42, 0.08, 0.16) : new THREE.ConeGeometry(0.08, 0.55, 8),
+        transport ? new THREE.BoxGeometry(0.16, 0.03, 0.06) : new THREE.ConeGeometry(0.08, 0.55, 8),
         new THREE.MeshBasicMaterial({ color: empire.color, transparent: true, opacity: 0.55 }),
       )
       if (!transport) trail.rotation.z = Math.PI / 2
-      trail.position.set(transport ? -0.78 : -0.62, 0, 0)
+      trail.position.set(transport ? -0.32 : -0.62, 0, 0)
       trail.userData.engineTrail = true
       group.add(trail)
       fleetRoot.add(group)
