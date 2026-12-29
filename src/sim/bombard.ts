@@ -8,6 +8,24 @@ import type { BombardReport, GameState } from './types'
 
 export type { BombardReport }
 
+function combatShipsInOrbit(ships: Record<string, number>): number {
+  return Object.entries(ships).reduce((sum, [id, n]) => sum + (id === 'transport' ? 0 : n), 0)
+}
+
+/**
+ * 1oom runs tactical battle before `game_turn_bomb`. Missile bases count as a
+ * defending force, so the orbital bombard prompt is offered only after bases
+ * and defending warships are gone and the attacker still holds orbit.
+ */
+export function canOfferOrbitalBombardment(state: GameState, starId: string, attackerId: string): boolean {
+  const colony = colonyAt(state, starId)
+  if (!colony || colony.ownerId === attackerId) return false
+  if (colony.bases > 0) return false
+  const fleets = state.fleets.filter((fleet) => fleet.starId === starId)
+  if (fleets.some((fleet) => fleet.ownerId === colony.ownerId && combatShipsInOrbit(fleet.ships) > 0)) return false
+  return fleets.some((fleet) => fleet.ownerId === attackerId && combatShipsInOrbit(fleet.ships) > 0)
+}
+
 export function resolveBombardment(state: GameState, starId: string, attackerId: string): BombardReport {
   const colony = colonyAt(state, starId)
   const attacker = empireById(state, attackerId)
@@ -26,6 +44,7 @@ export function resolveBombardment(state: GameState, starId: string, attackerId:
     payloads: [],
   }
   if (!colony || !attacker || colony.ownerId === attackerId) return report
+  if (!canOfferOrbitalBombardment(state, starId, attackerId)) return report
   const defenderId = colony.ownerId
   const defender = empireById(state, defenderId)
   const rng = new Rng(state.rngState)

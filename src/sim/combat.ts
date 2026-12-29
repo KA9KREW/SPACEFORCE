@@ -1,6 +1,7 @@
 import { GUARDIAN_ID, HULL_DEFS, WEAPON_BY_ID, type HullId, type WeaponKind } from '../data'
 import { guardianDefense, guardianStackHp } from './orion'
 import { applyTacticalPlanetDamage, beamHitChance, chebyshev, initiativeOf, missileHitChance, raceCombatBonus, scaledDamage } from './combatMath'
+import { canOfferOrbitalBombardment } from './bombard'
 import { colonyAt, designWarp, empireById, starById } from './query'
 import { awardGuardianSpoils } from './orion'
 import { Rng } from './rng'
@@ -769,10 +770,7 @@ export function finishBattle(state: GameState): void {
     }
   }
   state.fleets = state.fleets.filter((fleet) => fleet.ownerId === GUARDIAN_ID || Object.values(fleet.ships).some((n) => n > 0))
-  const attackerLeft = state.fleets.some((fleet) => fleet.ownerId === battle.attackerId && fleet.starId === battle.starId && combatShips(fleet.ships) > 0)
-  const defenderLeft = state.fleets.some((fleet) => fleet.ownerId === battle.defenderId && fleet.starId === battle.starId && combatShips(fleet.ships) > 0)
-  const basesLeft = colony?.bases ?? 0
-  if (attackerLeft && !defenderLeft && colony && colony.ownerId !== battle.attackerId && basesLeft <= 0) {
+  if (colony && canOfferOrbitalBombardment(state, battle.starId, battle.attackerId)) {
     state.pendingBombard = { starId: battle.starId, attackerId: battle.attackerId }
     if (!state.settledStars.includes(battle.starId)) state.settledStars.push(battle.starId)
   }

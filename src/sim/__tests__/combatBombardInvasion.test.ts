@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   applyCommand,
   applyTacticalPlanetDamage,
+  canOfferOrbitalBombardment,
   colonyAt,
   createBattle,
   createGame,
@@ -183,6 +184,46 @@ describe('transport attrition and landing', () => {
     expect(state.pendingInvasion?.transportsLanded ?? 0).toBeLessThan(24)
     expect(state.pendingInvasion?.transportsLanded ?? 0).toBeGreaterThanOrEqual(0)
     expect(state.fleets.some((fleet) => fleet.ownerId === state.playerId && (fleet.ships.transport ?? 0) > 0 && fleet.starId === colony.starId)).toBe(false)
+  })
+})
+
+describe('orbital bombard prompt', () => {
+  it('does not offer out-of-combat bombardment while missile bases remain', () => {
+    let state = game(31)
+    const colony = foeColony(state)
+    colony.bases = 4
+    const star = state.stars.find((item) => item.id === colony.starId)!
+    const fleet = state.fleets.find((item) => item.ownerId === state.playerId)!
+    fleet.starId = colony.starId
+    fleet.destStarId = null
+    fleet.ships = { fighter: 6 }
+    fleet.x = star.x
+    fleet.y = star.y
+    state.fleets = state.fleets.filter((item) => item.ownerId === state.playerId || item.starId !== colony.starId)
+    expect(canOfferOrbitalBombardment(state, colony.starId, state.playerId)).toBe(false)
+    const blocked = resolveBombardment(state, colony.starId, state.playerId)
+    expect(blocked.hits).toBe(0)
+    expect(colonyAt(state, colony.starId)?.bases).toBe(4)
+    state = applyCommand(state, { type: 'endTurn' })
+    expect(state.pendingBattle).toBeTruthy()
+    expect(state.pendingBombard).toBeNull()
+  })
+
+  it('offers orbital bombardment only after bases are gone and the attacker holds orbit', () => {
+    const state = game(33)
+    const colony = foeColony(state)
+    colony.bases = 0
+    const star = state.stars.find((item) => item.id === colony.starId)!
+    const fleet = state.fleets.find((item) => item.ownerId === state.playerId)!
+    fleet.starId = colony.starId
+    fleet.ships = { fighter: 6 }
+    fleet.x = star.x
+    fleet.y = star.y
+    state.fleets = state.fleets.filter((item) => item.ownerId === state.playerId || item.starId !== colony.starId)
+    expect(canOfferOrbitalBombardment(state, colony.starId, state.playerId)).toBe(true)
+    const next = applyCommand(state, { type: 'endTurn' })
+    expect(next.pendingBombard?.starId).toBe(colony.starId)
+    expect(next.pendingBattle).toBeNull()
   })
 })
 

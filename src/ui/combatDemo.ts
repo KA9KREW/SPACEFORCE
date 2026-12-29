@@ -125,7 +125,7 @@ export function createBombardDemo(): GameState {
   const player = state.empires[0]!
   const foe = state.empires[1]!
   const foeHome = state.colonies.find((colony) => colony.ownerId === foe.id)!
-  foeHome.bases = 3
+  foeHome.bases = 0
   foeHome.pop = 42
   foeHome.factories = 28
   const playerFleet = state.fleets.find((fleet) => fleet.ownerId === state.playerId)!

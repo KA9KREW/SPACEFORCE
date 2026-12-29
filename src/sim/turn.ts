@@ -1,7 +1,7 @@
 import { GUARDIAN_ID } from '../data'
 import { playerColonizeReady, runAi, tryAiColonizeAll } from './ai'
 import { compactCampaign, sanitizeOrphanShips } from './aiScrap'
-import { resolveBombardment } from './bombard'
+import { canOfferOrbitalBombardment, resolveBombardment } from './bombard'
 import { autoResolveBattle, combatShips, createBattle } from './combat'
 import { autoReserveEco, foundColony, resolveColony } from './colony'
 import { defaultColonyName, sanitizeColonyName } from './colonyName'
@@ -163,7 +163,7 @@ function openEncounters(state: GameState): boolean {
         if (hostile && (colony.bases > 0 || fleets.some((fleet) => fleet.ownerId === colony.ownerId && combatShips(fleet.ships) > 0))) {
           attackerId = hostile.ownerId
           defenderId = colony.ownerId
-        } else if (hostile && colony.ownerId !== hostile.ownerId && colony.bases <= 0) {
+        } else if (hostile && canOfferOrbitalBombardment(state, starId, hostile.ownerId)) {
           if (hostile.ownerId === state.playerId) {
             state.pendingBombard = { starId, attackerId: hostile.ownerId }
             state.settledStars.push(starId)
