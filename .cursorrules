@@ -23,7 +23,7 @@ Balance numbers live in `src/data/*`. New rules live in `src/sim/*`. Formulas ar
 
 - Phone/tablet **landscape touch-first**. Target **844×390**: HUD unclipped, galaxy playable, no page-level scroll. Compact layout is `@media (max-width: 960px), (max-height: 520px)` in `src/styles.css`.
 - Fullscreen landscape is the default play mode (`public/manifest.webmanifest`, `src/ui/fullscreen.ts`).
-- PWA: `public/manifest.webmanifest` + `src/ui/InstallPrompt.tsx`. There is no service worker in this repo.
+- PWA: `public/manifest.webmanifest` + `src/ui/InstallPrompt.tsx` + production service worker (`vite-plugin-pwa`, register from `src/main.tsx`).
 - One overlay at a time. Modal backdrop click, OK, and Esc close overlays.
 - Galaxy map: MOO1-clean star readability (labels, selected system, fleet markers). Do not bury stars under chrome.
 - Campaign pacing: MOO1 Control screen, five sliders, Next Turn.

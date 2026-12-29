@@ -104,7 +104,7 @@ Random GNN events wait until turn > 10, then fire on a 12–18 turn cooldown (`s
 
 - Campaign save: `localStorage` key `spaceforce-save-v1`, JSON `GameState`, migrates older saves (`deserializeGame`).
 - Procedural SFX (`src/audio/sfx.ts`) and sequenced music (`src/audio/music.ts`) with separate mute toggles.
-- PWA manifest (fullscreen landscape) + install prompt. No service worker.
+- PWA manifest (fullscreen landscape) + install prompt. Production service worker precaches the campaign for offline play.
 - Blitz 1v1 (`src/sim/blitz.ts`): mirrored galaxy, Draft/Ban, simultaneous turns, timers 45/60/90, empire score.
 - Modes that run **without** a Worker: Daily Seed Solo Ladder (local), Hotseat / AI Blitz, local replays, YouTube Caster demo with Fog-of-War (P1 / P2 / Omniscient).
 - Live ranked / private rooms / spectators need the Cloudflare Worker (`CLOUDFLARE_DEPLOY.md`). Transport is **WebSocket Durable Objects**, not WebRTC. Glicko-2 in `src/sim/glicko2.ts`.
