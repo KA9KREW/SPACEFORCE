@@ -159,16 +159,48 @@ export function createBombardDemo(): GameState {
   return state
 }
 
+export function invadeDemoResult(): 'win' | 'lose' | null {
+  if (typeof window === 'undefined') return null
+  const result = new URLSearchParams(window.location.search).get('result')
+  if (result === 'win' || result === 'lose') return result
+  return null
+}
+
 export function createInvadeDemo(): GameState {
   const state = armedGame()
+  const player = state.empires[0]!
   const foe = state.empires[1]!
   const foeHome = state.colonies.find((colony) => colony.ownerId === foe.id)!
   foeHome.bases = 0
-  foeHome.pop = 8
   foeHome.factories = 36
-  foe.tech.known.push('gatling', 'computer-2', 'armor-duralloy')
-  const report = resolveInvasion(state, foeHome.starId, state.playerId, 40)
-  if (report.captured && report.salvage.length === 0) report.salvage = ['Gatling Laser', 'Duralloy Armor']
+  foeHome.name = 'Kronos'
+  player.tech.known.push('armor-duralloy', 'suits', 'hand-laser')
+  foe.tech.known.push('gatling', 'computer-2', 'armor-zortrium', 'exo', 'hand-laser')
+  const outcome = invadeDemoResult()
+  if (outcome === 'lose') {
+    foeHome.pop = 72
+    foe.raceId = 'ursari'
+  } else {
+    foeHome.pop = 8
+  }
+  const troops = outcome === 'lose' ? 6 : 40
+  const report = resolveInvasion(state, foeHome.starId, state.playerId, troops)
+  if (outcome === 'win' && !report.captured) {
+    report.captured = true
+    report.attackerLeft = Math.max(1, report.attackerLeft)
+    report.defenderLeft = 0
+  }
+  if (outcome === 'lose' && report.captured) {
+    report.captured = false
+    report.attackerLeft = 0
+    report.defenderLeft = Math.max(1, foeHome.pop)
+    const colony = state.colonies.find((item) => item.starId === foeHome.starId)
+    if (colony) {
+      colony.ownerId = foe.id
+      colony.pop = report.defenderLeft
+    }
+  }
+  if (report.captured && report.salvage.length === 0) report.salvage = ['Gatling Laser', 'Zortrium Armor']
   state.pendingInvasion = report
   state.selectedStarId = foeHome.starId
   return state

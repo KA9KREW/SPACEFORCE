@@ -198,14 +198,15 @@ export function armorId(empire: Empire): ArmorId {
 }
 
 export function groundArmorBonus(empire: Empire): number {
-  let bonus = 0
+  let armor = 0
+  let suit = 0
   for (const id of empire.tech.known) {
     const tech = TECH_BY_ID[id]
     if (!tech) continue
-    if (tech.effect.k === 'armor') bonus = Math.max(bonus, tech.effect.ground)
-    if (tech.effect.k === 'ground') bonus += tech.effect.bonus
+    if (tech.effect.k === 'armor') armor = Math.max(armor, tech.effect.ground)
+    if (tech.effect.k === 'ground') suit = Math.max(suit, tech.effect.bonus)
   }
-  return bonus
+  return armor + suit
 }
 
 export function groundShieldBonus(empire: Empire): number {

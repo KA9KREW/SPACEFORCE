@@ -1,13 +1,124 @@
-import { TECH_BY_ID } from '../data'
+import { TECH_BY_ID, type ArmorId } from '../data'
 import { colonyAt, empireById, raceOf } from './query'
 import { Rng } from './rng'
-import { groundArmorBonus, groundShieldBonus, handWeaponBonus } from './techEffects'
-import type { GameState, InvasionReport } from './types'
+import { armorId, groundShieldBonus, handWeaponBonus } from './techEffects'
+import type { Empire, GameState, InvasionReport } from './types'
 
-export function groundBonus(state: GameState, empireId: string): number {
+/** MOO1 defender edge. Applied to the colony holder, never the invader. */
+export const DEFENDER_GROUND_BONUS = 5
+export const TECH_CAPTURE_CHANCE = 0.02
+export const TECH_CAPTURE_CAP = 6
+
+const ARMOR_COMBAT_NAME: Record<ArmorId, string> = {
+  titanium: 'Titanium',
+  duralloy: 'Duralloy',
+  zortrium: 'Zortrium',
+  andrium: 'Andrium',
+  tritanium: 'Tritanium',
+  adamantium: 'Adamantium',
+  neutronium: 'Neutronium',
+}
+
+export type GroundForceParts = {
+  race: number
+  armor: number
+  suit: number
+  shield: number
+  weapon: number
+  defender: number
+  total: number
+}
+
+function bestArmorGround(empire: Empire): number {
+  let bonus = 0
+  for (const id of empire.tech.known) {
+    const tech = TECH_BY_ID[id]
+    if (tech?.effect.k === 'armor') bonus = Math.max(bonus, tech.effect.ground)
+  }
+  return bonus
+}
+
+function bestSuit(empire: Empire): { bonus: number; name: string | null } {
+  let bonus = 0
+  let name: string | null = null
+  for (const id of empire.tech.known) {
+    const tech = TECH_BY_ID[id]
+    if (tech?.effect.k !== 'ground') continue
+    if (tech.effect.bonus >= bonus) {
+      bonus = tech.effect.bonus
+      name = tech.moo1
+    }
+  }
+  return { bonus, name }
+}
+
+function bestNamed(
+  empire: Empire,
+  kind: 'gshield' | 'hand',
+): { bonus: number; name: string | null } {
+  let bonus = 0
+  let name: string | null = null
+  for (const id of empire.tech.known) {
+    const tech = TECH_BY_ID[id]
+    if (!tech) continue
+    if (kind === 'gshield' && tech.effect.k === 'gshield' && tech.effect.bonus >= bonus) {
+      bonus = tech.effect.bonus
+      name = tech.moo1
+    }
+    if (kind === 'hand' && tech.effect.k === 'hand' && tech.effect.bonus >= bonus) {
+      bonus = tech.effect.bonus
+      name = tech.moo1
+    }
+  }
+  return { bonus, name }
+}
+
+/** Best battle-suit bonus only. Later suits replace earlier ones; they do not stack. */
+export function groundSuitBonus(empire: Empire): number {
+  return bestSuit(empire).bonus
+}
+
+/**
+ * MOO1 ground force:
+ * armor tier×5 + best battle suit + personal shield tier×10 + hand weapon + race bonus
+ * (+5 when this side is defending).
+ */
+export function groundForceParts(state: GameState, empireId: string, defending: boolean): GroundForceParts {
   const empire = empireById(state, empireId)
-  if (!empire) return 0
-  return raceOf(empire).groundCombat + groundArmorBonus(empire) + handWeaponBonus(empire) + groundShieldBonus(empire)
+  if (!empire) {
+    return { race: 0, armor: 0, suit: 0, shield: 0, weapon: 0, defender: defending ? DEFENDER_GROUND_BONUS : 0, total: defending ? DEFENDER_GROUND_BONUS : 0 }
+  }
+  const race = raceOf(empire).groundCombat
+  const armor = bestArmorGround(empire)
+  const suit = bestSuit(empire).bonus
+  const shield = groundShieldBonus(empire)
+  const weapon = handWeaponBonus(empire)
+  const defender = defending ? DEFENDER_GROUND_BONUS : 0
+  return {
+    race,
+    armor,
+    suit,
+    shield,
+    weapon,
+    defender,
+    total: race + armor + suit + shield + weapon + defender,
+  }
+}
+
+export function groundBonus(state: GameState, empireId: string, defending = false): number {
+  return groundForceParts(state, empireId, defending).total
+}
+
+/** Up to three MOO1 equipment lines: armor/suit, personal shield, hand weapon. */
+export function groundEquipmentLines(empire: Empire): string[] {
+  const armor = ARMOR_COMBAT_NAME[armorId(empire)]
+  const suit = bestSuit(empire)
+  const shield = bestNamed(empire, 'gshield')
+  const weapon = bestNamed(empire, 'hand')
+  const lines = [suit.name ? `${armor} ${suit.name}` : `${armor} Combat Armor`]
+  if (shield.name) lines.push(shield.name)
+  if (weapon.name) lines.push(weapon.name)
+  return lines.slice(0, 3)
 }
 
 export function fightGround(
@@ -20,11 +131,12 @@ export function fightGround(
   let att = Math.max(0, Math.floor(attackerTroops))
   let def = Math.max(0, Math.floor(defenderTroops))
   const rounds: InvasionReport['rounds'] = []
+  const limit = att + def + 2
   let guard = 0
-  while (att > 0 && def > 0 && guard < 80) {
+  while (att > 0 && def > 0 && guard < limit) {
     guard += 1
     const a = rng.int(1, 100) + attackerBonus
-    const d = rng.int(1, 100) + defenderBonus + 15
+    const d = rng.int(1, 100) + defenderBonus
     const attackerLost = a <= d
     if (attackerLost) att -= 1
     else def -= 1
@@ -37,23 +149,39 @@ export function resolveInvasion(state: GameState, starId: string, attackerId: st
   const colony = colonyAt(state, starId)
   const rng = new Rng(state.rngState)
   const defenderId = colony?.ownerId ?? attackerId
+  const attackerEmpire = empireById(state, attackerId)
+  const defenderEmpire = empireById(state, defenderId)
+  const sent = Math.max(0, Math.floor(troops))
   const report: InvasionReport = {
     starId,
     attackerId,
     defenderId,
-    attackerTroops: troops,
+    attackerTroops: sent,
     defenderTroops: colony?.pop ?? 0,
-    attackerLeft: troops,
+    attackerLeft: sent,
     defenderLeft: colony?.pop ?? 0,
     captured: false,
     salvage: [],
     rounds: [],
+    transportsSent: sent,
+    transportsLanded: sent,
+    factories: colony?.factories ?? 0,
+    attackerGear: attackerEmpire ? groundEquipmentLines(attackerEmpire) : ['Titanium Combat Armor'],
+    defenderGear: defenderEmpire ? groundEquipmentLines(defenderEmpire) : ['Titanium Combat Armor'],
+    attackerForce: groundBonus(state, attackerId, false),
+    defenderForce: groundBonus(state, defenderId, true),
   }
-  if (!colony || colony.ownerId === attackerId || troops <= 0) {
+  if (!colony || colony.ownerId === attackerId || sent <= 0) {
     state.rngState = rng.state
     return report
   }
-  const fought = fightGround(troops, colony.pop, groundBonus(state, attackerId), groundBonus(state, defenderId), rng)
+  const fought = fightGround(
+    sent,
+    colony.pop,
+    report.attackerForce ?? 0,
+    report.defenderForce ?? DEFENDER_GROUND_BONUS,
+    rng,
+  )
   report.attackerLeft = fought.attackerLeft
   report.defenderLeft = fought.defenderLeft
   report.rounds = fought.rounds
@@ -64,8 +192,8 @@ export function resolveInvasion(state: GameState, starId: string, attackerId: st
     const defender = empireById(state, defenderId)
     if (attacker && defender) {
       let stolen = 0
-      for (let i = 0; i < colony.factories && stolen < 6; i += 1) {
-        if (!rng.chance(0.02)) continue
+      for (let i = 0; i < colony.factories && stolen < TECH_CAPTURE_CAP; i += 1) {
+        if (!rng.chance(TECH_CAPTURE_CHANCE)) continue
         const pool = defender.tech.known.filter((id) => !attacker.tech.known.includes(id) && TECH_BY_ID[id])
         if (pool.length === 0) break
         const pick = pool[rng.int(0, pool.length - 1)]!

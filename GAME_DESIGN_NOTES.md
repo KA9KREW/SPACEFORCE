@@ -120,6 +120,9 @@ Client query parsing lives only in `src/ui/assaultCinemaModel.ts`. Append to the
 | `?cinema=1` | Same as bombard |
 | `?cinema=invade` | Ground invasion cinema demo |
 | `?cinema=invasion` | Same as invade |
+| `?demo=invasion` | Ground invasion cinema demo |
+| `?demo=invasion&result=win` | Invasion demo forced to an attacker capture |
+| `?demo=invasion&result=lose` | Invasion demo forced to a defender hold |
 | `?cinema=stellar` | Stellar Converter cinema demo |
 
 No other client `?` flags exist on `main`. Worker sockets use their own query keys (`day`, `role`, `playerId`, …) and are not game demo flags.

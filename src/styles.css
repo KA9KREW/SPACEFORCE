@@ -1189,7 +1189,113 @@ button { cursor: pointer; }
   from { opacity: 0; }
   to { opacity: 1; }
 }
+.invasion-cinema {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  overflow: hidden;
+  background: #07060a;
+  touch-action: none;
+}
+.invasion-troops {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 2;
+}
+.invasion-caption {
+  position: absolute;
+  top: 0.42rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 46rem);
+  text-align: center;
+  color: #f4f1ea;
+  font-size: clamp(0.78rem, 2.3vw, 1.12rem);
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 0 #120c08, 0 0 10px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  z-index: 3;
+}
+.invasion-caption p { margin: 0; }
+.invasion-labels {
+  position: absolute;
+  left: 0.45rem;
+  right: 0.45rem;
+  bottom: 0.38rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  pointer-events: none;
+  z-index: 3;
+}
+.invasion-side {
+  display: grid;
+  gap: 0.08rem;
+  min-width: 0;
+  max-width: 46%;
+  color: #f7f4ee;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  text-shadow: 0 1px 0 #120c08, 0 0 8px rgba(0, 0, 0, 0.9);
+}
+.invasion-side.right { text-align: right; justify-items: end; }
+.invasion-side b { font-size: 0.86rem; font-weight: 700; }
+.invasion-side i {
+  display: block;
+  width: min(11.5rem, 100%);
+  height: 3px;
+  background: #0a0a0c;
+  box-shadow: 0 1px 0 #d8d2c4;
+}
+.invasion-side span { font-size: 0.75rem; }
+.invasion-salvage {
+  position: absolute;
+  left: 50%;
+  bottom: 3.4rem;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+}
+.invasion-salvage .salvage-card { width: 56px; height: 66px; }
+.invasion-summary {
+  display: grid;
+  place-items: center;
+  background: rgba(5, 8, 16, 0.82);
+}
+.invasion-summary-card {
+  display: grid;
+  gap: 0.35rem;
+  min-width: min(22rem, 88vw);
+  padding: 0.7rem 0.85rem;
+  background: #10182a;
+  border: 1px solid #6a84b0;
+  border-radius: 8px;
+  color: #f4f1ea;
+  font-size: 0.9rem;
+  text-align: center;
+}
+.invasion-summary-card p { margin: 0; }
+.invasion-cinema .colony-landing-skip {
+  z-index: 5;
+  top: 0.42rem;
+  right: 0.45rem;
+  bottom: auto;
+}
+
 @media (max-width: 960px), (max-height: 520px) {
+  .invasion-caption { top: 0.22rem; font-size: 0.78rem; }
+  .invasion-labels { bottom: 0.22rem; left: 0.28rem; right: 0.28rem; }
+  .invasion-side { font-size: 0.75rem; }
+  .invasion-side b { font-size: 0.78rem; }
+  .invasion-side span { font-size: 0.75rem; }
+  .invasion-salvage { bottom: 2.8rem; }
+  .invasion-salvage .salvage-card { width: 44px; height: 52px; }
+  .invasion-cinema .colony-landing-skip { top: 0.22rem; right: 0.28rem; }
   .colony-landing-caption { top: 0.28rem; font-size: 0.78rem; }
   .colony-landing-explorer { height: 46px; bottom: 6%; }
   .colony-landing-flag { left: 36%; bottom: 7%; height: 28px; }

@@ -1,24 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
-import { ASSETS } from '../data'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { RACE_BY_ID } from '../data'
+import { playInvasionSting, playSfx, stopInvasionSting, unlockAudio } from '../audio/sfx'
+import { createLandingView, type LandingViewHandle } from '../render/landingView'
 import { colonyAt, empireById, starById, type GameState, type InvasionReport } from '../sim'
+import { landingBackdropPath, marineSpritePath, racePlural } from './colonyBackdrop'
 import { raceEventCard } from './eventCards'
+import {
+  COMBAT_PAUSE_MS,
+  invasionCaptionLines,
+  invasionResultLines,
+  invasionRoundMs,
+  troopSlot,
+} from './invasionLayout'
+import { demoKindFromUrl } from './combatDemo'
+import { isInvasionSceneEnabled } from './invasionSceneSettings'
 import { publicUrl } from './publicUrl'
 
-const MARINE_BY_RACE: Record<string, string> = {
-  aetheri: 'assets/armies/aetheri-marine.webp',
-  terran: 'assets/armies/terran-marine.webp',
-  ferrum: 'assets/armies/ferrum-marine.webp',
-  kithari: 'assets/armies/kith-marine.webp',
-  kith: 'assets/armies/kith-marine.webp',
-  lumen: 'assets/armies/lumen-marine.webp',
-  varkhul: 'assets/armies/varkhul-marine.webp',
-  ursari: 'assets/armies/ursari-marine.webp',
-  nyxari: 'assets/armies/nyxari-marine.webp',
-  saurian: 'assets/armies/saurian-marine.webp',
-  lithari: 'assets/armies/lithari-marine.webp',
-}
-
 type KnockedImage = HTMLCanvasElement
+type Phase = 'descend' | 'combat' | 'result'
 
 function loadKnockout(path: string): Promise<KnockedImage | null> {
   return new Promise((resolve) => {
@@ -74,21 +73,47 @@ function loadKnockout(path: string): Promise<KnockedImage | null> {
   })
 }
 
-function drawCover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, width: number, height: number) {
-  const imageRatio = image.naturalWidth / image.naturalHeight
-  const canvasRatio = width / height
-  let sx = 0
-  let sy = 0
-  let sw = image.naturalWidth
-  let sh = image.naturalHeight
-  if (imageRatio > canvasRatio) {
-    sw = image.naturalHeight * canvasRatio
-    sx = (image.naturalWidth - sw) * 0.5
-  } else {
-    sh = image.naturalWidth / canvasRatio
-    sy = Math.max(0, image.naturalHeight - sh)
+function raceShort(state: GameState, empireId: string): string {
+  const empire = empireById(state, empireId)
+  if (!empire) return 'Unknown'
+  return RACE_BY_ID[empire.raceId]?.shortName ?? empire.name
+}
+
+function drawTroop(
+  ctx: CanvasRenderingContext2D,
+  sprite: KnockedImage | null,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  facing: number,
+) {
+  if (!sprite) return
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(facing, 1)
+  ctx.drawImage(sprite, -w * 0.5, -h, w, h)
+  ctx.restore()
+}
+
+function drawFlash(ctx: CanvasRenderingContext2D, x: number, y: number, age: number) {
+  const u = Math.max(0, 1 - age)
+  ctx.save()
+  ctx.globalAlpha = u
+  ctx.fillStyle = '#fff4c2'
+  ctx.beginPath()
+  ctx.arc(x, y, 3 + (1 - u) * 7, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = `rgba(255, 170, 70, ${u})`
+  ctx.lineWidth = 1.4
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + age * 2
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + Math.cos(a) * (6 + age * 10), y + Math.sin(a) * (6 + age * 10))
+    ctx.stroke()
   }
-  ctx.drawImage(image, sx, sy, sw, sh, 0, 0, width, height)
+  ctx.restore()
 }
 
 export function InvasionCinema({
@@ -100,78 +125,157 @@ export function InvasionCinema({
   report: InvasionReport
   onContinue: () => void
 }) {
+  const sceneOn = isInvasionSceneEnabled() || demoKindFromUrl() === 'invade'
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const troopRef = useRef<HTMLCanvasElement>(null)
+  const viewRef = useRef<LandingViewHandle | null>(null)
   const star = starById(state, report.starId)
   const colony = colonyAt(state, report.starId)
   const attacker = empireById(state, report.attackerId)
   const defender = empireById(state, report.defenderId)
+  const planet = colony?.name ?? star?.name ?? 'Colony'
+  const attackerRace = raceShort(state, report.attackerId)
+  const defenderRace = raceShort(state, report.defenderId)
+  const landed = report.transportsLanded ?? report.attackerTroops
+  const sent = report.transportsSent ?? report.attackerTroops
+  const factories = report.factories ?? 0
+  const rebellion = Boolean(report.rebellion)
+  const playerCaptured = report.captured && report.attackerId === state.playerId
+  const [phase, setPhase] = useState<Phase>(sceneOn ? 'descend' : 'result')
   const [shown, setShown] = useState({ attacker: report.attackerTroops, defender: report.defenderTroops })
-  const [done, setDone] = useState(false)
-  const doneRef = useRef(false)
+  const phaseRef = useRef(phase)
+  const skipRef = useRef<() => void>(() => undefined)
+  const continueRef = useRef(onContinue)
+  const finishCombatRef = useRef<() => void>(() => undefined)
+  const sprites = useRef<{ attacker: KnockedImage | null; defender: KnockedImage | null }>({ attacker: null, defender: null })
+  const flashes = useRef<Array<{ x: number; y: number; born: number }>>([])
+  const combatStarted = useRef(0)
+  const roundsDone = useRef(0)
+  const lastShot = useRef(0)
+  const nextShotIn = useRef(2)
+  const stingPlayed = useRef(false)
+  const shownRef = useRef(shown)
+
+  const captions = useMemo(
+    () => invasionCaptionLines({ rebellion, landed, sent, attackerRace, defenderRace }),
+    [attackerRace, defenderRace, landed, rebellion, sent],
+  )
+  const resultLines = useMemo(() => {
+    const winnerRace = report.captured ? attackerRace : defenderRace
+    return invasionResultLines({
+      captured: report.captured,
+      rebellion,
+      winnerRacePlural: racePlural(winnerRace),
+      planet,
+      factories,
+      salvage: report.salvage,
+      playerCaptured,
+    })
+  }, [attackerRace, defenderRace, factories, planet, playerCaptured, rebellion, report.captured, report.salvage])
+
+  const attackerGear = report.attackerGear ?? ['Titanium Combat Armor']
+  const defenderGear = report.defenderGear ?? ['Titanium Combat Armor']
+  const backdrop = landingBackdropPath(star?.planet?.environment)
+
+  const finishCombat = () => {
+    const next = { attacker: report.attackerLeft, defender: report.defenderLeft }
+    shownRef.current = next
+    setShown(next)
+    setPhase('result')
+  }
+
+  const skip = () => {
+    if (phaseRef.current === 'descend') {
+      viewRef.current?.skipToLanded()
+      setPhase('combat')
+      combatStarted.current = 0
+      roundsDone.current = 0
+      return
+    }
+    if (phaseRef.current === 'combat') {
+      finishCombat()
+      return
+    }
+    continueRef.current()
+  }
 
   useEffect(() => {
-    setShown({ attacker: report.attackerTroops, defender: report.defenderTroops })
-    doneRef.current = false
-    setDone(false)
-  }, [report])
+    phaseRef.current = phase
+    skipRef.current = skip
+    continueRef.current = onContinue
+    finishCombatRef.current = finishCombat
+  })
 
   useEffect(() => {
+    const start = { attacker: report.attackerTroops, defender: report.defenderTroops }
+    shownRef.current = start
+    setShown(start)
+    setPhase(sceneOn ? 'descend' : 'result')
+    combatStarted.current = 0
+    roundsDone.current = 0
+    flashes.current = []
+    stingPlayed.current = false
+  }, [report, sceneOn])
+
+  useEffect(() => {
+    unlockAudio()
+    return () => stopInvasionSting()
+  }, [])
+
+  useEffect(() => {
+    void Promise.all([
+      loadKnockout(marineSpritePath(attacker?.raceId)).then((sprite) => {
+        sprites.current.attacker = sprite
+      }),
+      loadKnockout(marineSpritePath(defender?.raceId)).then((sprite) => {
+        sprites.current.defender = sprite
+      }),
+    ])
+  }, [attacker?.raceId, defender?.raceId])
+
+  useEffect(() => {
+    if (!sceneOn) return
     const canvas = canvasRef.current
     if (!canvas) return
+    const view = createLandingView(canvas, {
+      invasion: true,
+      startLanded: false,
+      onLanded: () => {
+        setPhase((current) => (current === 'descend' ? 'combat' : current))
+      },
+    })
+    viewRef.current = view
+    const onResize = () => view.resize()
+    window.addEventListener('resize', onResize)
+    window.visualViewport?.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      window.visualViewport?.removeEventListener('resize', onResize)
+      view.dispose()
+      viewRef.current = null
+    }
+  }, [sceneOn, report.starId])
+
+  useEffect(() => {
+    if (phase !== 'combat' && phase !== 'result') return
+    if (phase === 'combat') viewRef.current?.skipToLanded()
+  }, [phase])
+
+  useEffect(() => {
+    if (phase !== 'result' || stingPlayed.current) return
+    stingPlayed.current = true
+    const attackerWon = report.captured
+    const playerWon = report.attackerId === state.playerId ? attackerWon : !attackerWon
+    playInvasionSting(playerWon)
+  }, [phase, report.attackerId, report.captured, state.playerId])
+
+  useEffect(() => {
+    const canvas = troopRef.current
+    if (!canvas || !sceneOn) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     let alive = true
     let frame = 0
-    const biome = star?.planet?.environment ?? 'terran'
-    const colonyMaps = (ASSETS as { colonyBiomes?: Record<string, string> }).colonyBiomes ?? {}
-    const maps = (ASSETS as { biomes?: Record<string, string> }).biomes ?? {}
-    const image = new Image()
-    image.src = publicUrl(colonyMaps[biome] ?? maps[biome] ?? colonyMaps.terran ?? 'assets/colony/biomes/terran.webp')
-    let started = 0
-    let elapsed = 0
-    let lastNow = 0
-    const duration = Math.min(4200, 900 + (report.rounds?.length ?? 0) * 70)
-    let lastShown = ''
-    const sprites: Record<string, KnockedImage | null> = {}
-    const attackerMarine = MARINE_BY_RACE[attacker?.raceId ?? ''] ?? 'assets/armies/terran-marine.webp'
-    const defenderMarine = MARINE_BY_RACE[defender?.raceId ?? ''] ?? 'assets/armies/terran-marine.webp'
-    void Promise.all([
-      loadKnockout(attackerMarine).then((sprite) => {
-        sprites.attacker = sprite
-      }),
-      loadKnockout(defenderMarine).then((sprite) => {
-        sprites.defender = sprite
-      }),
-      loadKnockout('assets/armies/assault-tank.webp').then((sprite) => {
-        sprites.tank = sprite
-      }),
-      loadKnockout('assets/armies/battle-bot.webp').then((sprite) => {
-        sprites.bot = sprite
-      }),
-    ])
-
-    const drawUnit = (
-      sprite: KnockedImage | null | undefined,
-      x: number,
-      y: number,
-      height: number,
-      facing: number,
-    ) => {
-      if (!sprite) return
-      const aspect = sprite.width / Math.max(1, sprite.height)
-      const drawH = height
-      const drawW = drawH * aspect
-      ctx.save()
-      ctx.translate(x, y)
-      ctx.scale(facing, 1)
-      ctx.fillStyle = 'rgba(8, 12, 18, 0.28)'
-      ctx.beginPath()
-      ctx.ellipse(0, 4, drawW * 0.28, 6, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.drawImage(sprite, -drawW * 0.5, -drawH, drawW, drawH)
-      ctx.restore()
-    }
-
     const paint = (now: number) => {
       if (!alive) return
       const width = canvas.clientWidth
@@ -180,116 +284,67 @@ export function InvasionCinema({
         canvas.width = width
         canvas.height = height
       }
-      if (!started) {
-        started = now
-        lastNow = now
+      ctx.clearRect(0, 0, width, height)
+      if (phaseRef.current === 'descend') {
+        frame = requestAnimationFrame(paint)
+        return
       }
-      elapsed += Math.min(48, Math.max(0, now - lastNow))
-      lastNow = now
-      const t = elapsed / 1000
-      const u = Math.min(1, elapsed / duration)
-      const idx = Math.min(report.rounds.length, Math.floor(u * report.rounds.length))
-      let att = report.attackerTroops
-      let def = report.defenderTroops
-      for (let i = 0; i < idx; i += 1) {
-        if (report.rounds[i]!.attackerLost) att -= 1
-        else def -= 1
-      }
-      if (u >= 1) {
-        att = report.attackerLeft
-        def = report.defenderLeft
-      }
-      const shownKey = `${att}:${def}:${u >= 1 ? 1 : 0}`
-      if (shownKey !== lastShown) {
-        lastShown = shownKey
-        setShown({ attacker: Math.max(0, att), defender: Math.max(0, def) })
-        if (u >= 1 && !doneRef.current) {
-          doneRef.current = true
-          setDone(true)
+      if (phaseRef.current === 'combat') {
+        if (!combatStarted.current) combatStarted.current = now
+        const elapsed = now - combatStarted.current
+        const step = invasionRoundMs(report.rounds.length)
+        let done = 0
+        if (elapsed >= COMBAT_PAUSE_MS) {
+          done = Math.min(report.rounds.length, Math.floor((elapsed - COMBAT_PAUSE_MS) / step))
+        }
+        if (done !== roundsDone.current) {
+          for (let i = roundsDone.current; i < done; i += 1) {
+            const round = report.rounds[i]!
+            let att = report.attackerTroops
+            let def = report.defenderTroops
+            for (let j = 0; j < i; j += 1) {
+              if (report.rounds[j]!.attackerLost) att -= 1
+              else def -= 1
+            }
+            const side = round.attackerLost ? 'attacker' : 'defender'
+            const remaining = round.attackerLost ? att : def
+            const start = round.attackerLost ? report.attackerTroops : report.defenderTroops
+            const slot = troopSlot(Math.max(0, remaining - 1), start, side, width, height)
+            flashes.current.push({ x: slot.x, y: slot.y - slot.h * 0.45, born: now })
+            lastShot.current += 1
+            if (lastShot.current >= nextShotIn.current) {
+              playSfx('laser')
+              lastShot.current = 0
+              nextShotIn.current = 2 + Math.floor(Math.random() * 3)
+            }
+          }
+          roundsDone.current = done
+          let att = report.attackerTroops
+          let def = report.defenderTroops
+          for (let i = 0; i < done; i += 1) {
+            if (report.rounds[i]!.attackerLost) att -= 1
+            else def -= 1
+          }
+          const next = { attacker: Math.max(0, att), defender: Math.max(0, def) }
+          shownRef.current = next
+          setShown(next)
+        }
+        if (done >= report.rounds.length && elapsed >= COMBAT_PAUSE_MS + report.rounds.length * step) {
+          finishCombatRef.current()
         }
       }
-      ctx.fillStyle = '#0b1420'
-      ctx.fillRect(0, 0, width, height)
-      if (image.complete && image.naturalWidth) drawCover(ctx, image, width, height)
-      ctx.fillStyle = 'rgba(5, 10, 18, 0.08)'
-      ctx.fillRect(0, 0, width, height)
-
-      const compact = height < 280
-      const unitH = compact ? Math.max(54, height * 0.34) : Math.max(92, height * 0.28)
-      const ground = height * (compact ? 0.9 : 0.88)
-      const advance = Math.min(1, Math.max(0, t - 0.35)) * (compact ? 18 : 36)
-      const attCount = Math.min(5, Math.max(att > 0 || u < 1 ? 1 : 0, att))
-      const defCount = Math.min(5, Math.max(def > 0 || u < 1 ? 1 : 0, def))
-      const showArmor = (report.attackerTroops ?? 0) >= 12
-      const showBot = (report.defenderTroops ?? 0) >= 6
-
-      if (showArmor) {
-        drawUnit(sprites.tank, width * 0.14 + advance * 0.6, ground + 6, unitH * 0.78, 1)
+      const att = phaseRef.current === 'result' ? report.attackerLeft : shownRef.current.attacker
+      const def = phaseRef.current === 'result' ? report.defenderLeft : shownRef.current.defender
+      for (let i = 0; i < att; i += 1) {
+        const slot = troopSlot(i, report.attackerTroops, 'attacker', width, height)
+        drawTroop(ctx, sprites.current.attacker, slot.x, slot.y, slot.w, slot.h, slot.facing)
       }
-      for (let i = 0; i < attCount; i += 1) {
-        const x = width * 0.2 + i * (compact ? 28 : 46) + advance
-        const y = ground + (i % 2) * (compact ? 8 : 12)
-        drawUnit(sprites.attacker, x, y, unitH, 1)
+      for (let i = 0; i < def; i += 1) {
+        const slot = troopSlot(i, report.defenderTroops, 'defender', width, height)
+        drawTroop(ctx, sprites.current.defender, slot.x, slot.y, slot.w, slot.h, slot.facing)
       }
-      if (showBot) {
-        drawUnit(sprites.bot, width * 0.74 - advance * 0.5, ground + 4, unitH * 0.82, -1)
-      }
-      for (let i = 0; i < defCount; i += 1) {
-        const x = width * 0.7 - i * (compact ? 28 : 46) - advance
-        const y = ground + (i % 2) * (compact ? 8 : 12)
-        drawUnit(sprites.defender, x, y, unitH, -1)
-      }
-
-      if (t > 0.45 && attCount > 0 && defCount > 0) {
-        const leftMuzzle = width * 0.2 + (attCount - 1) * (compact ? 28 : 46) + advance + unitH * 0.28
-        const rightMuzzle = width * 0.7 - (defCount - 1) * (compact ? 28 : 46) - advance - unitH * 0.28
-        const shotY = ground - unitH * 0.52
-        for (let i = 0; i < 4; i += 1) {
-          const phase = (t * 1.8 + i * 0.23) % 1
-          const fromLeft = i % 2 === 0
-          const x0 = fromLeft ? leftMuzzle : rightMuzzle
-          const x1 = fromLeft ? rightMuzzle : leftMuzzle
-          const x = x0 + (x1 - x0) * phase
-          const y = shotY + Math.sin(phase * Math.PI) * -6 + (i - 1.5) * 5
-          ctx.strokeStyle = fromLeft ? 'rgba(170, 230, 255, 0.95)' : 'rgba(255, 150, 120, 0.95)'
-          ctx.lineWidth = compact ? 2.2 : 3.2
-          ctx.shadowColor = fromLeft ? '#9fe8ff' : '#ffb090'
-          ctx.shadowBlur = 8
-          ctx.beginPath()
-          ctx.moveTo(x - (fromLeft ? 22 : -22), y)
-          ctx.lineTo(x, y)
-          ctx.stroke()
-          ctx.shadowBlur = 0
-          ctx.fillStyle = fromLeft ? '#e8fbff' : '#ffe0d0'
-          ctx.beginPath()
-          ctx.arc(x, y, compact ? 2.2 : 3.1, 0, Math.PI * 2)
-          ctx.fill()
-        }
-        const flash = 0.45 + 0.55 * Math.abs(Math.sin(t * 16))
-        ctx.fillStyle = `rgba(255, 244, 190, ${flash})`
-        ctx.beginPath()
-        ctx.arc(leftMuzzle, shotY, compact ? 4 : 6, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.fillStyle = `rgba(255, 170, 120, ${flash})`
-        ctx.beginPath()
-        ctx.arc(rightMuzzle, shotY + 4, compact ? 4 : 6, 0, Math.PI * 2)
-        ctx.fill()
-        for (let i = 0; i < 6; i += 1) {
-          const sparkT = (t * 3 + i * 0.17) % 1
-          const sx = width * 0.5 + Math.sin(t * 9 + i) * 18
-          const sy = ground - unitH * 0.35 + sparkT * 10
-          ctx.fillStyle = `rgba(255, 210, 120, ${1 - sparkT})`
-          ctx.fillRect(sx, sy, 2, 2)
-        }
-        for (let i = 0; i < 5; i += 1) {
-          const dust = (t * 0.7 + i * 0.2) % 1
-          ctx.fillStyle = `rgba(90, 78, 62, ${0.22 * (1 - dust)})`
-          ctx.beginPath()
-          ctx.ellipse(width * (0.28 + i * 0.1), ground + 8 - dust * 10, 10 + dust * 8, 4 + dust * 3, 0, 0, Math.PI * 2)
-          ctx.fill()
-        }
-      }
-
+      flashes.current = flashes.current.filter((flash) => now - flash.born < 280)
+      for (const flash of flashes.current) drawFlash(ctx, flash.x, flash.y, (now - flash.born) / 280)
       frame = requestAnimationFrame(paint)
     }
     frame = requestAnimationFrame(paint)
@@ -297,43 +352,93 @@ export function InvasionCinema({
       alive = false
       cancelAnimationFrame(frame)
     }
-  }, [
-    attacker?.raceId,
-    defender?.raceId,
-    report,
-    star?.planet?.environment,
-  ])
+  }, [report, sceneOn])
 
-  return (
-    <div className="assault-cinema" data-testid="invasion-cinema">
-      <header className="assault-head">
-        <b>Ground Invasion · {colony?.name ?? star?.name ?? 'Colony'}</b>
-        <span>{done ? (report.captured ? 'Colony captured.' : 'The assault failed.') : 'Drop pods inbound. Ground forces engaging.'}</span>
-      </header>
-      <canvas ref={canvasRef} className="assault-canvas" />
-      <div className="assault-stats" data-testid="invasion-panel">
-        <div><b>Attacker</b><span>{report.attackerTroops} → {shown.attacker}</span></div>
-        <div><b>Defender</b><span>{report.defenderTroops} → {shown.defender}</span></div>
-      </div>
-      {done && report.salvage.length > 0 && (
-        <div className="salvage-list" data-testid="tech-salvage">
-          {attacker ? (
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault()
+        skipRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const attackerLabel = rebellion ? 'Rebel Troops' : `${attackerRace} Troops`
+  const defenderLabel = `${defenderRace} Troops`
+
+  if (!sceneOn) {
+    return (
+      <div className="invasion-cinema invasion-summary" data-testid="invasion-cinema" onClick={onContinue}>
+        <div className="invasion-summary-card" data-testid="invasion-panel">
+          {resultLines.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          <p>{report.attackerLeft} {attackerLabel} · {report.defenderLeft} {defenderLabel}</p>
+          {playerCaptured && report.salvage.length > 0 && attacker && (
             <img
               className="salvage-card"
               src={publicUrl(raceEventCard(attacker.raceId, 'conquered-tech'))}
               alt={`${attacker.name} technology salvage`}
-              loading="lazy"
             />
-          ) : null}
-          <div>
-            <b>Tech Salvage</b>
-            <ul>{report.salvage.map((name) => <li key={name}>{name}</li>)}</ul>
+          )}
+          <button className="btn primary" data-testid="invasion-continue" onClick={onContinue}>Continue</button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className="invasion-cinema"
+      data-testid="invasion-cinema"
+      onClick={() => skip()}
+    >
+      <img className="colony-landing-backdrop" src={publicUrl(backdrop)} alt="" />
+      <div className="colony-landing-clouds" style={{ backgroundImage: `url(${publicUrl('assets/planets/clouds.webp')})` }} />
+      <div className="colony-landing-mute" />
+      <canvas ref={canvasRef} className="colony-landing-ship" />
+      <canvas ref={troopRef} className="invasion-troops" />
+      <div className="invasion-caption" data-testid="invasion-caption">
+        {phase === 'descend' && captions.map((line) => <p key={line}>{line}</p>)}
+        {phase === 'combat' && <p>Ground Combat On {planet}</p>}
+        {phase === 'result' && resultLines.map((line) => <p key={line}>{line}</p>)}
+      </div>
+      {phase !== 'descend' && (
+        <div className="invasion-labels" data-testid="invasion-panel">
+          <div className="invasion-side left">
+            <b>{shown.attacker} {attackerLabel}</b>
+            <i />
+            {attackerGear.map((line) => <span key={line}>{line}</span>)}
+          </div>
+          <div className="invasion-side right">
+            <b>{shown.defender} {defenderLabel}</b>
+            <i />
+            {defenderGear.map((line) => <span key={line}>{line}</span>)}
           </div>
         </div>
       )}
-      <div className="assault-actions">
-        <button className="btn primary" onClick={onContinue}>Continue</button>
-      </div>
+      {phase === 'result' && playerCaptured && report.salvage.length > 0 && attacker && (
+        <div className="invasion-salvage" data-testid="tech-salvage">
+          <img
+            className="salvage-card"
+            src={publicUrl(raceEventCard(attacker.raceId, 'conquered-tech'))}
+            alt={`${attacker.name} technology salvage`}
+          />
+        </div>
+      )}
+      <button
+        type="button"
+        className="btn colony-landing-skip"
+        data-testid="invasion-skip"
+        onClick={(event) => {
+          event.stopPropagation()
+          skip()
+        }}
+      >
+        {phase === 'result' ? 'Continue' : 'Skip'}
+      </button>
     </div>
   )
 }

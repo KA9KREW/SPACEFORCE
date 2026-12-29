@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { ASSETS } from '../data'
-import { loadMappedModelIfPresent } from './assets'
+import { loadMappedModelIfPresent, resolvePublicUrl } from './assets'
 import { disposeObject3D, disposeScene } from './dispose'
 import { rendererPixelRatio } from './postfx'
 
@@ -9,6 +9,13 @@ export type LandingViewHandle = {
   skipToLanded: () => void
   resize: () => void
   dispose: () => void
+}
+
+export type LandingViewOptions = {
+  startLanded?: boolean
+  onLanded?: () => void
+  /** Invasion reuses the colony descent, with a troop transport and the enemy colony on the right. */
+  invasion?: boolean
 }
 
 const DESCENT_SECONDS = 5.5
@@ -59,10 +66,12 @@ function findGearNodes(root: THREE.Object3D): THREE.Object3D[] {
   return found
 }
 
-async function loadColonyHull(): Promise<THREE.Group | null> {
+async function loadColonyHull(invasion: boolean): Promise<THREE.Group | null> {
   const ships = ASSETS.ships as Record<string, string>
   const support = ASSETS.support as Record<string, string>
-  const paths = [ships.colony, support.troopTransport, support.freighter].filter(Boolean)
+  const paths = invasion
+    ? [support.troopTransport, ships.colony, support.freighter].filter(Boolean)
+    : [ships.colony, support.troopTransport, support.freighter].filter(Boolean)
   for (const path of paths) {
     const hull = await loadMappedModelIfPresent(path, SHIP_SCALE)
     if (hull) return hull
@@ -70,9 +79,72 @@ async function loadColonyHull(): Promise<THREE.Group | null> {
   return null
 }
 
+function knockoutBlack(image: HTMLImageElement): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  const ctx = canvas.getContext('2d')!
+  ctx.drawImage(image, 0, 0)
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const data = pixels.data
+  const w = canvas.width
+  const h = canvas.height
+  const seen = new Uint8Array(w * h)
+  const stack: number[] = []
+  const push = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return
+    const i = y * w + x
+    if (seen[i]) return
+    const p = i * 4
+    if (data[p]! > 22 || data[p + 1]! > 22 || data[p + 2]! > 22) return
+    seen[i] = 1
+    stack.push(i)
+  }
+  for (let x = 0; x < w; x += 1) {
+    push(x, 0)
+    push(x, h - 1)
+  }
+  for (let y = 0; y < h; y += 1) {
+    push(0, y)
+    push(w - 1, y)
+  }
+  while (stack.length) {
+    const i = stack.pop()!
+    data[i * 4 + 3] = 0
+    const x = i % w
+    const y = (i / w) | 0
+    push(x + 1, y)
+    push(x - 1, y)
+    push(x, y + 1)
+    push(x, y - 1)
+  }
+  ctx.putImageData(pixels, 0, 0)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.needsUpdate = true
+  return texture
+}
+
+function loadColonyDome(): Promise<THREE.Sprite | null> {
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.onload = () => {
+      const texture = knockoutBlack(image)
+      const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false })
+      const sprite = new THREE.Sprite(material)
+      const aspect = image.naturalWidth / Math.max(1, image.naturalHeight)
+      sprite.scale.set(1.72 * aspect, 1.72, 1)
+      sprite.position.set(1.58, -0.18, 0.02)
+      resolve(sprite)
+    }
+    image.onerror = () => resolve(null)
+    image.src = resolvePublicUrl('assets/colony/sprites/colonyBase.webp')
+  })
+}
+
 export function createLandingView(
   canvas: HTMLCanvasElement,
-  opts: { startLanded?: boolean; onLanded?: () => void },
+  opts: LandingViewOptions,
 ): LandingViewHandle {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(rendererPixelRatio())
@@ -83,9 +155,14 @@ export function createLandingView(
   renderer.shadowMap.enabled = true
 
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 40)
-  camera.position.set(0.15, 0.42, 4.6)
-  camera.lookAt(-0.35, 0.08, 0)
+  const camera = new THREE.PerspectiveCamera(opts.invasion ? 36 : 32, 1, 0.05, 40)
+  if (opts.invasion) {
+    camera.position.set(0.02, 0.38, 5.35)
+    camera.lookAt(0.02, 0.02, 0)
+  } else {
+    camera.position.set(0.15, 0.42, 4.6)
+    camera.lookAt(-0.35, 0.08, 0)
+  }
 
   const hemi = new THREE.HemisphereLight(0xc9b89a, 0x1a1410, 0.55)
   const key = new THREE.DirectionalLight(0xffe0b8, 1.35)
@@ -183,13 +260,24 @@ export function createLandingView(
     }
   }
 
-  void loadColonyHull().then((loaded) => {
+  void loadColonyHull(Boolean(opts.invasion)).then((loaded) => {
     if (!alive || !loaded) return
     loaded.rotation.y = Math.PI
     shipRoot.add(loaded)
     for (const obj of findGearNodes(loaded)) gearRest.push({ obj, y: obj.position.y, sy: obj.scale.y || 1 })
     if (skipped) applyLandedPose()
   })
+
+  if (opts.invasion) {
+    void loadColonyDome().then((dome) => {
+      if (!alive || !dome) {
+        dome?.material.map?.dispose()
+        dome?.material.dispose()
+        return
+      }
+      scene.add(dome)
+    })
+  }
 
   const notifyLanded = () => {
     if (notified) return

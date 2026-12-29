@@ -64,9 +64,9 @@ import { TechScreen } from './ui/TechScreen'
 import { DesignScreen } from './ui/DesignScreen'
 import { CombatScreen } from './ui/CombatScreen'
 import { BombardCinema } from './ui/BombardCinema'
-import { InvasionCinema } from './ui/InvasionCinema'
 import { createBombardDemo, createCombatDemo, createInvadeDemo, createLandingDemo, demoKindFromUrl, landingDemoStartsLanded } from './ui/combatDemo'
 import { isColonyLandingEnabled, setColonyLandingEnabled } from './ui/colonyLandingSettings'
+import { isInvasionSceneEnabled, setInvasionSceneEnabled } from './ui/invasionSceneSettings'
 import { PlanetPreview } from './ui/PlanetPreview'
 import { PlanetShowcase } from './ui/PlanetShowcase'
 import { PlanetView } from './ui/PlanetView'
@@ -86,6 +86,7 @@ import { LockToggle } from './ui/LockToggle'
 import type { GalaxyHit } from './render/galaxyView'
 
 const ColonyLanding = lazy(() => import('./ui/ColonyLanding').then((mod) => ({ default: mod.ColonyLanding })))
+const InvasionCinema = lazy(() => import('./ui/InvasionCinema').then((mod) => ({ default: mod.InvasionCinema })))
 
 type Screen = 'menu' | 'setup' | 'game'
 type Overlay = null | 'game' | 'design' | 'fleet' | 'map' | 'races' | 'planets' | 'tech' | 'planet' | 'save' | 'load' | 'reloc' | 'trans' | 'colonize'
@@ -136,6 +137,7 @@ export default function App() {
   const [planetView, setPlanetView] = useState<{ starId: string; fromPlanets: boolean } | null>(null)
   const [colonizeStage, setColonizeStage] = useState<'ask' | 'scene' | 'name'>('ask')
   const [landingOn, setLandingOn] = useState(() => isColonyLandingEnabled())
+  const [invasionOn, setInvasionOn] = useState(() => isInvasionSceneEnabled())
   const [landingDemoLanded, setLandingDemoLanded] = useState(false)
   const galaxyZoom = useRef<((direction: number) => void) | null>(null)
   const [setup, setSetup] = useState({
@@ -625,6 +627,7 @@ export default function App() {
               <input data-testid="sfx-volume" type="range" min={0} max={100} value={Math.round(sfxVol * 100)} onChange={(e) => { const next = Number(e.target.value) / 100; setSfxVol(next); setSfxVolume(next); unlockAudio() }} />
             </label>
             <button className="btn" data-testid="colony-landing-toggle" onClick={() => { const next = !landingOn; setLandingOn(next); setColonyLandingEnabled(next) }}>{landingOn ? 'Colony landing scene: On' : 'Colony landing scene: Off'}</button>
+            <button className="btn" data-testid="invasion-scene-toggle" onClick={() => { const next = !invasionOn; setInvasionOn(next); setInvasionSceneEnabled(next) }}>{invasionOn ? 'Invasion scene: On' : 'Invasion scene: Off'}</button>
             <button className="btn" data-testid="fullscreen-toggle" onClick={() => { void toggleFullscreen() }}>Fullscreen</button>
             <button className="btn" onClick={() => setHelpOpen(true)}>Quick Help (F1)</button>
           </div>
@@ -710,7 +713,9 @@ export default function App() {
         />
       )}
       {state.pendingInvasion && !bombardReport && (
-        <InvasionCinema state={state} report={state.pendingInvasion} onContinue={() => dispatch({ type: 'ackInvasion' })} />
+        <Suspense fallback={<div className="invasion-cinema" />}>
+          <InvasionCinema state={state} report={state.pendingInvasion} onContinue={() => dispatch({ type: 'ackInvasion' })} />
+        </Suspense>
       )}
       {overlay === 'planets' && (
         <Modal title="Planets" onClose={() => setOverlay(null)} wide>

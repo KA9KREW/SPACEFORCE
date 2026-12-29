@@ -227,6 +227,14 @@ export type InvasionReport = {
   captured: boolean
   salvage: string[]
   rounds: GroundRound[]
+  transportsSent?: number
+  transportsLanded?: number
+  factories?: number
+  rebellion?: boolean
+  attackerGear?: string[]
+  defenderGear?: string[]
+  attackerForce?: number
+  defenderForce?: number
 }
 
 export type DiploLink = {

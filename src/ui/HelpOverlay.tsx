@@ -16,6 +16,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
       'Enter or Space advances Next Turn when no modal is open.',
       '+ / − zoom the galaxy map. Esc closes the current submenu, then the colony sidebar.',
       'A colony ship in orbit asks Build a new colony? YES plays the landing scene, then Colony Name. Game menu can turn the landing scene off.',
+      'Ground invasions play the MOO1 landing and troop fight. Game menu can turn the invasion scene off and show only the result.',
       'Game · Design · Fleet · Map · Races · Planets · Tech · Next Turn',
     ],
   },

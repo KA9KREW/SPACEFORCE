@@ -236,6 +236,40 @@ export function stopColonizationFanfare() {
   restoreAfterFanfare()
 }
 
+const INVASION_WIN = [392.0, 493.88, 587.33, 783.99, 987.77, 783.99, 987.77]
+const INVASION_LOSS = [349.23, 311.13, 261.63, 233.08, 196.0, 174.61]
+
+function playInvasionPhrase(ac: AudioContext, t: number, won: boolean) {
+  if (!fanfareBus) return
+  const notes = won ? INVASION_WIN : INVASION_LOSS
+  const beat = won ? 0.16 : 0.2
+  notes.forEach((freq, i) => {
+    const start = t + i * beat
+    envTone(ac, fanfareBus!, freq, start, beat * 1.35, won ? 'triangle' : 'sine', won ? 0.05 : 0.042, 0.012, 0.12, won ? 2400 : 900)
+    envTone(ac, fanfareBus!, freq * (won ? 2 : 0.5), start, beat * 1.1, 'sine', 0.018, 0.01, 0.1, won ? 3200 : 420)
+  })
+  const last = notes[notes.length - 1]!
+  envTone(ac, fanfareBus, last, t + notes.length * beat, won ? 0.7 : 0.9, won ? 'triangle' : 'sine', 0.04, 0.02, 0.45, won ? 1800 : 600)
+}
+
+export function playInvasionSting(attackerWon: boolean) {
+  if (!ctx || !started || !fanfareBus) return
+  if (fanfareTimer) window.clearTimeout(fanfareTimer)
+  fadeBus(galaxyBus, 0, 0.25)
+  fadeBus(combatBus, 0, 0.25)
+  fadeBus(fanfareBus, 1, 0.12)
+  const start = ctx.currentTime + 0.04
+  playInvasionPhrase(ctx, start, attackerWon)
+  const hold = attackerWon ? 2.1 : 2.4
+  fanfareUntil = start + hold
+  fanfareTimer = window.setTimeout(() => restoreAfterFanfare(), Math.round(hold * 1000) + 80)
+}
+
+export function stopInvasionSting() {
+  if (fanfareUntil <= 0 && !fanfareTimer) return
+  restoreAfterFanfare()
+}
+
 export function setMusicMode(next: MusicMode) {
   if (mode === next) return
   mode = next

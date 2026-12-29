@@ -275,7 +275,7 @@ Rules follow Chapters 7–10 of the Official Strategy Guide. SpaceForce names ma
 - Tactical grid is 10×8. Initiative is maneuver + battle computer + 3 for a scanner. Beam hit chance uses the equal-level 50% table. Missile hit chance is clamp(5, 100, 50 + (attack − defense + tier) × 10).
 - Shields subtract from each hit. Stack spillover applies only to streaming beams. Retreat returns ships to the nearest friendly colony.
 - Bombardment fires 10 beam volleys and full missile and bomb racks. Collateral is 0.25 population and 1 factory per 100 hits while bases remain, doubled after the bases fall.
-- Ground combat adds race, armor, hand weapons, and personal shields. The defender has a +15 edge. Each captured factory has a 2% salvage chance, capped at six techs.
+- Ground combat force is race bonus + armor tier×5 + best battle suit + personal shield tier×10 + hand weapon. Battle suits do not stack; Powered Armor replaces earlier suits. The defender has a +5 edge. Each round both sides roll 1..100 plus force; the lower roll loses one troop. Each captured factory has a 2% salvage chance, capped at six techs.
 
 ## Milestone 3 — diplomacy, spies, council, Aethelgard
 
