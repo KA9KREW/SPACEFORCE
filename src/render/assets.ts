@@ -110,21 +110,21 @@ export function proceduralShip(color: string, scale: number): THREE.Group {
   return group
 }
 
-function addTransportTrim(group: THREE.Group, factionColor: string) {
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.64, 0.03, 8, 28),
-    new THREE.MeshBasicMaterial({ color: factionColor, transparent: true, opacity: 0.95 }),
-  )
-  ring.rotation.x = Math.PI / 2
-  ring.userData.transportTrim = true
-  group.add(ring)
-  const glow = new THREE.Mesh(
-    new THREE.TorusGeometry(0.76, 0.014, 8, 28),
-    new THREE.MeshBasicMaterial({ color: factionColor, transparent: true, opacity: 0.42, depthWrite: false }),
-  )
-  glow.rotation.x = Math.PI / 2
-  glow.userData.transportTrim = true
-  group.add(glow)
+export function tintShipFaction(root: THREE.Object3D, factionColor: string, intensity = 0.42) {
+  const tint = new THREE.Color(factionColor)
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh
+    if (!mesh.isMesh || !mesh.material || mesh.userData.engineTrail) return
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    for (const mat of mats) {
+      const std = mat as THREE.MeshStandardMaterial
+      if (std.color) std.color.lerp(tint, 0.34)
+      if (std.emissive) {
+        std.emissive.copy(tint)
+        std.emissiveIntensity = Math.max(std.emissiveIntensity ?? 0, intensity)
+      }
+    }
+  })
 }
 
 export function proceduralTransport(color: string, scale: number): THREE.Group {
@@ -153,7 +153,7 @@ export function proceduralTransport(color: string, scale: number): THREE.Group {
   const nose = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, 0.38), hull)
   nose.position.set(0.64, 0, 0)
   group.add(nose)
-  addTransportTrim(group, color)
+  tintShipFaction(group, color, 0.38)
   group.scale.setScalar(scale)
   return group
 }
@@ -312,7 +312,7 @@ export async function loadTroopTransportMesh(factionColor: string): Promise<THRE
     if (loaded) {
       const group = normalizeLoadedHull(loaded, 1.12)
       brightenShipMaterials(group, 1.45)
-      addTransportTrim(group, factionColor)
+      tintShipFaction(group, factionColor, 0.46)
       return group
     }
   }
@@ -327,12 +327,7 @@ export async function loadRaceFlagshipMesh(raceId: string, hull: string, faction
     if (loaded) {
       const group = normalizeLoadedHull(loaded, scale)
       brightenShipMaterials(group)
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.46, 0.018, 8, 24),
-        new THREE.MeshBasicMaterial({ color: factionColor, transparent: true, opacity: 0.85 }),
-      )
-      ring.rotation.x = Math.PI / 2
-      group.add(ring)
+      tintShipFaction(group, factionColor, 0.4)
       return group
     }
   }

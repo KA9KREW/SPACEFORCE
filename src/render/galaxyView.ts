@@ -19,7 +19,7 @@ import {
   visibleColonyOwner,
 } from '../sim'
 import type { Fleet, GameState } from '../sim'
-import { brightenShipMaterials, loadGuardianMesh, loadPlanetMesh, loadRaceFlagshipMesh, loadTroopTransportMesh, proceduralShip, proceduralTransport } from './assets'
+import { brightenShipMaterials, loadGuardianMesh, loadPlanetMesh, loadRaceFlagshipMesh, loadTroopTransportMesh, proceduralShip, proceduralTransport, tintShipFaction } from './assets'
 import { applyPbrLighting } from './lighting'
 import type { StarLabel, TransportBadge } from './labels'
 import { createNebula, tickNebula } from './nebula'
@@ -264,6 +264,7 @@ export function createGalaxyView(
           if (token !== current) return
           mesh.scale.multiplyScalar(0.82)
           brightenShipMaterials(mesh, 1.5)
+          tintShipFaction(mesh, empire.color, 0.46)
           mesh.userData.flagship = true
           const previous = group.children.find((child) => child.userData.flagship)
           if (previous) group.remove(previous)
@@ -272,6 +273,7 @@ export function createGalaxyView(
       } else {
         const hull = flagshipHull(empire, fleet)
         const fallback = proceduralShip(empire.color, hull === 'huge' ? 1.35 : hull === 'large' ? 1.15 : 0.95)
+        tintShipFaction(fallback, empire.color, 0.4)
         fallback.userData.flagship = true
         group.add(fallback)
         const loader = hull === 'guardian' ? loadGuardianMesh(empire.color) : loadRaceFlagshipMesh(empire.raceId, hull, empire.color)
@@ -279,6 +281,7 @@ export function createGalaxyView(
           if (token !== current) return
           mesh.scale.multiplyScalar(1.85)
           brightenShipMaterials(mesh, 1.45)
+          tintShipFaction(mesh, empire.color, 0.4)
           mesh.userData.flagship = true
           const previous = group.children.find((child) => child.userData.flagship)
           if (previous) group.remove(previous)
@@ -315,10 +318,12 @@ export function createGalaxyView(
         arrivalShip.userData.arrival = { baseY: 1.6, starY: 0.2 }
         galaxyRoot.add(arrivalShip)
         const current = token
-        void loadRaceFlagshipMesh(playerEmpire(state).raceId, 'colony', playerEmpire(state).color).then((mesh) => {
+        const player = playerEmpire(state)
+        void loadRaceFlagshipMesh(player.raceId, 'colony', player.color).then((mesh) => {
           if (token !== current || !arrivalShip) return
           mesh.scale.multiplyScalar(0.7)
           brightenShipMaterials(mesh, 1.35)
+          tintShipFaction(mesh, player.color, 0.4)
           arrivalShip.add(mesh)
         })
       }
@@ -354,11 +359,12 @@ export function createGalaxyView(
       const dest = starById(state, fleet.destStarId)
       if (!from || !dest) continue
       const empire = empireById(state, fleet.ownerId)
+      const courseColor = empire?.color ?? viewer.color
       if (isTroopTransport(fleet)) {
         addLine(
           starPos(from, state.width, state.height),
           starPos(dest, state.width, state.height),
-          empire?.color ?? (fleet.ownerId === viewer.id ? 0x3dff7a : 0xffb347),
+          courseColor,
           true,
           true,
         )
@@ -366,7 +372,7 @@ export function createGalaxyView(
         addLine(
           starPos(from, state.width, state.height),
           starPos(dest, state.width, state.height),
-          fleet.ownerId === viewer.id ? 0x3dff7a : 0xffb347,
+          courseColor,
           false,
         )
       }
@@ -375,7 +381,12 @@ export function createGalaxyView(
       const from = starById(state, preview.from)
       const dest = starById(state, preview.dest)
       if (from && dest) {
-        addLine(starPos(from, state.width, state.height), starPos(dest, state.width, state.height), preview.inRange ? 0x3dff7a : 0xff3b3b, true)
+        addLine(
+          starPos(from, state.width, state.height),
+          starPos(dest, state.width, state.height),
+          preview.inRange ? viewer.color : 0xff3b3b,
+          true,
+        )
       }
     }
   }
