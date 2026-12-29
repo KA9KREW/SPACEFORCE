@@ -95,6 +95,13 @@ button { cursor: pointer; }
 .stack { display: grid; gap: 0.45rem; }
 
 .menu-screen, .setup-screen { position: relative; height: 100%; overflow: auto; }
+.menu-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  overflow: hidden;
+}
 .menu-screen .galaxy-stage { position: absolute; inset: 0; }
 .menu-card, .setup-card {
   position: relative;
@@ -108,8 +115,23 @@ button { cursor: pointer; }
   border-radius: 12px;
   padding: 1.1rem 1.2rem;
 }
+.menu-card {
+  width: min(600px, calc(100% - 1.5rem));
+  max-width: 600px;
+  margin: 0;
+  padding: 1.7rem 1.55rem 1.45rem;
+  text-align: center;
+  background: rgba(6, 10, 22, 0.9);
+  border-color: #3d5a86;
+  box-shadow:
+    0 0 0 1px rgba(110, 200, 255, 0.12),
+    0 18px 48px rgba(0, 0, 0, 0.45),
+    0 0 36px rgba(70, 150, 230, 0.16);
+}
 .menu-card h1, .setup-card h1 { font-family: Orbitron, sans-serif; margin: 0.2rem 0 0.5rem; }
-.menu-card h1 { font-size: clamp(1.85rem, 5vw, 2.75rem); letter-spacing: 0.12em; }
+.menu-card h1 { font-size: clamp(1.85rem, 5vw, 2.75rem); letter-spacing: 0.14em; margin: 0 0 0.55rem; padding-left: 0.14em; }
+.menu-card .muted { margin: 0 auto 1.15rem; max-width: 34rem; line-height: 1.35; text-wrap: balance; }
+.menu-card .menu-actions { justify-content: center; gap: 0.55rem; }
 .setup-head { display: flex; justify-content: space-between; align-items: center; }
 .setup-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
 .setup-grid label, .build-row { display: grid; gap: 0.2rem; font-size: 0.92rem; }
@@ -766,8 +788,18 @@ button { cursor: pointer; }
   .play-main { grid-template-columns: 1fr minmax(248px, 272px); }
   .setup-grid { grid-template-columns: repeat(5, 1fr); }
   .race-grid { grid-template-columns: repeat(5, 1fr); margin: 0.28rem 0; gap: 0.22rem; }
-  .menu-card, .setup-card { margin: 0.25rem auto; padding: 0.4rem; max-height: calc(100% - 0.5rem); overflow: auto; }
-  .menu-card h1 { font-size: 1.35rem; margin: 0 0 0.2rem; letter-spacing: 0.1em; }
+  .setup-card { margin: 0.25rem auto; padding: 0.4rem; max-height: calc(100% - 0.5rem); overflow: auto; }
+  .menu-screen { padding: 0.35rem; }
+  .menu-card {
+    width: min(520px, calc(100% - 0.7rem));
+    max-width: 520px;
+    margin: 0;
+    padding: 0.7rem 0.9rem 0.65rem;
+    max-height: calc(100% - 0.7rem);
+  }
+  .menu-card h1 { font-size: 1.35rem; margin: 0 0 0.2rem; letter-spacing: 0.1em; padding-left: 0.1em; }
+  .menu-card .muted { margin: 0 auto 0.55rem; font-size: 0.88rem; }
+  .menu-card .menu-actions { gap: 0.35rem; }
   .setup-card h1 { font-size: 1.05rem; margin: 0; }
   .race-card { padding: 0.14rem; font-size: 0.7rem; grid-template-columns: 28px 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 0.18rem; }
   .race-card-portrait { width: 28px; height: 34px; aspect-ratio: auto; max-height: none; grid-row: 1 / span 2; }
