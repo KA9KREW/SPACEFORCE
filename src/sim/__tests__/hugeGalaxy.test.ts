@@ -10,6 +10,7 @@ function clearBlocks(current: GameState): GameState {
     guard < 40 &&
     (next.pendingColonize ||
       next.pendingBattle ||
+      next.pendingBattleReport ||
       next.pendingBombard ||
       next.pendingInvasion ||
       next.pendingTech ||
@@ -25,7 +26,8 @@ function clearBlocks(current: GameState): GameState {
     guard += 1
     if (next.pendingTech) next = applyCommand(next, { type: 'ackTech' })
     else if (next.pendingSalvage) next = applyCommand(next, { type: 'ackSalvage' })
-    else if (next.pendingBattle) next = applyCommand(next, { type: 'combatResolve' })
+    else if (next.pendingBattle && !next.pendingBattle.done) next = applyCommand(next, { type: 'combatResolve' })
+    else if (next.pendingBattleReport) next = applyCommand(next, { type: 'ackBattleReport' })
     else if (next.pendingBombard) next = applyCommand(next, { type: 'bombard', accept: false })
     else if (next.pendingInvasion) next = applyCommand(next, { type: 'ackInvasion' })
     else if (next.pendingColonize) next = applyCommand(next, { type: 'colonize', accept: true })

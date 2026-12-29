@@ -1,24 +1,35 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { playSfx } from '../audio/sfx'
 import { WEAPON_BY_ID } from '../data'
 import { bestBaseMissile, colonyAt, empireById, stackCount, usableSpecials, type Command, type CombatStack, type GameState } from '../sim'
+import { BattleReportModal } from './BattleReportModal'
 import { CombatCanvas } from './CombatCanvas'
+import { combatAutoDelayMs, readCombatAutoSpeed, writeCombatAutoSpeed, type CombatAutoSpeed } from './combatAutoSettings'
 
 function stackHp(stack: CombatStack): number {
   return stack.hullHp.reduce((sum, hp) => sum + Math.max(0, hp), 0)
 }
 
 export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: (command: Command) => void }) {
-  const battle = state.pendingBattle!
+  const battle = state.pendingBattle
+  const report = state.pendingBattleReport
   const [mode, setMode] = useState<'move' | 'fire' | 'special' | 'scan'>('move')
   const [inspectId, setInspectId] = useState<string | null>(null)
   const [planetOpen, setPlanetOpen] = useState(false)
-  const active = battle.stacks.find((stack) => stack.id === battle.activeId) ?? null
+  const [autoPlay, setAutoPlay] = useState(false)
+  const [speed, setSpeed] = useState<CombatAutoSpeed>(() => readCombatAutoSpeed())
+  const dispatchRef = useRef(dispatch)
+  useEffect(() => {
+    dispatchRef.current = dispatch
+  }, [dispatch])
+  const active = battle?.stacks.find((stack) => stack.id === battle.activeId) ?? null
   const specials = active ? usableSpecials(active) : []
-  const planet = battle.stacks.find((stack) => stack.designId === 'planet') ?? null
-  const colony = colonyAt(state, battle.starId)
-  const inspect = battle.stacks.find((stack) => stack.id === inspectId) ?? active
+  const planet = battle?.stacks.find((stack) => stack.designId === 'planet') ?? null
+  const colony = battle ? colonyAt(state, battle.starId) : undefined
+  const inspect = battle?.stacks.find((stack) => stack.id === inspectId) ?? active
   const readout = inspect && inspect.designId !== 'planet' ? inspect : active
+  const battleOver = Boolean(battle?.done || report)
+  const playing = autoPlay && !battleOver
 
   const planetInfo = useMemo(() => {
     if (!colony) return null
@@ -33,13 +44,25 @@ export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: 
     }
   }, [colony, state])
 
+  useEffect(() => {
+    if (!playing || !battle || battle.done || report) return
+    const timer = window.setTimeout(() => dispatchRef.current({ type: 'combatStep' }), combatAutoDelayMs(speed))
+    return () => window.clearTimeout(timer)
+  }, [playing, battle, report, speed])
+
+  const stopAuto = () => {
+    setAutoPlay(false)
+    dispatch({ type: 'combatResumeAi' })
+  }
+
   const onCell = (x: number, y: number) => {
+    if (!battle || playing || battleOver) return
     const occupant = battle.stacks.find((stack) => stack.x === x && stack.y === y && stackCount(stack) > 0 && !stack.retreated)
     if (mode === 'scan') {
       if (occupant) setInspectId(occupant.id)
       return
     }
-    if (!active) return
+    if (!active || active.ownerId !== state.playerId) return
     if (mode === 'fire' && occupant && occupant.ownerId !== active.ownerId) {
       playSfx(occupant.designId === 'planet' ? 'bombard' : 'laser')
       dispatch({ type: 'combatFire', stackId: active.id, targetId: occupant.id })
@@ -52,11 +75,15 @@ export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: 
     if (mode === 'move') dispatch({ type: 'combatMove', stackId: active.id, x, y })
   }
 
+  if (!battle) {
+    return report ? <BattleReportModal state={state} report={report} dispatch={dispatch} /> : null
+  }
+
   return (
     <div className="combat-root" data-testid="combat-screen">
       <div className="combat-top">
         <b>Round {battle.round} / 50</b>
-        <span>{active ? `${active.name} · move ${active.speed}` : 'Resolving'}</span>
+        <span>{playing ? `Auto ${speed}x` : active ? `${active.name} · move ${active.speed}` : 'Resolving'}</span>
         {readout && (
           <span className="combat-readout" data-testid="combat-readout">
             HP {Math.round(stackHp(readout))}/{Math.round(readout.maxHp * stackCount(readout))} · Sh {readout.shield} · BD {readout.beamDef} · MD {readout.missileDef} · Spd {readout.speed}
@@ -95,9 +122,9 @@ export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: 
         </div>
       )}
       <div className="combat-actions">
-        <button className={`btn ${mode === 'move' ? 'primary' : ''}`} onClick={() => setMode('move')}>Move</button>
-        <button className={`btn ${mode === 'fire' ? 'primary' : ''}`} onClick={() => setMode('fire')}>Fire</button>
-        <button className={`btn ${mode === 'special' ? 'primary' : ''}`} disabled={!active || specials.length === 0} onClick={() => {
+        <button className={`btn ${mode === 'move' ? 'primary' : ''}`} disabled={playing || battleOver} onClick={() => setMode('move')}>Move</button>
+        <button className={`btn ${mode === 'fire' ? 'primary' : ''}`} disabled={playing || battleOver} onClick={() => setMode('fire')}>Fire</button>
+        <button className={`btn ${mode === 'special' ? 'primary' : ''}`} disabled={playing || battleOver || !active || specials.length === 0} onClick={() => {
           if (!active || !specials[0]) return
           if (specials[0] === 'cloak' || specials[0] === 'black-hole' || specials[0] === 'pulsar' || specials[0] === 'ion-pulsar') {
             dispatch({ type: 'combatSpecial', stackId: active.id, special: specials[0] })
@@ -105,14 +132,38 @@ export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: 
           }
           setMode('special')
         }}>Specials</button>
-        <button className="btn" disabled={!active} onClick={() => active && dispatch({ type: 'combatWait', stackId: active.id })}>Wait</button>
-        <button className="btn" disabled={!active} onClick={() => active && dispatch({ type: 'combatRetreat', stackId: active.id })}>Retreat</button>
-        <button className="btn" onClick={() => dispatch({ type: 'combatAuto' })}>Auto</button>
-        <button className="btn" disabled={!active} onClick={() => active && dispatch({ type: 'combatDone', stackId: active.id })}>Done</button>
-        <button className="btn primary" onClick={() => dispatch({ type: 'combatResolve' })}>Auto-Resolve</button>
+        <button className="btn" disabled={playing || battleOver || !active} onClick={() => active && dispatch({ type: 'combatWait', stackId: active.id })}>Wait</button>
+        <button className="btn" disabled={battleOver || !active || active.ownerId !== state.playerId} onClick={() => active && dispatch({ type: 'combatRetreat', stackId: active.id })}>Retreat</button>
+        <button
+          className={`btn ${playing ? 'primary' : ''}`}
+          data-testid="combat-auto"
+          disabled={battleOver}
+          onClick={() => {
+            if (playing) stopAuto()
+            else setAutoPlay(true)
+          }}
+        >
+          Auto
+        </button>
+        <button className="btn" data-testid="combat-manual" disabled={!playing || battleOver} onClick={stopAuto}>Manual</button>
+        <button
+          className="btn"
+          data-testid="combat-auto-speed"
+          disabled={battleOver}
+          onClick={() => {
+            const next: CombatAutoSpeed = speed === 1 ? 2 : speed === 2 ? 4 : 1
+            setSpeed(next)
+            writeCombatAutoSpeed(next)
+          }}
+        >
+          {speed}x
+        </button>
+        <button className="btn" disabled={playing || battleOver || !active} onClick={() => active && dispatch({ type: 'combatDone', stackId: active.id })}>Done</button>
+        <button className="btn" disabled={playing || battleOver} onClick={() => dispatch({ type: 'combatResolve' })}>Auto-Resolve</button>
         <button className={`btn ${planetOpen ? 'primary' : ''}`} disabled={!planet} onClick={() => { setPlanetOpen((open) => !open); setMode('move') }}>Planet</button>
         <button className={`btn ${mode === 'scan' ? 'primary' : ''}`} onClick={() => { setMode('scan'); setPlanetOpen(false); setInspectId(active?.id ?? null) }}>Scan</button>
       </div>
+      {report && <BattleReportModal state={state} report={report} dispatch={dispatch} />}
     </div>
   )
 }

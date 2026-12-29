@@ -38,6 +38,7 @@ export function endTurn(state: GameState): GameState {
 export function turnBlocker(state: GameState): string | null {
   if (state.pendingColonize) return 'pendingColonize'
   if (state.pendingBattle) return 'pendingBattle'
+  if (state.pendingBattleReport) return 'pendingBattleReport'
   if (state.pendingBombard) return 'pendingBombard'
   if (state.pendingInvasion) return 'pendingInvasion'
   if (state.pendingTech) return 'pendingTech'
@@ -59,7 +60,7 @@ function blocked(state: GameState): boolean {
 }
 
 function encounterPending(state: GameState): boolean {
-  return Boolean(state.pendingBattle || state.pendingBombard || state.pendingInvasion || state.pendingSalvage)
+  return Boolean(state.pendingBattle || state.pendingBattleReport || state.pendingBombard || state.pendingInvasion || state.pendingSalvage)
 }
 
 function staleMidTurn(state: GameState): boolean {
@@ -79,7 +80,8 @@ export function resumeTurn(state: GameState): GameState {
 
 export function sanitizeLoadedGame(state: GameState): GameState {
   state.fleets = (state.fleets ?? []).filter((fleet) => fleet.ownerId === GUARDIAN_ID || Object.values(fleet.ships ?? {}).some((count) => count > 0))
-  if (state.pendingBattle?.done) state.pendingBattle = null
+  state.pendingBattleReport ??= null
+  if (state.pendingBattle?.done && !state.pendingBattleReport) state.pendingBattle = null
   if (state.pendingColonize) {
     const star = state.stars.find((item) => item.id === state.pendingColonize!.starId)
     const fleet = state.fleets.find((item) => item.id === state.pendingColonize!.fleetId)

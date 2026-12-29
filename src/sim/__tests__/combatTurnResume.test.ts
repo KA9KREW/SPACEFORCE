@@ -42,7 +42,7 @@ function ackNotices(state: GameState): GameState {
 
 function playBattle(state: GameState, preferRetreat = false): GameState {
   let next = state
-  for (let guard = 0; guard < 500 && next.pendingBattle; guard += 1) {
+  for (let guard = 0; guard < 500 && next.pendingBattle && !next.pendingBattle.done; guard += 1) {
     const battle = next.pendingBattle
     const active = battle.stacks.find((stack) => stack.id === battle.activeId)
     if (!active || active.ownerId !== next.playerId) {
@@ -62,6 +62,7 @@ function playBattle(state: GameState, preferRetreat = false): GameState {
       next = applyCommand(next, { type: 'combatDone', stackId: active.id })
     }
   }
+  if (next.pendingBattleReport) next = applyCommand(next, { type: 'ackBattleReport' })
   return next
 }
 
@@ -157,7 +158,8 @@ describe('combat resolution resumes the interrupted turn', () => {
     state = applyCommand(state, { type: 'endTurn' })
     expect(state.pendingBattle).toBeTruthy()
     state = playBattle(state, true)
-    if (state.pendingBattle) state = applyCommand(state, { type: 'combatResolve' })
+    if (state.pendingBattle && !state.pendingBattle.done) state = applyCommand(state, { type: 'combatResolve' })
+    if (state.pendingBattleReport) state = applyCommand(state, { type: 'ackBattleReport' })
     if (state.pendingBombard) state = applyCommand(state, { type: 'bombard', accept: false })
     expectTurnResumes(state, startTurn)
   })
@@ -168,6 +170,8 @@ describe('combat resolution resumes the interrupted turn', () => {
     state = applyCommand(state, { type: 'endTurn' })
     expect(state.pendingBattle).toBeTruthy()
     state = applyCommand(state, { type: 'combatResolve' })
+    expect(state.pendingBattleReport).toBeTruthy()
+    state = applyCommand(state, { type: 'ackBattleReport' })
     if (state.pendingBombard) state = applyCommand(state, { type: 'bombard', accept: false })
     expectTurnResumes(state, startTurn)
   })
@@ -194,7 +198,7 @@ describe('combat resolution resumes the interrupted turn', () => {
     let next = applyCommand(state, { type: 'endTurn' })
     expect(next.pendingBattle).toBeTruthy()
     next = playBattle(next)
-    if (next.pendingBattle) next = playBattle(next)
+    if (next.pendingBattle && !next.pendingBattle.done) next = playBattle(next)
     expectTurnResumes(next, startTurn)
   })
 
@@ -220,6 +224,7 @@ describe('combat resolution resumes the interrupted turn', () => {
     expect(state.pendingBattle?.defenderId).toBe(state.playerId)
     state = playBattle(state)
     expect(state.pendingBattle).toBeNull()
+    expect(state.pendingBattleReport).toBeNull()
     expect(state.midTurn).toBe(false)
     const loaded = deserializeGame(serializeGame(state))
     expect(loaded).toBeTruthy()

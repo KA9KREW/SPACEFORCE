@@ -464,7 +464,7 @@ export default function App() {
 
   if (!state || !player) return null
 
-  if (state.pendingBattle) {
+  if (state.pendingBattle || state.pendingBattleReport) {
     return (
       <div className="app combat-app">
         <CombatScreen state={state} dispatch={dispatch} />

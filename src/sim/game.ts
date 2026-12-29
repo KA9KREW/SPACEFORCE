@@ -24,6 +24,7 @@ import { equalizeResearch, rebalanceResearch } from './research'
 import { availableProjects } from './techEffects'
 import { resolveBombardment } from './bombard'
 import {
+  ackBattleReport,
   advanceAi,
   aiAct,
   autoResolveBattle,
@@ -41,12 +42,12 @@ export function createGame(options: NewGameOptions): GameState {
   return generateGame(options)
 }
 
-function afterCombat(state: GameState): GameState {
-  if (state.pendingBattle) advanceAi(state)
+function afterCombat(state: GameState, advance = true): GameState {
+  if (state.pendingBattle && !state.pendingBattle.done && advance) advanceAi(state)
   // Battles often end during AI resolution (missile impacts, the 50-round
   // timeout, the last enemy ship dying on the AI's turn). Resume the
   // interrupted turn whenever combat is no longer waiting on the player.
-  if (state.pendingBattle) return state
+  if (state.pendingBattle || state.pendingBattleReport) return state
   return resumeTurn(state)
 }
 
@@ -229,9 +230,17 @@ export function applyCommand(state: GameState, command: Command): GameState {
     case 'combatAuto':
       if (next.pendingBattle) aiAct(next)
       return afterCombat(next)
+    case 'combatStep':
+      if (next.pendingBattle && !next.pendingBattle.done) aiAct(next)
+      return afterCombat(next, false)
+    case 'combatResumeAi':
+      return afterCombat(next, true)
     case 'combatResolve':
       if (next.pendingBattle) autoResolveBattle(next)
       return afterCombat(next)
+    case 'ackBattleReport':
+      ackBattleReport(next)
+      return resumeTurn(next)
     case 'bombard': {
       const pending = next.pendingBombard
       next.pendingBombard = null
@@ -358,6 +367,8 @@ export function deserializeGame(raw: string): GameState | null {
     parsed.settledStars ??= []
     parsed.techQueue ??= []
     parsed.pendingSalvage ??= null
+    parsed.pendingBattleReport ??= null
+    if (parsed.pendingBattle) parsed.pendingBattle.basesAtStart ??= 0
     parsed.midTurn ??= false
     parsed.links ??= {}
     parsed.gnnQueue ??= []

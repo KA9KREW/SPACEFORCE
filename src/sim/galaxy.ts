@@ -337,6 +337,7 @@ export function generateGame(options: NewGameOptions): GameState {
     events: [{ id: 'start', turn: 1, text: `The ${empires[0]!.name} begin on ${empires[0]!.homeworldName}.`, starId: playerHome?.id }],
     pendingColonize: null,
     pendingBattle: null,
+    pendingBattleReport: null,
     pendingBombard: null,
     pendingInvasion: null,
     pendingTech: null,

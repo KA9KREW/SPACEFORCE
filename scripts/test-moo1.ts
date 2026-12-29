@@ -201,7 +201,9 @@ battleGame.fleets = battleGame.fleets.filter((fleet) => fleet.ownerId === battle
 createBattle(battleGame, foeHome.starId, battleGame.playerId, foe.id)
 assert(battleGame.pendingBattle && battleGame.pendingBattle.stacks.length >= 2, 'battle places both fleets')
 const resolved = applyCommand(battleGame, { type: 'combatResolve' })
-assert(!resolved.pendingBattle, 'auto-resolve clears the battle')
+assert(resolved.pendingBattleReport, 'auto-resolve writes a battle report')
+const closedBattle = applyCommand(resolved, { type: 'ackBattleReport' })
+assert(!closedBattle.pendingBattle && !closedBattle.pendingBattleReport, 'auto-resolve clears the battle')
 
 const bombGame = createGame({ seed: 6, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'terran', color: '#3aa0ff', leaderName: 'Chancellor', homeworldName: 'Terra' })
 const bombFoe = bombGame.colonies.find((colony) => colony.ownerId !== bombGame.playerId)!
@@ -228,6 +230,7 @@ function clearBlocks(current: typeof soak): typeof soak {
     guard < 40 &&
     (next.pendingColonize ||
       next.pendingBattle ||
+      next.pendingBattleReport ||
       next.pendingBombard ||
       next.pendingInvasion ||
       next.pendingTech ||
@@ -243,7 +246,8 @@ function clearBlocks(current: typeof soak): typeof soak {
     guard += 1
     if (next.pendingTech) next = applyCommand(next, { type: 'ackTech' })
     else if (next.pendingSalvage) next = applyCommand(next, { type: 'ackSalvage' })
-    else if (next.pendingBattle) next = applyCommand(next, { type: 'combatResolve' })
+    else if (next.pendingBattle && !next.pendingBattle.done) next = applyCommand(next, { type: 'combatResolve' })
+    else if (next.pendingBattleReport) next = applyCommand(next, { type: 'ackBattleReport' })
     else if (next.pendingBombard) next = applyCommand(next, { type: 'bombard', accept: false })
     else if (next.pendingInvasion) next = applyCommand(next, { type: 'ackInvasion' })
     else if (next.pendingColonize) next = applyCommand(next, { type: 'colonize', accept: true })

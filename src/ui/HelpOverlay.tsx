@@ -37,7 +37,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   },
   combat: {
     title: 'Tactical Combat',
-    lines: ['Move, then Fire, or Fire then Move. Specials uses cloak, repulsor, stasis, or black-hole gear.', 'Planet inspects the colony. Scan reads a stack’s HP, shields, defenses, speed, weapons, and specials.', 'Wait delays the stack. Retreat leaves the battle. Auto-Resolve finishes the fight. Esc does not abandon combat.'],
+    lines: ['Move, then Fire, or Fire then Move. Specials uses cloak, repulsor, stasis, or black-hole gear.', 'Planet inspects the colony. Scan reads a stack’s HP, shields, defenses, speed, weapons, and specials.', 'Wait delays the stack. Retreat leaves the battle. Auto plays the fight on the board; tap Auto or Manual to take control back. Speed cycles 1x / 2x / 4x. A battle report follows every fight. Esc does not abandon combat.'],
   },
 }
 

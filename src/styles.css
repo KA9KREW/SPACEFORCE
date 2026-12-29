@@ -640,7 +640,12 @@ button { cursor: pointer; }
   border-radius: 8px;
   font-size: 0.8rem;
 }
-.combat-actions { display: grid; grid-template-columns: repeat(10, 1fr); gap: 0.2rem; padding: 0.2rem; }
+.combat-actions { display: grid; grid-template-columns: repeat(12, 1fr); gap: 0.2rem; padding: 0.2rem; }
+.battle-report-back { z-index: 26; }
+.battle-report { width: min(520px, calc(100% - 0.6rem)); }
+.battle-report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin: 0.35rem 0; }
+.battle-report-side { display: grid; gap: 0.12rem; background: #0d1526; border: 1px solid var(--line); border-radius: 8px; padding: 0.35rem 0.45rem; font-size: 0.86rem; }
+.battle-report-planet { margin: 0.2rem 0 0.4rem; }
 .assault { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .play-screen { position: relative; }
 .assault-cinema {
@@ -922,7 +927,10 @@ button { cursor: pointer; }
   .planet-modal { grid-template-columns: 120px 1fr; }
   .fleet-modal { max-height: calc(100% - 0.3rem); }
   .tech-row { grid-template-columns: 18px 72px 1fr 28px 32px 32px minmax(70px, 1fr); font-size: 0.72rem; }
-  .combat-actions { grid-template-columns: repeat(5, 1fr); }
+  .combat-actions { grid-template-columns: repeat(6, 1fr); }
+  .battle-report { width: calc(100% - 0.4rem); max-height: calc(100% - 0.3rem); padding: 0.28rem; }
+  .battle-report header h2 { font-size: 0.88rem; }
+  .battle-report-side { font-size: 0.72rem; padding: 0.22rem 0.3rem; }
   .combat-actions .btn { min-height: 28px; padding: 0.08rem; font-size: 0.68rem; }
   .combat-top { font-size: 0.7rem; gap: 0.3rem; }
   .combat-inspect { bottom: 4.4rem; font-size: 0.68rem; }

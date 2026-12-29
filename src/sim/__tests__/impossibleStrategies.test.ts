@@ -50,6 +50,7 @@ function clearBlocks(current: GameState): GameState {
     guard < 40 &&
     (next.pendingColonize ||
       next.pendingBattle ||
+      next.pendingBattleReport ||
       next.pendingBombard ||
       next.pendingInvasion ||
       next.pendingTech ||
@@ -65,7 +66,8 @@ function clearBlocks(current: GameState): GameState {
     guard += 1
     if (next.pendingTech) next = applyCommand(next, { type: 'ackTech' })
     else if (next.pendingSalvage) next = applyCommand(next, { type: 'ackSalvage' })
-    else if (next.pendingBattle) next = applyCommand(next, { type: 'combatResolve' })
+    else if (next.pendingBattle && !next.pendingBattle.done) next = applyCommand(next, { type: 'combatResolve' })
+    else if (next.pendingBattleReport) next = applyCommand(next, { type: 'ackBattleReport' })
     else if (next.pendingBombard) next = applyCommand(next, { type: 'bombard', accept: false })
     else if (next.pendingInvasion) next = applyCommand(next, { type: 'ackInvasion' })
     else if (next.pendingColonize) next = applyCommand(next, { type: 'colonize', accept: true })
@@ -287,7 +289,9 @@ describe('Miniaturized counters and missile-base defense', () => {
     expect(state.pendingBattle?.stacks.some((stack) => stack.designId === 'base')).toBe(true)
     expect(state.pendingBattle?.stacks.some((stack) => stack.designId === 'planet' && stack.shield >= 5)).toBe(true)
     const resolved = applyCommand(state, { type: 'combatResolve' })
-    expect(resolved.pendingBattle).toBeNull()
+    expect(resolved.pendingBattleReport).toBeTruthy()
+    const closed = applyCommand(resolved, { type: 'ackBattleReport' })
+    expect(closed.pendingBattle).toBeNull()
 
     const boatGame = impossibleGame(33, 1)
     const player = boatGame.empires[0]!
@@ -322,7 +326,8 @@ describe('Miniaturized counters and missile-base defense', () => {
       expect(afterWait.pendingBattle || afterWait.pendingBombard || !afterWait.pendingBattle).toBeTruthy()
     }
     const retreated = applyCommand(boatGame, { type: 'combatResolve' })
-    expect(retreated.pendingBattle).toBeNull()
+    expect(retreated.pendingBattleReport).toBeTruthy()
+    expect(applyCommand(retreated, { type: 'ackBattleReport' }).pendingBattle).toBeNull()
   })
 })
 

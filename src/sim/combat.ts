@@ -5,7 +5,7 @@ import { colonyAt, designWarp, empireById, starById } from './query'
 import { awardGuardianSpoils } from './orion'
 import { Rng } from './rng'
 import { baseHits, battleComputer, ecmLevel, shieldClass, transportHits } from './techEffects'
-import type { BattleState, CombatStack, GameState } from './types'
+import type { BattleReport, BattleState, CombatStack, GameState } from './types'
 
 export const GRID_W = 10
 export const GRID_H = 9
@@ -290,6 +290,7 @@ export function createBattle(state: GameState, starId: string, attackerId: strin
     done: false,
     winnerId: null,
     planetHits: 0,
+    basesAtStart: colony?.bases ?? 0,
   }
   state.pendingBattle = battle
   pickActive(state)
@@ -723,8 +724,54 @@ export function finishBattle(state: GameState): void {
     if (!state.settledStars.includes(battle.starId)) state.settledStars.push(battle.starId)
   }
   if (!state.settledStars.includes(battle.starId)) state.settledStars.push(battle.starId)
-  state.pendingBattle = null
+  const playerIn = battle.attackerId === state.playerId || battle.defenderId === state.playerId
+  if (playerIn) state.pendingBattleReport = buildBattleReport(state, battle)
+  else state.pendingBattle = null
   void HULL_DEFS
+}
+
+export function ackBattleReport(state: GameState): void {
+  state.pendingBattleReport = null
+  state.pendingBattle = null
+}
+
+function addCount(bucket: Record<string, number>, name: string, count: number): void {
+  if (count <= 0) return
+  bucket[name] = (bucket[name] ?? 0) + count
+}
+
+function sideReport(battle: BattleState, empireId: string): { empireId: string; lost: Record<string, number>; survived: Record<string, number> } {
+  const lost: Record<string, number> = {}
+  const survived: Record<string, number> = {}
+  for (const stack of battle.stacks) {
+    if (stack.ownerId !== empireId || stack.designId === 'base' || stack.designId === 'planet') continue
+    const start = stack.hullHp.length
+    const live = stack.retreated ? 0 : stackCount(stack)
+    const kept = stack.retreated ? stackCount(stack) : live
+    addCount(survived, stack.name, kept)
+    addCount(lost, stack.name, Math.max(0, start - kept))
+  }
+  return { empireId, lost, survived }
+}
+
+function buildBattleReport(state: GameState, battle: BattleState): BattleReport {
+  const playerId = state.playerId
+  const playerStacks = battle.stacks.filter((stack) => stack.ownerId === playerId && stack.designId !== 'planet' && stack.designId !== 'base')
+  const playerRetreated = playerStacks.length > 0 && playerStacks.every((stack) => stack.retreated || stackCount(stack) <= 0) && playerStacks.some((stack) => stack.retreated)
+  const timeout = battle.round > 50
+  let result: BattleReport['result'] = battle.winnerId === playerId ? 'Victory' : 'Defeat'
+  if (playerRetreated) result = 'Retreated'
+  else if (timeout) result = battle.winnerId === playerId ? 'Victory' : 'Draw'
+  const basesLeft = battle.stacks.find((stack) => stack.id === 'bases')
+  return {
+    starId: battle.starId,
+    result,
+    attacker: sideReport(battle, battle.attackerId),
+    defender: sideReport(battle, battle.defenderId),
+    basesDestroyed: Math.max(0, (battle.basesAtStart ?? 0) - (basesLeft ? stackCount(basesLeft) : 0)),
+    planetHits: battle.planetHits,
+    planetInvolved: battle.stacks.some((stack) => stack.designId === 'planet'),
+  }
 }
 
 export function combatShips(ships: Record<string, number>): number {

@@ -191,6 +191,23 @@ export type BattleState = {
   done: boolean
   winnerId: string | null
   planetHits: number
+  basesAtStart: number
+}
+
+export type BattleSideReport = {
+  empireId: string
+  lost: Record<string, number>
+  survived: Record<string, number>
+}
+
+export type BattleReport = {
+  starId: string
+  result: 'Victory' | 'Defeat' | 'Retreated' | 'Draw'
+  attacker: BattleSideReport
+  defender: BattleSideReport
+  basesDestroyed: number
+  planetHits: number
+  planetInvolved: boolean
 }
 
 export type GroundRound = {
@@ -301,6 +318,7 @@ export type GameState = {
   events: GameEvent[]
   pendingColonize: { starId: string; fleetId: string } | null
   pendingBattle: BattleState | null
+  pendingBattleReport: BattleReport | null
   pendingBombard: { starId: string; attackerId: string } | null
   pendingInvasion: InvasionReport | null
   pendingTech: TechNotice | null
@@ -372,7 +390,10 @@ export type Command =
   | { type: 'combatDone'; stackId: string }
   | { type: 'combatSpecial'; stackId: string; special: string; targetId?: string }
   | { type: 'combatAuto' }
+  | { type: 'combatStep' }
+  | { type: 'combatResumeAi' }
   | { type: 'combatResolve' }
+  | { type: 'ackBattleReport' }
   | { type: 'bombard'; accept: boolean }
   | { type: 'ackInvasion' }
   | { type: 'setSecurity'; pct: number }
