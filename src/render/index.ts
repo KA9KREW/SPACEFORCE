@@ -1,6 +1,7 @@
 export * from './galaxyView'
 export * from './combatView'
 export * from './combatFx'
+export * from './bombardView'
 export * from './planetPreview'
 export * from './planetMesh'
 export * from './assets'

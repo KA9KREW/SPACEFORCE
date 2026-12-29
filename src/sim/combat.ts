@@ -8,9 +8,9 @@ import { baseHits, battleComputer, ecmLevel, shieldClass, transportHits } from '
 import type { BattleState, CombatStack, GameState } from './types'
 
 export const GRID_W = 10
-export const GRID_H = 8
-export const PLANET_ROW = 3
-const SPAWN_ROWS = [3, 4, 2, 5, 1, 6, 0, 7]
+export const GRID_H = 9
+export const PLANET_ROW = 4
+const SPAWN_ROWS = [4, 5, 3, 6, 2, 7, 1, 8, 0]
 
 function rngOf(state: GameState): Rng {
   const rng = new Rng(state.rngState)

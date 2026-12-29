@@ -251,7 +251,7 @@ export function brightenShipMaterials(root: THREE.Object3D, intensity = 1.28) {
     for (const mat of mats) {
       const std = mat as THREE.MeshStandardMaterial
       if ('envMapIntensity' in std) std.envMapIntensity = intensity
-      if ('emissiveIntensity' in std && std.emissiveIntensity < 0.18) std.emissiveIntensity = 0.18
+      if ('emissiveIntensity' in std && std.emissiveIntensity < 0.18) std.emissiveIntensity = 0.12
     }
   })
 }

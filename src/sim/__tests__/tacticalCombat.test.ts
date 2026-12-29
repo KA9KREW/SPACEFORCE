@@ -16,9 +16,9 @@ function battleGame(seed = 11): GameState {
 }
 
 describe('MOO1 tactical combat arena', () => {
-  it('uses a 10×8 grid with far-left and far-right starting columns', () => {
+  it('uses a 10×9 grid with far-left and far-right starting columns', () => {
     expect(GRID_W).toBe(10)
-    expect(GRID_H).toBe(8)
+    expect(GRID_H).toBe(9)
     const state = battleGame()
     const foe = state.empires[1]!
     const foeHome = state.colonies.find((colony) => colony.ownerId === foe.id)!
@@ -33,11 +33,12 @@ describe('MOO1 tactical combat arena', () => {
     expect(enemyStacks.length).toBeGreaterThan(0)
     expect(playerStacks.every((stack) => stack.x === 0)).toBe(true)
     expect(enemyStacks.every((stack) => stack.x === 9)).toBe(true)
-    expect(playerStacks.every((stack) => stack.y >= 0 && stack.y <= 7)).toBe(true)
+    expect(playerStacks.every((stack) => stack.y >= 0 && stack.y <= 8)).toBe(true)
     expect(new Set(playerStacks.map((stack) => stack.y)).size).toBe(playerStacks.length)
+    expect(playerStacks.some((stack) => stack.y === PLANET_ROW)).toBe(true)
   })
 
-  it('places an enemy-owned planet on column 8, row 3 and blocks that square', () => {
+  it('places an enemy-owned planet on column 8, row 4 and blocks that square', () => {
     const state = battleGame(13)
     const foe = state.empires[1]!
     const foeHome = state.colonies.find((colony) => colony.ownerId === foe.id)!
@@ -58,7 +59,7 @@ describe('MOO1 tactical combat arena', () => {
     expect(attacker.y).toBe(PLANET_ROW)
   })
 
-  it('places a player-owned defended planet on column 1, row 3', () => {
+  it('places a player-owned defended planet on column 1, row 4', () => {
     const state = battleGame(17)
     const home = state.colonies.find((colony) => colony.ownerId === state.playerId)!
     home.bases = 6

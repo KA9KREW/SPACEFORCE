@@ -19,7 +19,7 @@ export type CombatViewHandle = {
   dispose: () => void
 }
 
-const TILT = THREE.MathUtils.degToRad(18)
+const TILT = THREE.MathUtils.degToRad(31)
 
 function combatBackdrop(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
@@ -55,28 +55,28 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
   renderer.setPixelRatio(rendererPixelRatio())
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.08
+  renderer.toneMappingExposure = 1.0
   renderer.setClearColor(0x050814, 1)
 
   const scene = new THREE.Scene()
   const backdrop = combatBackdrop()
   scene.background = backdrop
-  const camera = new THREE.OrthographicCamera(-6, 6, 5, -5, 0.1, 80)
-  const hemi = new THREE.HemisphereLight(0xe6f2ff, 0x3b4a68, 1.35)
-  const ambient = new THREE.AmbientLight(0xffffff, 0.55)
-  const key = new THREE.DirectionalLight(0xfff6e8, 2.8)
-  key.position.set(8.2, 6.4, 2.2)
-  const fill = new THREE.DirectionalLight(0x99ccff, 1.6)
-  fill.position.set(-5.2, 3.4, 4.4)
-  const rim = new THREE.DirectionalLight(0xd8ecff, 2.2)
-  rim.position.set(-1.4, 6.6, -6.2)
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 120)
+  const hemi = new THREE.HemisphereLight(0xc9ddff, 0x1a2230, 0.62)
+  const ambient = new THREE.AmbientLight(0xffffff, 0.22)
+  const key = new THREE.DirectionalLight(0xfff1dc, 2.35)
+  key.position.set(7.4, 8.6, 5.8)
+  const fill = new THREE.DirectionalLight(0x8eb6e0, 0.55)
+  fill.position.set(-4.6, 2.2, 3.8)
+  const rim = new THREE.DirectionalLight(0x9fd4ff, 1.45)
+  rim.position.set(-2.2, 4.8, -7.4)
   scene.add(hemi, ambient, key, fill, rim)
 
   const pmrem = new THREE.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
   const env = pmrem.fromScene(room, 0.04).texture
   scene.environment = env
-  scene.environmentIntensity = 1.22
+  scene.environmentIntensity = 0.72
   pmrem.dispose()
   disposeObject3D(room)
 
@@ -141,16 +141,40 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
   )
 
   const fitCamera = () => {
-    const halfW = GRID_W / 2 / 0.92
-    const halfH = GRID_H / 2 / 0.92
-    camera.left = -halfW
-    camera.right = halfW
-    camera.top = halfH
-    camera.bottom = -halfH
-    camera.near = 0.1
-    camera.far = 80
+    const width = Math.max(1, canvas.clientWidth)
+    const height = Math.max(1, canvas.clientHeight)
+    camera.aspect = width / height
     const target = new THREE.Vector3(GRID_W * 0.5, 0, GRID_H * 0.5)
-    const distance = 16
+    const corners = [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(GRID_W, 0, 0),
+      new THREE.Vector3(0, 0, GRID_H),
+      new THREE.Vector3(GRID_W, 0, GRID_H),
+      new THREE.Vector3(0, 0.7, 0),
+      new THREE.Vector3(GRID_W, 0.7, GRID_H),
+    ]
+    let distance = 14
+    for (let i = 0; i < 12; i += 1) {
+      camera.position.set(target.x, Math.cos(TILT) * distance, target.z + Math.sin(TILT) * distance)
+      camera.up.set(0, 1, 0)
+      camera.lookAt(target)
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld(true)
+      let minX = 1
+      let maxX = -1
+      let minY = 1
+      let maxY = -1
+      for (const corner of corners) {
+        const projected = corner.clone().project(camera)
+        minX = Math.min(minX, projected.x)
+        maxX = Math.max(maxX, projected.x)
+        minY = Math.min(minY, projected.y)
+        maxY = Math.max(maxY, projected.y)
+      }
+      const fill = Math.max((maxX - minX) / 2, (maxY - minY) / 2)
+      if (fill < 0.001) break
+      distance *= fill / 0.93
+    }
     camera.position.set(target.x, Math.cos(TILT) * distance, target.z + Math.sin(TILT) * distance)
     camera.up.set(0, 1, 0)
     camera.lookAt(target)
@@ -224,7 +248,7 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
   const lockShipPose = (mesh: THREE.Object3D, facing: number) => {
     mesh.rotation.order = 'YXZ'
     mesh.rotation.y = facing
-    mesh.rotation.x = -0.42
+    mesh.rotation.x = -0.18
     mesh.rotation.z = 0
     mesh.userData.facing = facing
     mesh.userData.lockedFacing = facing
@@ -305,7 +329,7 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
         const colony = game.colonies.find((item) => item.starId === battle?.starId)
         void loadPlanetMesh({
           biome: star?.planet?.environment ?? 'terran',
-          radius: 0.46,
+          radius: 0.62,
           colonized: true,
           shielded: (colony?.planetShield ?? stack.shield) > 0,
         }).then((mesh) => {
@@ -332,8 +356,8 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
           disposeObject3D(mesh)
           return
         }
-        brightenShipMaterials(mesh, 1.22)
-        mesh.scale.multiplyScalar(stack.hull === 'large' || stack.hull === 'huge' ? 1.28 : 1.42)
+        brightenShipMaterials(mesh, 0.72)
+        mesh.scale.multiplyScalar(stack.hull === 'large' || stack.hull === 'huge' ? 1.85 : 1.95)
         const previous = lastPos.get(stack.id)
         mesh.position.copy(previous ?? dest)
         mesh.userData.stackId = stack.id
@@ -379,7 +403,7 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
       const delta = Math.atan2(Math.sin(facing - current), Math.cos(facing - current))
       obj.rotation.order = 'YXZ'
       obj.rotation.y = current + delta * (1 - Math.exp(-dt * 10))
-      obj.rotation.x = -0.42
+      obj.rotation.x = -0.18
       obj.rotation.z = 0
       obj.userData.facing = obj.rotation.y
     }

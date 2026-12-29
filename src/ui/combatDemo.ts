@@ -15,7 +15,17 @@ function armedGame(): GameState {
   const foe = state.empires[1]!
   foe.raceId = 'varkhul'
   foe.color = '#ff6b4a'
-  player.tech.known.push('nuclear-missile', 'nuclear-bomb', 'battle-scanner', 'laser')
+  player.tech.known.push(
+    'nuclear-missile',
+    'nuclear-bomb',
+    'fusion-bomb',
+    'antimatter-bomb',
+    'omega-bomb',
+    'spores',
+    'battle-scanner',
+    'laser',
+    'plasma',
+  )
   foe.tech.known.push('nuclear-missile', 'laser')
   const cruiser = quoteDesign(
     player,
@@ -30,6 +40,7 @@ function armedGame(): GameState {
       maneuver: 2,
       weapons: [
         { id: 'laser', count: 2, heavy: false },
+        { id: 'plasma', count: 1, heavy: false },
         { id: 'nuclear-missile', count: 2, heavy: false },
         { id: 'nuclear-bomb', count: 2, heavy: false },
       ],
@@ -111,6 +122,7 @@ export function createCombatDemo(): GameState {
 
 export function createBombardDemo(): GameState {
   const state = armedGame()
+  const player = state.empires[0]!
   const foe = state.empires[1]!
   const foeHome = state.colonies.find((colony) => colony.ownerId === foe.id)!
   foeHome.bases = 3
@@ -118,7 +130,29 @@ export function createBombardDemo(): GameState {
   foeHome.factories = 28
   const playerFleet = state.fleets.find((fleet) => fleet.ownerId === state.playerId)!
   playerFleet.starId = foeHome.starId
-  playerFleet.ships = { 'demo-cruiser': 2, fighter: 4 }
+  const bomber = quoteDesign(
+    player,
+    {
+      name: 'Aetheri Bomber',
+      hull: 'large',
+      computer: 2,
+      shield: 1,
+      ecm: 0,
+      armor: 'titanium',
+      engine: 2,
+      maneuver: 2,
+      weapons: [
+        { id: 'fusion-bomb', count: 2, heavy: false },
+        { id: 'antimatter-bomb', count: 1, heavy: false },
+        { id: 'omega-bomb', count: 1, heavy: false },
+        { id: 'nuclear-bomb', count: 1, heavy: false },
+      ],
+      specials: [],
+    },
+    'demo-bomber',
+  )
+  player.designs.push({ ...bomber, legal: true, id: 'demo-bomber' })
+  playerFleet.ships = { 'demo-cruiser': 1, 'demo-bomber': 1, fighter: 2 }
   state.fleets = state.fleets.filter((fleet) => fleet.ownerId === state.playerId || fleet.starId !== foeHome.starId)
   state.pendingBombard = { starId: foeHome.starId, attackerId: state.playerId }
   state.selectedStarId = foeHome.starId
