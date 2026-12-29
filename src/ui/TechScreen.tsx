@@ -1,5 +1,7 @@
-import { TECH_BY_ID, TECH_FIELDS, type TechField } from '../data'
+import { useState } from 'react'
+import { TECH_BY_ID, TECH_FIELDS, type TechDef, type TechField } from '../data'
 import { LockToggle } from './LockToggle'
+import { TechDetailPanel } from './TechDetail'
 import {
   availableProjects,
   bulbFill,
@@ -18,6 +20,7 @@ export function TechScreen({
   onLock,
   onEqual,
   onProject,
+  onLibrary,
   onClose,
 }: {
   state: GameState
@@ -25,14 +28,17 @@ export function TechScreen({
   onLock: (field: TechField) => void
   onEqual: () => void
   onProject: (field: TechField, techId: string) => void
+  onLibrary: () => void
   onClose: () => void
 }) {
   const empire = playerEmpire(state)
+  const [inspect, setInspect] = useState<TechDef | null>(null)
   return (
     <div className="full-panel" data-testid="tech-screen">
       <header className="full-head">
         <h2>Technology</h2>
         <span>Fund {Math.floor(empire.tech.pending)} · sliders {researchSliderSum(empire)}%</span>
+        <button className="btn" data-testid="tech-library-open" onClick={onLibrary}>Library</button>
         <button className="btn" onClick={onEqual}>Equal</button>
         <button className="btn" onClick={onClose}>OK</button>
       </header>
@@ -44,6 +50,7 @@ export function TechScreen({
           const options = availableProjects(empire, field.id)
           const project = empire.tech.project[field.id]
           const unlocked = techsIn(empire, field.id)
+          const researching = project ? TECH_BY_ID[project] : undefined
           return (
             <div key={field.id} className="tech-block">
             <div className="tech-row">
@@ -73,12 +80,32 @@ export function TechScreen({
                 {options.length === 0 && !project && <option value="">None</option>}
               </select>
             </div>
-            <div className="tech-known muted">{unlocked.map((tech) => tech.name).join(' · ') || 'No discoveries yet'}{project && TECH_BY_ID[project] ? ` · researching ${TECH_BY_ID[project]!.name}` : ''}</div>
+            <div className="tech-known muted">
+              {unlocked.length === 0 && !researching ? 'No discoveries yet' : null}
+              {unlocked.map((tech, index) => (
+                <span key={tech.id}>
+                  {index > 0 ? ' · ' : ''}
+                  <button type="button" className="tech-name-btn" data-testid={`tech-known-${tech.id}`} onClick={() => setInspect(tech)}>
+                    {tech.name}
+                  </button>
+                </span>
+              ))}
+              {researching ? (
+                <span>
+                  {unlocked.length > 0 ? ' · ' : ''}
+                  researching{' '}
+                  <button type="button" className="tech-name-btn" data-testid={`tech-researching-${researching.id}`} onClick={() => setInspect(researching)}>
+                    {researching.name}
+                  </button>
+                </span>
+              ) : null}
+            </div>
             </div>
           )
         })}
       </div>
-      <p className="muted tech-note">Bulbs fill toward the base cost. Past that, the number is the breakthrough chance this turn.</p>
+      <p className="muted tech-note">Tap a known or researching tech for its description. Library lists every discovery. Bulbs fill toward the base cost.</p>
+      {inspect ? <TechDetailPanel tech={inspect} onClose={() => setInspect(null)} /> : null}
     </div>
   )
 }

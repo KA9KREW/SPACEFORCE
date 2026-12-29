@@ -61,6 +61,7 @@ import {
 } from './sim'
 import { GalaxyCanvas } from './ui/GalaxyCanvas'
 import { TechScreen } from './ui/TechScreen'
+import { TechLibrary } from './ui/TechLibrary'
 import { DesignScreen } from './ui/DesignScreen'
 import { CombatScreen } from './ui/CombatScreen'
 import { BombardCinema } from './ui/BombardCinema'
@@ -89,7 +90,7 @@ const ColonyLanding = lazy(() => import('./ui/ColonyLanding').then((mod) => ({ d
 const InvasionCinema = lazy(() => import('./ui/InvasionCinema').then((mod) => ({ default: mod.InvasionCinema })))
 
 type Screen = 'menu' | 'setup' | 'game'
-type Overlay = null | 'game' | 'design' | 'fleet' | 'map' | 'races' | 'planets' | 'tech' | 'planet' | 'save' | 'load' | 'reloc' | 'trans' | 'colonize'
+type Overlay = null | 'game' | 'design' | 'fleet' | 'map' | 'races' | 'planets' | 'tech' | 'library' | 'planet' | 'save' | 'load' | 'reloc' | 'trans' | 'colonize'
 
 const SLIDER_LABEL: Record<SliderId, string> = { ship: 'Ship', def: 'Def', ind: 'Ind', eco: 'Eco', tech: 'Tech' }
 
@@ -102,7 +103,7 @@ function helpScreenFor(opts: {
   if (opts.combat) return 'combat'
   if (opts.screen !== 'game') return opts.screen
   if (opts.fleet) return 'fleet'
-  if (opts.overlay === 'design' || opts.overlay === 'tech' || opts.overlay === 'races') return opts.overlay
+  if (opts.overlay === 'design' || opts.overlay === 'tech' || opts.overlay === 'library' || opts.overlay === 'races') return opts.overlay
   return 'game'
 }
 
@@ -119,6 +120,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('menu')
   const [state, setState] = useState<GameState | null>(null)
   const [overlay, setOverlay] = useState<Overlay>(null)
+  const [libraryBack, setLibraryBack] = useState<Overlay>(null)
   const [selectedFleetId, setSelectedFleetId] = useState<string | null>(null)
   const [hoverStarId, setHoverStarId] = useState<string | null>(null)
   const [previewDest, setPreviewDest] = useState<string | null>(null)
@@ -250,6 +252,10 @@ export default function App() {
           setOverlay(null)
           return
         }
+        if (overlay === 'library') {
+          setOverlay(libraryBack)
+          return
+        }
         if (overlay) {
           setOverlay(null)
           return
@@ -272,7 +278,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [helpOpen, overlay, planetView, screen, state])
+  }, [helpOpen, libraryBack, overlay, planetView, screen, state])
 
   useEffect(() => {
     setMusicMode(state?.pendingBattle ? 'combat' : 'galaxy')
@@ -629,6 +635,7 @@ export default function App() {
             <button className="btn" data-testid="colony-landing-toggle" onClick={() => { const next = !landingOn; setLandingOn(next); setColonyLandingEnabled(next) }}>{landingOn ? 'Colony landing scene: On' : 'Colony landing scene: Off'}</button>
             <button className="btn" data-testid="invasion-scene-toggle" onClick={() => { const next = !invasionOn; setInvasionOn(next); setInvasionSceneEnabled(next) }}>{invasionOn ? 'Invasion scene: On' : 'Invasion scene: Off'}</button>
             <button className="btn" data-testid="fullscreen-toggle" onClick={() => { void toggleFullscreen() }}>Fullscreen</button>
+            <button className="btn" data-testid="game-tech-library" onClick={() => { setLibraryBack(null); setOverlay('library') }}>Tech Library</button>
             <button className="btn" onClick={() => setHelpOpen(true)}>Quick Help (F1)</button>
           </div>
         </Modal>
@@ -663,7 +670,11 @@ export default function App() {
           onLock={(field) => dispatch({ type: 'toggleResearchLock', field })}
           onEqual={() => dispatch({ type: 'equalizeResearch' })}
           onProject={(field, techId) => dispatch({ type: 'setProject', field, techId })}
+          onLibrary={() => { setLibraryBack('tech'); setOverlay('library') }}
         />
+      )}
+      {overlay === 'library' && (
+        <TechLibrary state={state} onClose={() => setOverlay(libraryBack)} />
       )}
       {(state.pendingBombard || bombardReport) && (
         <BombardCinema

@@ -267,6 +267,7 @@ Rules follow Chapters 7–10 of the Official Strategy Guide. SpaceForce names ma
 - Continuous investment earns interest of min(15% of invested, 2 × this turn spend). A zero allotment shelves the project and cuts invested research by 10%.
 - After the base cost is paid, breakthrough chance rises 1% per extra 2% of base cost.
 - Tech level = floor(80% of the highest discovery) + 1 + discoveries beyond the starting techs, capped at 99.
+- Every empire starts knowing tech #1 of each field: Battle Scanner, Reserve Fuel Tanks, Class I Deflector Shields, Ecological Restoration, Retro Engines, and Lasers. Battle Computer Mark I, Nuclear Missiles, and Nuclear Bombs are also starting kit even though they are not field tech #1.
 - Each empire rolls a limited list with racial affinity (Excellent 80%, Good 65%, Average 50%, Poor 30%). Every quintile keeps at least one tech. The list always includes a planetary shield, robotic controls, a missile, and Hydrogen or Deuterium fuel.
 
 ### Design and combat

@@ -20,7 +20,7 @@ import { ackGnn } from './events'
 import { castPlayerVote, resolveCouncilVerdict } from './council'
 import { colonyAt, empireById } from './query'
 import { canFitDesign, quoteDesign } from './design'
-import { equalizeResearch, rebalanceResearch } from './research'
+import { ensureProjects, equalizeResearch, rebalanceResearch } from './research'
 import { availableProjects } from './techEffects'
 import { resolveBombardment } from './bombard'
 import {
@@ -36,7 +36,7 @@ import {
   waitStack,
 } from './combat'
 import type { Command, GameState, NewGameOptions } from './types'
-import { MAX_DESIGNS } from '../data'
+import { MAX_DESIGNS, STARTING_TECH_IDS, TECH_FIELD_IDS, startingTech } from '../data'
 
 export function createGame(options: NewGameOptions): GameState {
   return generateGame(options)
@@ -320,6 +320,22 @@ export function applyCommand(state: GameState, command: Command): GameState {
   }
 }
 
+function grantStartingTechs(empire: GameState['empires'][number]): void {
+  empire.tech ??= startingTech()
+  empire.tech.known ??= []
+  empire.tech.tree ??= []
+  empire.tech.project ??= startingTech().project
+  for (const id of STARTING_TECH_IDS) {
+    if (!empire.tech.known.includes(id)) empire.tech.known.push(id)
+  }
+  empire.tech.tree = empire.tech.tree.filter((id) => !STARTING_TECH_IDS.includes(id))
+  for (const field of TECH_FIELD_IDS) {
+    const project = empire.tech.project[field]
+    if (project && STARTING_TECH_IDS.includes(project)) empire.tech.project[field] = null
+  }
+  ensureProjects(empire)
+}
+
 export function serializeGame(state: GameState): string {
   return JSON.stringify(state)
 }
@@ -353,7 +369,12 @@ export function deserializeGame(raw: string): GameState | null {
     }
     for (const empire of parsed.empires ?? []) {
       empire.intel ??= {}
+      grantStartingTechs(empire)
     }
+    if (parsed.pendingTech && STARTING_TECH_IDS.includes(parsed.pendingTech.id)) {
+      parsed.pendingTech = parsed.techQueue.find((note) => !STARTING_TECH_IDS.includes(note.id)) ?? null
+    }
+    parsed.techQueue = (parsed.techQueue ?? []).filter((note) => !STARTING_TECH_IDS.includes(note.id))
     for (const colony of parsed.colonies ?? []) {
       const empire = parsed.empires.find((item) => item.id === colony.ownerId)
       if (!empire) continue

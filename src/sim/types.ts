@@ -311,6 +311,7 @@ export type SpyReport = {
   text: string
   starId?: string
   actorId?: string
+  techId?: string
 }
 
 export type SalvageNotice = {

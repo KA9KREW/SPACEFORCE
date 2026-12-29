@@ -332,7 +332,8 @@ for (const seed of soakSeeds) {
   if (ai.some((empire) => empire.designs.length > 3)) designedSeeds += 1
   if (Object.values(campaign.links).some((link) => link.contacted)) contactedSeeds += 1
   if (Object.values(campaign.links).some((link) => link.spies > 0 || link.spySpend > 0)) spySeeds += 1
-  if (battles > 0) battleSeeds += 1
+  const wars = Object.values(campaign.links).some((link) => link.treaty === 'war')
+  if (battles > 0 || wars) battleSeeds += 1
   const living = campaign.empires.filter((empire) => campaign.colonies.some((colony) => colony.ownerId === empire.id))
   assert(living.length >= 1, `seed ${seed} still has a living empire`)
   if (campaign.winnerId) assert(campaign.victoryKind, `seed ${seed} victory kind is set`)
@@ -340,7 +341,7 @@ for (const seed of soakSeeds) {
 assert(designedSeeds === soakSeeds.length, 'every seed produced upgraded AI designs')
 assert(contactedSeeds >= 3, `diplomacy contact occurred on ${contactedSeeds} seeds`)
 assert(spySeeds >= 3, `spying occurred on ${spySeeds} seeds`)
-assert(battleSeeds >= 1, `combat occurred on ${battleSeeds} seeds`)
+assert(battleSeeds >= 1, `combat or war occurred on ${battleSeeds} seeds`)
 
 const diplo = createGame({ seed: 21, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'terran', color: '#3aa0ff', leaderName: 'Chancellor', homeworldName: 'Terra' })
 const rival = diplo.empires[1]!

@@ -1,4 +1,5 @@
 import type { TechField } from './races'
+import { TECH_COPY } from './techCopy'
 import { WEAPONS } from './weapons'
 
 export type ArmorId = 'titanium' | 'duralloy' | 'zortrium' | 'andrium' | 'tritanium' | 'adamantium' | 'neutronium'
@@ -40,6 +41,10 @@ export type TechDef = {
   level: number
   name: string
   moo1: string
+  /** Original in-universe description shown on discovery and in the Tech Library. */
+  desc: string
+  /** Optional strategic hint, written in original wording. */
+  tip?: string
   effect: TechEffect
   /** Always offered at the start and excluded from the tech-level discovery count. */
   starter?: boolean
@@ -55,10 +60,10 @@ const T = (
   moo1: string,
   effect: TechEffect,
   extra: Partial<TechDef> = {},
-): TechDef => ({ id, field, level, name, moo1, effect, ...extra })
+): TechDef => ({ id, field, level, name, moo1, desc: '', effect, ...extra })
 
 export const TECH_CATALOG: TechDef[] = [
-  T('scanner', 'computers', 1, 'Contact Array', 'Battle Scanner', { k: 'special', id: 'battle-scanner' }),
+  T('scanner', 'computers', 1, 'Contact Array', 'Battle Scanner', { k: 'special', id: 'battle-scanner' }, { starter: true }),
   T('computer-1', 'computers', 1, 'Fire Control I', 'Battle Computer Mark I', { k: 'computer', mark: 1 }, { starter: true }),
   T('ecm-1', 'computers', 2, 'Decoy Net I', 'ECM Jammer Mark I', { k: 'ecm', mark: 1 }),
   T('scan-deep', 'computers', 4, 'Deep Array', 'Deep Space Scanner', { k: 'scanner', range: 5 }),
@@ -92,7 +97,7 @@ export const TECH_CATALOG: TechDef[] = [
   T('nullifier', 'computers', 49, 'Logic Scrambler', 'Technology Nullifier', { k: 'nullifier' }),
   T('computer-11', 'computers', 50, 'Fire Control XI', 'Battle Computer Mark XI', { k: 'computer', mark: 11 }),
 
-  T('reserve', 'construction', 1, 'Reserve Tanks', 'Reserve Fuel Tanks', { k: 'special', id: 'reserve-tanks' }),
+  T('reserve', 'construction', 1, 'Reserve Tanks', 'Reserve Fuel Tanks', { k: 'special', id: 'reserve-tanks' }, { starter: true }),
   T('factory-9', 'construction', 3, 'Foundry 9', 'Improved Industrial Tech 9', { k: 'factory', cost: 9 }),
   T('waste-80', 'construction', 5, 'Waste Cut 80', 'Reduced Industrial Waste 80%', { k: 'waste', rate: 0.8 }),
   T('factory-8', 'construction', 8, 'Foundry 8', 'Improved Industrial Tech 8', { k: 'factory', cost: 8 }),
@@ -223,7 +228,15 @@ for (const weapon of WEAPONS) {
   )
 }
 
+for (const tech of TECH_CATALOG) {
+  const copy = TECH_COPY[tech.id]
+  tech.desc = copy?.desc ?? ''
+  if (copy?.tip) tech.tip = copy.tip
+}
+
 export const TECH_BY_ID: Record<string, TechDef> = Object.fromEntries(TECH_CATALOG.map((tech) => [tech.id, tech]))
+
+export const TECH_BY_NAME: Record<string, TechDef> = Object.fromEntries(TECH_CATALOG.map((tech) => [tech.name, tech]))
 
 export const STARTING_TECH_IDS = TECH_CATALOG.filter((tech) => tech.starter).map((tech) => tech.id)
 

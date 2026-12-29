@@ -18,6 +18,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
       'A colony ship in orbit asks Build a new colony? YES plays the landing scene, then Colony Name. Game menu can turn the landing scene off.',
       'Ground invasions play the MOO1 landing and troop fight. Game menu can turn the invasion scene off and show only the result.',
       'Game · Design · Fleet · Map · Races · Planets · Tech · Next Turn',
+      'Game menu and the Tech screen open the Tech Library of discovered technologies.',
     ],
   },
   fleet: {
@@ -30,7 +31,11 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   },
   tech: {
     title: 'Technology',
-    lines: ['Six research sliders always total 100. Locks pin a field.', 'Bulbs fill toward the base cost, then show breakthrough chance.', 'Equal restores the default split. Esc or OK closes Tech.'],
+    lines: ['Six research sliders always total 100. Locks pin a field.', 'Bulbs fill toward the base cost, then show breakthrough chance.', 'Tap a known or researching tech to read its description and effect.', 'Library opens the encyclopedia of discovered technologies.', 'Equal restores the default split. Esc or OK closes Tech.'],
+  },
+  library: {
+    title: 'Tech Library',
+    lines: ['Known technologies are grouped by the six research fields.', 'Search filters by name, field, description, or effect.', 'Tap a tech for the detail panel. Unknown techs stay hidden or show as ???.', 'Esc, OK, Close, or a tap outside the detail panel dismisses it.'],
   },
   races: {
     title: 'Races',

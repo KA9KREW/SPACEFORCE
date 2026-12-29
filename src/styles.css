@@ -542,6 +542,68 @@ button { cursor: pointer; }
 .tech-row { display: grid; grid-template-columns: 24px 92px 1fr 36px 42px 42px minmax(90px, 1.2fr); gap: 0.25rem; align-items: center; font-size: 0.86rem; }
 .tech-row select { background: #0c1424; border: 1px solid var(--line); border-radius: 4px; min-width: 0; }
 .tech-note { margin: 0; font-size: 0.78rem; }
+.tech-name-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+  font: inherit;
+  box-shadow: none;
+}
+.tech-library { grid-template-rows: auto minmax(0, 1fr) auto; }
+.tech-library-search {
+  flex: 1;
+  min-width: 0;
+  background: #0c1424;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.2rem 0.4rem;
+}
+.tech-library-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  min-height: 0;
+  overflow: auto;
+}
+.tech-library-field {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.28rem;
+  min-height: 0;
+  overflow: auto;
+}
+.tech-library-field h3 { margin: 0 0 0.2rem; font-size: 0.86rem; }
+.tech-library-field ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.12rem; }
+.tech-library-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.3rem;
+  background: #121a2c;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.16rem 0.28rem;
+  text-align: left;
+  box-shadow: none;
+}
+.tech-library-unknown { margin: 0.2rem 0 0; letter-spacing: 0.08em; }
+.tech-detail-back { z-index: 40; }
+.tech-detail-panel {
+  width: min(520px, calc(100% - 0.6rem));
+  max-height: calc(100% - 0.5rem);
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.35rem;
+}
+.tech-detail-panel header { flex-shrink: 0; }
+.tech-detail-body { min-height: 0; overflow: auto; display: grid; gap: 0.28rem; align-content: start; }
+.tech-detail-desc, .tech-detail-effect, .tech-detail-tip { margin: 0; }
+.tech-detail-effect { color: var(--good); font-weight: 700; }
+.tech-detail-tip { color: var(--muted); font-size: 0.86rem; }
 .design-screen { grid-template-rows: auto minmax(0, 1fr) auto; }
 .design-top { display: flex; gap: 0.35rem; align-items: center; min-width: 0; }
 .design-top h2 { margin: 0; font-size: 1rem; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
@@ -812,7 +874,7 @@ button { cursor: pointer; }
   min-height: 0;
   overflow: hidden;
 }
-.event-card-copy { min-width: 0; display: grid; gap: 0.28rem; align-content: start; }
+.event-card-copy { min-width: 0; min-height: 0; overflow: auto; display: grid; gap: 0.28rem; align-content: start; }
 .event-card-copy p { margin: 0; }
 .event-tech-name { font-size: 1.35rem; font-weight: 700; line-height: 1.15; }
 .event-card-actions { flex-wrap: wrap; }
@@ -897,7 +959,7 @@ button { cursor: pointer; }
   .planet-view-badges span { font-size: 0.58rem; padding: 0.04rem 0.28rem; }
   .planet-scout-card { padding: 0.28rem 0.35rem; font-size: 0.72rem; gap: 0.12rem; }
   .planets-row-actions .btn { min-height: 20px; font-size: 0.64rem; padding: 0.04rem 0.22rem; }
-  .tech-known { display: none; }
+  .tech-known { display: block; font-size: 0.62rem; padding-left: 1.1rem; line-height: 1.25; }
   .report-row { grid-template-columns: 62px 1fr 1fr; font-size: 0.68rem; }
   .colony-panel, .fleet-panel, .star-info, .transport-panel { gap: 0.1rem; }
   .transport-badge { font-size: 10px; padding: 0.02rem 0.24rem; }
@@ -928,6 +990,15 @@ button { cursor: pointer; }
   .planet-modal { grid-template-columns: 120px 1fr; }
   .fleet-modal { max-height: calc(100% - 0.3rem); }
   .tech-row { grid-template-columns: 18px 72px 1fr 28px 32px 32px minmax(70px, 1fr); font-size: 0.72rem; }
+  .tech-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.18rem; }
+  .tech-library-field { padding: 0.16rem; }
+  .tech-library-field h3 { font-size: 0.72rem; }
+  .tech-library-item { font-size: 0.68rem; padding: 0.08rem 0.18rem; }
+  .tech-library-search { font-size: 0.72rem; padding: 0.08rem 0.28rem; }
+  .tech-detail-panel { max-height: calc(100% - 0.3rem); padding: 0.28rem; }
+  .tech-detail-panel header h2 { font-size: 0.88rem; }
+  .tech-detail-body { font-size: 0.76rem; gap: 0.16rem; }
+  .tech-known { font-size: 0.64rem; }
   .combat-actions { grid-template-columns: repeat(6, 1fr); }
   .battle-report { width: calc(100% - 0.4rem); max-height: calc(100% - 0.3rem); padding: 0.28rem; }
   .battle-report header h2 { font-size: 0.88rem; }

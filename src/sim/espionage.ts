@@ -44,9 +44,9 @@ function d3sum(rng: Rng, dice: number): number {
   return total
 }
 
-function pushSpy(state: GameState, text: string, starId?: string, actorId?: string): void {
+function pushSpy(state: GameState, text: string, starId?: string, actorId?: string, techId?: string): void {
   if (state.empires.find((empire) => empire.isPlayer)) {
-    state.spyQueue.push({ text, starId, actorId })
+    state.spyQueue.push({ text, starId, actorId, techId })
     if (!state.pendingSpy) state.pendingSpy = state.spyQueue.shift() ?? null
   }
   state.events.push({ id: `spy-${state.turn}-${state.events.length}`, turn: state.turn, text, starId })
@@ -70,7 +70,7 @@ function applySteal(state: GameState, thiefId: string, victimId: string, techId:
   if (!thief || !tech) return
   if (!thief.tech.known.includes(techId)) thief.tech.known.push(techId)
   if (thief.isPlayer || victimId === state.playerId) {
-    pushSpy(state, `${thief.name} stole ${tech.name}.`, undefined, thief.id)
+    pushSpy(state, `${thief.name} stole ${tech.name}.`, undefined, thief.id, tech.id)
   }
 }
 

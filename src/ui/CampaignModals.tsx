@@ -7,9 +7,11 @@ import {
   type Command,
   type GameState,
 } from '../sim'
-import { RACE_BY_ID } from '../data'
+import { useState } from 'react'
+import { RACE_BY_ID, TECH_BY_ID, TECH_CATALOG, techEffectLineFor, type TechDef } from '../data'
 import { EventCardModal } from './EventCardModal'
-import { fieldDisplayName, raceEventCard, techNoticeBlurb } from './eventCards'
+import { fieldDisplayName, raceEventCard } from './eventCards'
+import { TechDetailPanel, TechInspectButton } from './TechDetail'
 import { campaignNotice } from './campaignNotice'
 import { GnnAnchor, LeaderPortrait } from './LeaderPortrait'
 
@@ -96,6 +98,7 @@ export function BreakthroughModal({ state, dispatch }: { state: GameState; dispa
   const note = state.pendingTech!
   const player = playerEmpire(state)
   const race = RACE_BY_ID[player.raceId]
+  const tech = TECH_BY_ID[note.id]
   return (
     <EventCardModal
       testId="breakthrough-modal"
@@ -109,7 +112,15 @@ export function BreakthroughModal({ state, dispatch }: { state: GameState; dispa
       onOk={() => dispatch({ type: 'ackTech' })}
     >
       <p className="event-tech-name">{note.name}</p>
-      <p>{techNoticeBlurb(note)}</p>
+      {tech ? (
+        <>
+          <p data-testid="breakthrough-desc">{tech.desc}</p>
+          <p className="tech-detail-effect" data-testid="breakthrough-effect">{techEffectLineFor(tech)}</p>
+          {tech.tip ? <p className="tech-detail-tip">{tech.tip}</p> : null}
+        </>
+      ) : (
+        <p>{note.id.startsWith('advanced:') ? `Advances ${fieldDisplayName(note.field)} research beyond the known tree.` : `${fieldDisplayName(note.field)} discovery.`}</p>
+      )}
     </EventCardModal>
   )
 }
@@ -117,25 +128,32 @@ export function BreakthroughModal({ state, dispatch }: { state: GameState; dispa
 export function SalvageModal({ state, dispatch }: { state: GameState; dispatch: (command: Command) => void }) {
   const salvage = state.pendingSalvage!
   const race = RACE_BY_ID[salvage.raceId]
+  const [inspect, setInspect] = useState<TechDef | null>(null)
   return (
-    <EventCardModal
-      testId="salvage-modal"
-      title="Technology Captured"
-      portraitSrc={raceEventCard(salvage.raceId, 'conquered-tech')}
-      portraitName={race.shortName}
-      portraitRole="Salvage"
-      portraitAlt={`${race.shortName} technology salvage`}
-      portraitTestId="salvage-card"
-      eyebrow="Captured research"
-      onOk={() => dispatch({ type: 'ackSalvage' })}
-    >
-      <p className="event-tech-name">{salvage.techs.length === 1 ? salvage.techs[0] : `${salvage.techs.length} technologies`}</p>
-      <ul className="event-salvage-list">
-        {salvage.techs.map((name) => (
-          <li key={name}>{name}</li>
-        ))}
-      </ul>
-    </EventCardModal>
+    <>
+      <EventCardModal
+        testId="salvage-modal"
+        title="Technology Captured"
+        portraitSrc={raceEventCard(salvage.raceId, 'conquered-tech')}
+        portraitName={race.shortName}
+        portraitRole="Salvage"
+        portraitAlt={`${race.shortName} technology salvage`}
+        portraitTestId="salvage-card"
+        eyebrow="Captured research"
+        onOk={() => dispatch({ type: 'ackSalvage' })}
+      >
+        <p className="event-tech-name">{salvage.techs.length === 1 ? salvage.techs[0] : `${salvage.techs.length} technologies`}</p>
+        <ul className="event-salvage-list">
+          {salvage.techs.map((name) => (
+            <li key={name}>
+              <TechInspectButton techId={name} label={name} onInspect={setInspect} />
+            </li>
+          ))}
+        </ul>
+        <p className="muted">Tap a technology name for its description.</p>
+      </EventCardModal>
+      {inspect ? <TechDetailPanel tech={inspect} onClose={() => setInspect(null)} /> : null}
+    </>
   )
 }
 
@@ -194,10 +212,26 @@ export function SpyModals({ state, dispatch }: { state: GameState; dispatch: (co
     )
   }
   if (state.pendingSpy) {
-    const actor = state.pendingSpy.actorId ? empireById(state, state.pendingSpy.actorId) : null
-    const raceId = actor?.raceId ?? player.raceId
-    const race = RACE_BY_ID[raceId]
-    return (
+    return <SpyReportModal state={state} dispatch={dispatch} />
+  }
+  return null
+}
+
+function stolenTechFromReport(text: string, techId?: string): TechDef | undefined {
+  if (techId) return TECH_BY_ID[techId]
+  return TECH_CATALOG.find((tech) => text.includes(tech.name))
+}
+
+function SpyReportModal({ state, dispatch }: { state: GameState; dispatch: (command: Command) => void }) {
+  const player = playerEmpire(state)
+  const report = state.pendingSpy!
+  const actor = report.actorId ? empireById(state, report.actorId) : null
+  const raceId = actor?.raceId ?? player.raceId
+  const race = RACE_BY_ID[raceId]
+  const stolen = stolenTechFromReport(report.text, report.techId)
+  const [inspect, setInspect] = useState<TechDef | null>(null)
+  return (
+    <>
       <EventCardModal
         testId="spy-report"
         title="Spy Report"
@@ -208,11 +242,20 @@ export function SpyModals({ state, dispatch }: { state: GameState; dispatch: (co
         portraitTestId="spy-report-card"
         onOk={() => dispatch({ type: 'ackSpy' })}
       >
-        <p>{state.pendingSpy.text}</p>
+        {stolen ? (
+          <p>
+            {report.text.split(stolen.name)[0]}
+            <TechInspectButton techId={stolen.id} label={stolen.name} onInspect={setInspect} />
+            {report.text.split(stolen.name)[1] ?? ''}
+          </p>
+        ) : (
+          <p>{report.text}</p>
+        )}
+        {stolen ? <p className="muted">Tap the technology name for its description.</p> : null}
       </EventCardModal>
-    )
-  }
-  return null
+      {inspect ? <TechDetailPanel tech={inspect} onClose={() => setInspect(null)} /> : null}
+    </>
+  )
 }
 
 export function CampaignNoticeGate({ state, dispatch }: { state: GameState; dispatch: (command: Command) => void }) {

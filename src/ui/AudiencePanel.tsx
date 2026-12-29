@@ -7,7 +7,9 @@ import {
   TECH_FIELDS,
   TREATY_LABEL,
   relationsName,
+  type TechDef,
 } from '../data'
+import { TechDetailPanel } from './TechDetail'
 import {
   empireById,
   getLink,
@@ -58,6 +60,7 @@ export function AudiencePanel({
   const [menu, setMenu] = useState<AudienceMenu>('main')
   const [giveId, setGiveId] = useState(gifts[0] ?? '')
   const [takeId, setTakeId] = useState(wants[0] ?? '')
+  const [inspect, setInspect] = useState<TechDef | null>(null)
   const race = RACE_BY_ID[other.raceId]
   const giveTech = TECH_BY_ID[giveId]
   const takeTech = TECH_BY_ID[takeId]
@@ -205,7 +208,15 @@ export function AudiencePanel({
                 ) : (
                   <div className="tech-pick-list">
                     {gifts.map((id) => (
-                      <button key={id} className={`btn tech-pick ${giveId === id ? 'primary' : ''}`} onClick={() => setGiveId(id)}>
+                      <button
+                        key={id}
+                        className={`btn tech-pick ${giveId === id ? 'primary' : ''}`}
+                        onClick={() => {
+                          setGiveId(id)
+                          const tech = TECH_BY_ID[id]
+                          if (tech) setInspect(tech)
+                        }}
+                      >
                         {techLine(id)}
                       </button>
                     ))}
@@ -230,7 +241,15 @@ export function AudiencePanel({
                     ) : (
                       <div className="tech-pick-list">
                         {wants.map((id) => (
-                          <button key={id} className={`btn tech-pick ${takeId === id ? 'primary' : ''}`} onClick={() => setTakeId(id)}>
+                          <button
+                            key={id}
+                            className={`btn tech-pick ${takeId === id ? 'primary' : ''}`}
+                            onClick={() => {
+                              setTakeId(id)
+                              const tech = TECH_BY_ID[id]
+                              if (tech) setInspect(tech)
+                            }}
+                          >
                             {techLine(id)}
                           </button>
                         ))}
@@ -245,7 +264,15 @@ export function AudiencePanel({
                     ) : (
                       <div className="tech-pick-list">
                         {gifts.map((id) => (
-                          <button key={id} className={`btn tech-pick ${giveId === id ? 'primary' : ''}`} onClick={() => setGiveId(id)}>
+                          <button
+                            key={id}
+                            className={`btn tech-pick ${giveId === id ? 'primary' : ''}`}
+                            onClick={() => {
+                              setGiveId(id)
+                              const tech = TECH_BY_ID[id]
+                              if (tech) setInspect(tech)
+                            }}
+                          >
                             {techLine(id)}
                           </button>
                         ))}
@@ -275,6 +302,7 @@ export function AudiencePanel({
           </div>
         </div>
       </div>
+      {inspect ? <TechDetailPanel tech={inspect} onClose={() => setInspect(null)} /> : null}
     </div>
   )
 }
