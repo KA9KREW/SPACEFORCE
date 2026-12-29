@@ -35,8 +35,6 @@ export function galaxyMaxDistance(width: number, height: number): number {
 
 export const GALAXY_STAR_CORE = 0.58
 export const GALAXY_STAR_CORE_DIM = 0.4
-export const GALAXY_STAR_CORONA = 1.04
-export const GALAXY_STAR_CORONA_DIM = 0.7
 export const GALAXY_PLANET_RADIUS = 0.24
 export const GALAXY_PLANET_RADIUS_COLONY = 0.28
 export const GALAXY_PLANET_OFFSET = { x: 0.92, y: 0.04, z: 0.16 }

@@ -38,8 +38,6 @@ import {
   GALAXY_SHIP_SCALE,
   GALAXY_STAR_CORE,
   GALAXY_STAR_CORE_DIM,
-  GALAXY_STAR_CORONA,
-  GALAXY_STAR_CORONA_DIM,
   GALAXY_TRANSPORT_SCALE,
   galaxyDefaultCamera,
   galaxyMaxDistance,
@@ -219,17 +217,11 @@ export function createGalaxyView(
       const explored = player.explored.includes(star.id) || menuMode
       const ownerId = menuMode ? colonyAt(state, star.id)?.ownerId ?? null : visibleColonyOwner(state, player, star.id)
       const color = STAR_COLOR_HEX[star.color]
-      const glow = new THREE.Mesh(
+      const core = new THREE.Mesh(
         new THREE.SphereGeometry(explored ? GALAXY_STAR_CORE : GALAXY_STAR_CORE_DIM, 16, 16),
         new THREE.MeshBasicMaterial({ color, transparent: true, opacity: explored ? 0.95 : 0.45 }),
       )
-      group.add(glow)
-      const corona = new THREE.Mesh(
-        new THREE.SphereGeometry(explored ? GALAXY_STAR_CORONA : GALAXY_STAR_CORONA_DIM, 16, 16),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: explored ? 0.22 : 0.1, depthWrite: false }),
-      )
-      corona.userData.corona = true
-      group.add(corona)
+      group.add(core)
       if (state.selectedStarId === star.id) {
         const ring = new THREE.Mesh(
           new THREE.TorusGeometry(1.38, 0.04, 8, 28),
@@ -535,10 +527,6 @@ export function createGalaxyView(
     for (const node of starNodes) {
       if (node.planet) tickAaaPlanet(node.planet, dt)
       for (const child of node.group.children) {
-        if (child.userData.corona) {
-          const pulse = 1 + 0.06 * Math.sin(t * 2.2 + node.group.position.x)
-          child.scale.setScalar(pulse)
-        }
         if (child.userData.selected) child.rotation.z += dt * 0.8
       }
     }

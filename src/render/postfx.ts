@@ -76,8 +76,8 @@ export function createPostStack(
   composer.addPass(new RenderPass(scene, camera))
   const bloom = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    mobile ? 0.12 : 0.28,
-    mobile ? 0.18 : 0.32,
+    mobile ? 0.05 : 0.1,
+    mobile ? 0.08 : 0.12,
     mobile ? 0.86 : 0.78,
   )
   composer.addPass(bloom)
