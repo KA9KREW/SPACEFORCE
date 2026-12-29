@@ -145,26 +145,33 @@ export function fightGround(
   return { attackerLeft: att, defenderLeft: def, rounds }
 }
 
-export function resolveInvasion(state: GameState, starId: string, attackerId: string, troops: number): InvasionReport {
+export function resolveInvasion(
+  state: GameState,
+  starId: string,
+  attackerId: string,
+  troops: number,
+  sentTroops = troops,
+): InvasionReport {
   const colony = colonyAt(state, starId)
   const rng = new Rng(state.rngState)
   const defenderId = colony?.ownerId ?? attackerId
   const attackerEmpire = empireById(state, attackerId)
   const defenderEmpire = empireById(state, defenderId)
-  const sent = Math.max(0, Math.floor(troops))
+  const sent = Math.max(0, Math.floor(sentTroops))
+  const landed = Math.max(0, Math.min(sent, Math.floor(troops)))
   const report: InvasionReport = {
     starId,
     attackerId,
     defenderId,
-    attackerTroops: sent,
+    attackerTroops: landed,
     defenderTroops: colony?.pop ?? 0,
-    attackerLeft: sent,
+    attackerLeft: landed,
     defenderLeft: colony?.pop ?? 0,
     captured: false,
     salvage: [],
     rounds: [],
     transportsSent: sent,
-    transportsLanded: sent,
+    transportsLanded: landed,
     factories: colony?.factories ?? 0,
     attackerGear: attackerEmpire ? groundEquipmentLines(attackerEmpire) : ['Titanium Combat Armor'],
     defenderGear: defenderEmpire ? groundEquipmentLines(defenderEmpire) : ['Titanium Combat Armor'],
@@ -175,8 +182,12 @@ export function resolveInvasion(state: GameState, starId: string, attackerId: st
     state.rngState = rng.state
     return report
   }
+  if (landed <= 0) {
+    state.rngState = rng.state
+    return report
+  }
   const fought = fightGround(
-    sent,
+    landed,
     colony.pop,
     report.attackerForce ?? 0,
     report.defenderForce ?? DEFENDER_GROUND_BONUS,

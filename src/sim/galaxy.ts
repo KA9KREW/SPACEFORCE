@@ -339,6 +339,7 @@ export function generateGame(options: NewGameOptions): GameState {
     pendingBattle: null,
     pendingBattleReport: null,
     pendingBombard: null,
+    bombardReport: null,
     pendingInvasion: null,
     pendingTech: null,
     techQueue: [],

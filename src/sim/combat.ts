@@ -1,6 +1,6 @@
-import { GUARDIAN_ID, HULL_DEFS, WEAPON_BY_ID, type HullId } from '../data'
+import { GUARDIAN_ID, HULL_DEFS, WEAPON_BY_ID, type HullId, type WeaponKind } from '../data'
 import { guardianDefense, guardianStackHp } from './orion'
-import { beamHitChance, chebyshev, initiativeOf, missileHitChance, raceCombatBonus, scaledDamage } from './combatMath'
+import { applyTacticalPlanetDamage, beamHitChance, chebyshev, initiativeOf, missileHitChance, raceCombatBonus, scaledDamage } from './combatMath'
 import { colonyAt, designWarp, empireById, starById } from './query'
 import { awardGuardianSpoils } from './orion'
 import { Rng } from './rng'
@@ -291,6 +291,12 @@ export function createBattle(state: GameState, starId: string, attackerId: strin
     winnerId: null,
     planetHits: 0,
     basesAtStart: colony?.bases ?? 0,
+    planetPopAcc: 0,
+    planetFactAcc: 0,
+    popLost: 0,
+    factoriesLost: 0,
+    popAtStart: colony?.pop ?? 0,
+    factoriesAtStart: colony?.factories ?? 0,
   }
   state.pendingBattle = battle
   pickActive(state)
@@ -346,7 +352,7 @@ function endRound(state: GameState): void {
       const roll = rng.int(1, 100)
       const hit = roll <= chance
       battle.fx.push({ kind: missile.kind, fromX: missile.x, fromY: missile.y, toX: target.x, toY: target.y, hit, weaponId: missile.weaponId })
-      if (hit) hurt(state, target, missile.damage, false, missile.ownerId)
+      if (hit) hurt(state, target, missile.damage, false, missile.ownerId, missile.kind)
       battle.missiles = battle.missiles.filter((item) => item.id !== missile.id)
     } else if (missile.ttl <= 0) {
       battle.missiles = battle.missiles.filter((item) => item.id !== missile.id)
@@ -390,7 +396,35 @@ function checkOver(state: GameState): boolean {
   return false
 }
 
-function hurt(state: GameState, target: CombatStack, raw: number, stream: boolean, fromId: string): void {
+function basesRemain(battle: BattleState): boolean {
+  const bases = battle.stacks.find((stack) => stack.id === 'bases')
+  return Boolean(bases && stackCount(bases) > 0)
+}
+
+function applyColonyBombDamage(state: GameState, battle: BattleState, damage: number, bomb: boolean): void {
+  const colony = colonyAt(state, battle.starId)
+  if (!colony || damage <= 0) return
+  battle.planetHits += damage
+  const acc = { pop: battle.planetPopAcc ?? 0, factories: battle.planetFactAcc ?? 0 }
+  const lost = applyTacticalPlanetDamage(damage, bomb, basesRemain(battle), acc)
+  battle.planetPopAcc = acc.pop
+  battle.planetFactAcc = acc.factories
+  const popLost = Math.min(colony.pop, lost.popLost)
+  const factoriesLost = Math.min(colony.factories, lost.factoriesLost)
+  colony.pop = Math.max(0, colony.pop - popLost)
+  colony.factories = Math.max(0, colony.factories - factoriesLost)
+  battle.popLost = (battle.popLost ?? 0) + popLost
+  battle.factoriesLost = (battle.factoriesLost ?? 0) + factoriesLost
+}
+
+function hurt(
+  state: GameState,
+  target: CombatStack,
+  raw: number,
+  stream: boolean,
+  fromId: string,
+  kind: WeaponKind | 'beam' = 'beam',
+): void {
   const battle = state.pendingBattle
   if (!battle) return
   const shield = target.shield + (target.designId === 'base' || target.designId === 'planet' ? colonyAt(state, battle.starId)?.planetShield ?? 0 : 0)
@@ -399,8 +433,19 @@ function hurt(state: GameState, target: CombatStack, raw: number, stream: boolea
     battle.fx.push({ kind: 'shield', fromX: target.x, fromY: target.y, toX: target.x, toY: target.y, hit: true })
     return
   }
+  const bomb = kind === 'bomb' || kind === 'bio'
+  if (target.designId === 'base' && bomb) return
   if (target.designId === 'planet') {
-    battle.planetHits += damage
+    if (!bomb) {
+      const bases = battle.stacks.find((stack) => stack.id === 'bases')
+      if (bases && stackCount(bases) > 0) {
+        const killed = applyHits(bases, damage, stream)
+        const colony = colonyAt(state, battle.starId)
+        if (colony) colony.bases = stackCount(bases)
+        if (killed > 0) battle.fx.push({ kind: 'explode', fromX: bases.x, fromY: bases.y, toX: bases.x, toY: bases.y, hit: true })
+      }
+    }
+    applyColonyBombDamage(state, battle, damage, bomb)
     return
   }
   const killed = applyHits(target, damage, stream)
@@ -429,7 +474,7 @@ export function fireAt(state: GameState, stackId: string, targetId: string): voi
     const range = weaponRange(stack, mount.id, mount.heavy) + (stack.weapons && stack.designId !== 'base' ? 0 : 0)
     const baseRange = stack.designId === 'base' && (def.kind === 'missile' || def.kind === 'torpedo') ? range * 2 : range
     if (dist > baseRange) continue
-    if (def.kind === 'bomb' && target.designId !== 'planet' && target.designId !== 'base') continue
+    if ((def.kind === 'bomb' || def.kind === 'bio') && target.designId !== 'planet') continue
     const shots = def.shots * mount.count * def.volley
     for (let shot = 0; shot < shots; shot += 1) {
       if (def.ammo > 0) {
@@ -466,9 +511,9 @@ export function fireAt(state: GameState, stackId: string, targetId: string): voi
         if (def.halveShield) {
           const saved = target.shield
           target.shield = Math.floor(saved / 2)
-          hurt(state, target, dmg, def.stream, stack.ownerId)
+          hurt(state, target, dmg, def.stream, stack.ownerId, def.kind)
           target.shield = saved
-        } else hurt(state, target, dmg, def.stream, stack.ownerId)
+        } else hurt(state, target, dmg, def.stream, stack.ownerId, def.kind)
       }
     }
   }
@@ -588,7 +633,12 @@ export function aiAct(state: GameState): void {
   if (!battle || battle.done) return
   const stack = battle.stacks.find((item) => item.id === battle.activeId)
   if (!stack) return
-  const foe = nearestEnemy(battle, stack)
+  const bombsOnly = stack.weapons.length > 0 && stack.weapons.every((mount) => {
+    const kind = WEAPON_BY_ID[mount.id]?.kind
+    return kind === 'bomb' || kind === 'bio'
+  })
+  const planet = battle.stacks.find((item) => item.designId === 'planet' && item.ownerId !== stack.ownerId)
+  const foe = bombsOnly && planet ? planet : nearestEnemy(battle, stack)
   if (!foe) {
     stack.done = true
     pickActive(state)
@@ -700,9 +750,13 @@ export function finishBattle(state: GameState): void {
       arrived: false,
     })
   }
-  const colony = colonyAt(state, battle.starId)
+  let colony = colonyAt(state, battle.starId)
   const baseStack = battle.stacks.find((stack) => stack.id === 'bases')
   if (colony && baseStack) colony.bases = stackCount(baseStack)
+  if (colony && colony.pop <= 0) {
+    state.colonies = state.colonies.filter((item) => item.starId !== battle.starId)
+    colony = undefined
+  }
   if (battle.defenderId === GUARDIAN_ID || battle.attackerId === GUARDIAN_ID) {
     const guardianLeft = battle.stacks.some((stack) => stack.ownerId === GUARDIAN_ID && stackCount(stack) > 0 && !stack.retreated)
     if (!guardianLeft) {
@@ -771,6 +825,8 @@ function buildBattleReport(state: GameState, battle: BattleState): BattleReport 
     basesDestroyed: Math.max(0, (battle.basesAtStart ?? 0) - (basesLeft ? stackCount(basesLeft) : 0)),
     planetHits: battle.planetHits,
     planetInvolved: battle.stacks.some((stack) => stack.designId === 'planet'),
+    popLost: battle.popLost ?? 0,
+    factoriesLost: battle.factoriesLost ?? 0,
   }
 }
 

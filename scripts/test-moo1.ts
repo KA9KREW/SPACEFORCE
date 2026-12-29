@@ -189,7 +189,7 @@ assert(quoted.cost > 0, 'design cost is positive')
 const ground = fightGround(8, 2, 40, 0, new Rng(3))
 assert(ground.attackerLeft > 0 && ground.defenderLeft === 0, 'strong attackers can clear a weak garrison')
 const collateral = collateralDamage(400, false)
-assert(collateral.pop === 2 && collateral.factories === 8, 'bombardment collateral without bases')
+assert(collateral.pop === 2 && collateral.factories === 8, 'tactical bombardment converts 400 damage into 2 pop and 8 factories')
 
 const battleGame = createGame({ seed: 5, galaxySize: 'small', difficulty: 'average', opponents: 1, raceId: 'terran', color: '#3aa0ff', leaderName: 'Chancellor', homeworldName: 'Terra' })
 const foe = battleGame.empires[1]!

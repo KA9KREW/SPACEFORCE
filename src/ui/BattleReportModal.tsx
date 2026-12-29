@@ -39,6 +39,9 @@ export function BattleReportModal({
         {report.planetInvolved && (
           <p className="battle-report-planet">
             Missile bases destroyed {report.basesDestroyed} · Planet damage {Math.round(report.planetHits)}
+            {(report.popLost ?? 0) > 0 || (report.factoriesLost ?? 0) > 0
+              ? ` · ${report.popLost ?? 0} population killed · ${report.factoriesLost ?? 0} factories destroyed`
+              : ''}
           </p>
         )}
         <div className="row">

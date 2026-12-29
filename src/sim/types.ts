@@ -213,6 +213,12 @@ export type BattleState = {
   winnerId: string | null
   planetHits: number
   basesAtStart: number
+  planetPopAcc?: number
+  planetFactAcc?: number
+  popLost?: number
+  factoriesLost?: number
+  popAtStart?: number
+  factoriesAtStart?: number
 }
 
 export type BattleSideReport = {
@@ -229,6 +235,23 @@ export type BattleReport = {
   basesDestroyed: number
   planetHits: number
   planetInvolved: boolean
+  popLost?: number
+  factoriesLost?: number
+}
+
+export type BombardReport = {
+  hits: number
+  popLost: number
+  factoriesLost: number
+  basesLost: number
+  destroyed: boolean
+  popBefore: number
+  popAfter: number
+  factoriesBefore: number
+  factoriesAfter: number
+  basesBefore: number
+  basesAfter: number
+  payloads: string[]
 }
 
 export type GroundRound = {
@@ -350,6 +373,7 @@ export type GameState = {
   pendingBattle: BattleState | null
   pendingBattleReport: BattleReport | null
   pendingBombard: { starId: string; attackerId: string } | null
+  bombardReport: BombardReport | null
   pendingInvasion: InvasionReport | null
   pendingTech: TechNotice | null
   techQueue: TechNotice[]

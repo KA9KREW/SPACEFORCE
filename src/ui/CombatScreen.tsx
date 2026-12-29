@@ -39,10 +39,13 @@ export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: 
       pop: colony.pop,
       factories: colony.factories,
       shield: colony.planetShield,
-      bases: colony.bases,
+      bases: (() => {
+        const stack = battle?.stacks.find((item) => item.id === 'bases')
+        return stack ? stackCount(stack) : colony.bases
+      })(),
       missile: owner ? WEAPON_BY_ID[bestBaseMissile(owner)]?.name ?? 'Nuclear Missile' : 'Nuclear Missile',
     }
-  }, [colony, state])
+  }, [battle, colony, state])
 
   useEffect(() => {
     if (!playing || !battle || battle.done || report) return
@@ -57,15 +60,19 @@ export function CombatScreen({ state, dispatch }: { state: GameState; dispatch: 
 
   const onCell = (x: number, y: number) => {
     if (!battle || playing || battleOver) return
-    const occupant = battle.stacks.find((stack) => stack.x === x && stack.y === y && stackCount(stack) > 0 && !stack.retreated)
+    const cell = battle.stacks.filter((stack) => stack.x === x && stack.y === y && stackCount(stack) > 0 && !stack.retreated)
+    const occupant = cell.find((stack) => stack.designId !== 'planet' && stack.designId !== 'base') ?? cell.find((stack) => stack.designId === 'base') ?? cell[0]
     if (mode === 'scan') {
       if (occupant) setInspectId(occupant.id)
       return
     }
     if (!active || active.ownerId !== state.playerId) return
-    if (mode === 'fire' && occupant && occupant.ownerId !== active.ownerId) {
-      playSfx(occupant.designId === 'planet' ? 'bombard' : 'laser')
-      dispatch({ type: 'combatFire', stackId: active.id, targetId: occupant.id })
+    const fireTarget = cell.find((stack) => stack.designId !== 'planet' && stack.designId !== 'base')
+      ?? cell.find((stack) => stack.designId === 'planet')
+      ?? occupant
+    if (mode === 'fire' && fireTarget && fireTarget.ownerId !== active.ownerId) {
+      playSfx(fireTarget.designId === 'planet' || fireTarget.designId === 'base' ? 'bombard' : 'laser')
+      dispatch({ type: 'combatFire', stackId: active.id, targetId: fireTarget.id })
       return
     }
     if (mode === 'special' && occupant && occupant.ownerId !== active.ownerId && specials[0]) {

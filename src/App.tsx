@@ -708,20 +708,19 @@ export default function App() {
               }
             }
             const next = applyCommand(state, { type: 'bombard', accept: true })
-            const after = colonyAt(next, starId)
             setState(next)
-            setBombardReport({
+            setBombardReport(next.bombardReport ?? {
               hits: 0,
-              popLost: Math.max(0, before.pop - (after?.pop ?? 0)),
-              factoriesLost: Math.max(0, before.factories - (after?.factories ?? 0)),
-              basesLost: Math.max(0, before.bases - (after?.bases ?? 0)),
-              destroyed: !after,
+              popLost: 0,
+              factoriesLost: 0,
+              basesLost: 0,
+              destroyed: false,
               popBefore: before.pop,
-              popAfter: after?.pop ?? 0,
+              popAfter: before.pop,
               factoriesBefore: before.factories,
-              factoriesAfter: after?.factories ?? 0,
+              factoriesAfter: before.factories,
               basesBefore: before.bases,
-              basesAfter: after?.bases ?? 0,
+              basesAfter: before.bases,
               payloads: payloads.size ? [...payloads] : ['laser'],
             })
           }}

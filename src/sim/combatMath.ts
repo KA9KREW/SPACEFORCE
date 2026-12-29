@@ -23,9 +23,54 @@ export function chebyshev(ax: number, ay: number, bx: number, by: number): numbe
   return Math.max(Math.abs(ax - bx), Math.abs(ay - by))
 }
 
+/** MOO1 / 1oom: one colonist per 200 tactical planet damage, one factory per 50. */
+export const POP_HP = 200
+export const FACT_HP = 50
+
+export type PlanetDamageAcc = { pop: number; factories: number }
+
+/**
+ * Convert tactical planet damage into colony losses.
+ * Non-bomb weapons are halved against the planet; remaining bases halve again.
+ */
+export function applyTacticalPlanetDamage(
+  damage: number,
+  bomb: boolean,
+  basesRemain: boolean,
+  acc: PlanetDamageAcc,
+): { popLost: number; factoriesLost: number } {
+  let applied = Math.max(0, Math.floor(damage))
+  if (!bomb) applied = Math.floor(applied / 2)
+  if (basesRemain) applied = Math.floor(applied / 2)
+  acc.pop += applied
+  acc.factories += applied
+  const popLost = Math.floor(acc.pop / POP_HP)
+  const factoriesLost = Math.floor(acc.factories / FACT_HP)
+  acc.pop %= POP_HP
+  acc.factories %= FACT_HP
+  return { popLost, factoriesLost }
+}
+
+/** 1oom `game_turn_bomb_damage`: pop HP 200, factory HP 50, with a ±20% roll. */
+export function orbitalBombLosses(
+  totalDmg: number,
+  pop: number,
+  factories: number,
+  rng: { int: (min: number, max: number) => number },
+): { popLost: number; factoriesLost: number } {
+  const dmg = Math.max(0, Math.floor(totalDmg))
+  const factH = FACT_HP / 5
+  const popH = POP_HP / 5
+  const factoriesLost = Math.min(Math.max(0, factories), Math.floor(dmg / (rng.int(1, factH * 2) + (FACT_HP - factH))))
+  const popLost = Math.min(Math.max(0, pop), Math.floor(dmg / (rng.int(1, popH * 2) + (POP_HP - popH))))
+  return { popLost, factoriesLost }
+}
+
+/** Kept for older call sites; uses the tactical 200/50 conversion. */
 export function collateralDamage(hits: number, basesPresent: boolean): { pop: number; factories: number } {
-  const pop = hits * (basesPresent ? 0.0025 : 0.005)
-  return { pop, factories: pop * 4 }
+  const acc = { pop: 0, factories: 0 }
+  const lost = applyTacticalPlanetDamage(hits, true, basesPresent, acc)
+  return { pop: lost.popLost, factories: lost.factoriesLost }
 }
 
 export function initiativeOf(maneuver: number, computer: number, scanner: boolean, raceBonus: number): number {

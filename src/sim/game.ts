@@ -209,7 +209,7 @@ export function applyCommand(state: GameState, command: Command): GameState {
       const pending = next.pendingBombard
       next.pendingBombard = null
       if (pending && !next.settledStars.includes(pending.starId)) next.settledStars.push(pending.starId)
-      if (pending && command.accept) resolveBombardment(next, pending.starId, pending.attackerId)
+      next.bombardReport = pending && command.accept ? resolveBombardment(next, pending.starId, pending.attackerId) : null
       return resumeTurn(next)
     }
     case 'ackInvasion': {
@@ -348,7 +348,14 @@ export function deserializeGame(raw: string): GameState | null {
     parsed.techQueue ??= []
     parsed.pendingSalvage ??= null
     parsed.pendingBattleReport ??= null
-    if (parsed.pendingBattle) parsed.pendingBattle.basesAtStart ??= 0
+    parsed.bombardReport ??= null
+    if (parsed.pendingBattle) {
+      parsed.pendingBattle.basesAtStart ??= 0
+      parsed.pendingBattle.planetPopAcc ??= 0
+      parsed.pendingBattle.planetFactAcc ??= 0
+      parsed.pendingBattle.popLost ??= 0
+      parsed.pendingBattle.factoriesLost ??= 0
+    }
     parsed.midTurn ??= false
     parsed.links ??= {}
     parsed.gnnQueue ??= []

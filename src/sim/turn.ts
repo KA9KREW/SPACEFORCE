@@ -12,6 +12,7 @@ import { flushGnn, maybeDiplomaticNews, tickGnn } from './events'
 import { exploreArrivals, moveFleets } from './fleet'
 import { resolveInvasion } from './ground'
 import { colonyAt, colonyGross, empireById, refreshExplored, starById, starContested } from './query'
+import { transportsShotDown } from './transports'
 import { advanceEmpireResearch } from './research'
 import { Rng } from './rng'
 import type { GameState } from './types'
@@ -107,13 +108,43 @@ export function resumeAfterUi(state: GameState): GameState {
   return state
 }
 
+function hostileArmed(fleets: GameState['fleets'], ownerId: string) {
+  return fleets.find((fleet) => fleet.ownerId !== ownerId && combatShips(fleet.ships) > 0)
+}
+
+function landTransports(state: GameState, starId: string): boolean {
+  const colony = colonyAt(state, starId)
+  if (!colony) return false
+  const fleets = state.fleets.filter((fleet) => fleet.starId === starId && (fleet.ships.transport ?? 0) > 0)
+  const invaders = [...new Set(fleets.filter((fleet) => fleet.ownerId !== colony.ownerId).map((fleet) => fleet.ownerId))]
+  for (const invaderId of invaders) {
+    const live = colonyAt(state, starId)
+    if (!live || live.ownerId === invaderId) continue
+    const group = state.fleets.filter((fleet) => fleet.starId === starId && fleet.ownerId === invaderId && (fleet.ships.transport ?? 0) > 0)
+    const sent = group.reduce((sum, fleet) => sum + (fleet.ships.transport ?? 0), 0)
+    if (sent <= 0) continue
+    const speed = Math.max(1, ...group.map((fleet) => fleet.speed || 1))
+    const killed = transportsShotDown(state, starId, invaderId, sent, speed)
+    const landed = Math.max(0, sent - killed)
+    for (const fleet of group) fleet.ships.transport = 0
+    const defenderId = live.ownerId
+    const report = resolveInvasion(state, starId, invaderId, landed, sent)
+    state.fleets = state.fleets.filter((fleet) => fleet.ownerId === GUARDIAN_ID || Object.values(fleet.ships).some((n) => n > 0))
+    if (invaderId === state.playerId || defenderId === state.playerId) {
+      state.pendingInvasion = report
+      return true
+    }
+  }
+  return false
+}
+
 function openEncounters(state: GameState): boolean {
   const stars = new Set(state.fleets.filter((fleet) => fleet.starId).map((fleet) => fleet.starId!))
   for (const starId of stars) {
     const fleets = state.fleets.filter((fleet) => fleet.starId === starId && Object.values(fleet.ships).some((n) => n > 0))
     const owners = [...new Set(fleets.map((fleet) => fleet.ownerId))]
-    if (state.settledStars.includes(starId)) continue
-    if (state.guardianAlive && starId === state.ancientStarId) {
+    const settled = state.settledStars.includes(starId)
+    if (!settled && state.guardianAlive && starId === state.ancientStarId) {
       const challenger = fleets.find((fleet) => fleet.ownerId !== GUARDIAN_ID && combatShips(fleet.ships) > 0)
       if (challenger) {
         createBattle(state, starId, challenger.ownerId, GUARDIAN_ID)
@@ -127,33 +158,24 @@ function openEncounters(state: GameState): boolean {
     let attackerId: string | null = null
     let defenderId: string | null = null
     if (colony) {
-      const hostile = fleets.find((fleet) => fleet.ownerId !== colony.ownerId && (combatShips(fleet.ships) > 0 || (fleet.ships.transport ?? 0) > 0))
-      if (hostile && (combatShips(hostile.ships) > 0) && (colony.bases > 0 || fleets.some((fleet) => fleet.ownerId === colony.ownerId && combatShips(fleet.ships) > 0))) {
-        attackerId = hostile.ownerId
-        defenderId = colony.ownerId
-      } else if (hostile && combatShips(hostile.ships) > 0 && colony.ownerId !== hostile.ownerId && colony.bases <= 0) {
-        if (hostile.ownerId === state.playerId) {
-          state.pendingBombard = { starId, attackerId: hostile.ownerId }
-          state.settledStars.push(starId)
-          return true
-        }
-        resolveBombardment(state, starId, hostile.ownerId)
-      }
-      const troops = fleets.filter((fleet) => fleet.ownerId !== colony.ownerId).reduce((sum, fleet) => sum + (fleet.ships.transport ?? 0), 0)
-      const stillDefended = colonyAt(state, starId) && (colonyAt(state, starId)!.bases > 0 || fleets.some((fleet) => fleet.ownerId === colony.ownerId && combatShips(fleet.ships) > 0))
-      if (troops > 0 && colonyAt(state, starId) && !stillDefended) {
-        const defenderId = colony.ownerId
-        const invader = fleets.find((fleet) => (fleet.ships.transport ?? 0) > 0 && fleet.ownerId !== defenderId)
-        if (invader) {
-          const report = resolveInvasion(state, starId, invader.ownerId, troops)
-          for (const fleet of fleets) if (fleet.ownerId === invader.ownerId) fleet.ships.transport = 0
-          if (invader.ownerId === state.playerId || defenderId === state.playerId) {
-            state.pendingInvasion = report
+      if (!settled) {
+        const hostile = hostileArmed(fleets, colony.ownerId)
+        if (hostile && (colony.bases > 0 || fleets.some((fleet) => fleet.ownerId === colony.ownerId && combatShips(fleet.ships) > 0))) {
+          attackerId = hostile.ownerId
+          defenderId = colony.ownerId
+        } else if (hostile && colony.ownerId !== hostile.ownerId && colony.bases <= 0) {
+          if (hostile.ownerId === state.playerId) {
+            state.pendingBombard = { starId, attackerId: hostile.ownerId }
+            state.settledStars.push(starId)
             return true
           }
+          resolveBombardment(state, starId, hostile.ownerId)
+          if (!state.settledStars.includes(starId)) state.settledStars.push(starId)
+        } else if (!state.settledStars.includes(starId)) {
+          state.settledStars.push(starId)
         }
       }
-    } else if (owners.length >= 2) {
+    } else if (!settled && owners.length >= 2) {
       attackerId = owners.find((id) => fleets.some((fleet) => fleet.ownerId === id && fleet.arrived)) ?? owners[0]!
       defenderId = owners.find((id) => id !== attackerId) ?? null
     }
@@ -171,6 +193,7 @@ function openEncounters(state: GameState): boolean {
         state.pendingBombard = null
       }
     }
+    if (colonyAt(state, starId) && landTransports(state, starId)) return true
   }
   return Boolean(state.pendingBattle || state.pendingBombard || state.pendingInvasion)
 }
