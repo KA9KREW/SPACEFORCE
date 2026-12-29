@@ -51,6 +51,7 @@ import {
   serializeGame,
   starById,
   travelEta,
+  turnBlocker,
   visibleColonyOwner,
   visibleFleets,
   type BombardReport,
@@ -130,6 +131,7 @@ export default function App() {
   const [sfxVol, setSfxVol] = useState(() => getSfxVolume())
   const [musicVol, setMusicVol] = useState(() => getMusicVolume())
   const [helpOpen, setHelpOpen] = useState(false)
+  const [turnError, setTurnError] = useState<string | null>(null)
   const [bombardReport, setBombardReport] = useState<BombardReport | null>(null)
   const [planetView, setPlanetView] = useState<{ starId: string; fromPlanets: boolean } | null>(null)
   const [colonizeStage, setColonizeStage] = useState<'ask' | 'scene' | 'name'>('ask')
@@ -147,7 +149,32 @@ export default function App() {
   })
 
   const dispatch = (command: Command) => {
-    setState((current) => (current ? applyCommand(current, command) : current))
+    setState((current) => {
+      if (!current) return current
+      try {
+        return applyCommand(current, command)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        console.error(`Command ${command.type} failed`, error)
+        queueMicrotask(() => setTurnError(command.type === 'endTurn' ? `Next Turn failed: ${message}` : `Action failed: ${message}`))
+        return current
+      }
+    })
+  }
+
+  const requestNextTurn = (current: GameState | null) => {
+    if (!current) return
+    const blocker = turnBlocker(current)
+    if (blocker === 'midTurn') {
+      console.warn('Next Turn blocked by stale midTurn; resuming the interrupted turn.')
+    } else if (blocker) {
+      console.warn(`Next Turn blocked by ${blocker}`)
+    }
+    playSfx('turn')
+    setSelectedFleetId(null)
+    setPreviewDest(null)
+    setTurnError(null)
+    dispatch({ type: 'endTurn' })
   }
 
   useEffect(() => {
@@ -237,29 +264,8 @@ export default function App() {
         return
       }
       if ((event.key === 'Enter' || event.key === ' ') && screen === 'game' && !overlay && !helpOpen) {
-        if (
-          state?.pendingColonize ||
-          state?.pendingBattle ||
-          state?.pendingBombard ||
-          state?.pendingInvasion ||
-          state?.pendingTech ||
-          state?.pendingSalvage ||
-          state?.pendingAudience ||
-          state?.pendingCouncil ||
-          state?.pendingCouncilVerdict ||
-          state?.pendingGnn ||
-          state?.pendingSpy ||
-          state?.pendingSabotage ||
-          state?.pendingSteal ||
-          state?.winnerId
-        ) {
-          return
-        }
         event.preventDefault()
-        playSfx('turn')
-        setSelectedFleetId(null)
-        setPreviewDest(null)
-        dispatch({ type: 'endTurn' })
+        requestNextTurn(state)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -596,12 +602,7 @@ export default function App() {
         ))}
         <button
           className="btn bar primary"
-          onClick={() => {
-            playSfx('turn')
-            setSelectedFleetId(null)
-            setPreviewDest(null)
-            dispatch({ type: 'endTurn' })
-          }}
+          onClick={() => requestNextTurn(state)}
         >
           Next Turn
         </button>
@@ -874,6 +875,12 @@ export default function App() {
         />
       )}
       <InstallPrompt enabled={screen === 'game'} />
+      {turnError && (
+        <div className="turn-error-toast" data-testid="turn-error-toast" role="alert">
+          <span>{turnError}</span>
+          <button className="btn" onClick={() => setTurnError(null)}>OK</button>
+        </div>
+      )}
     </div>
   )
 }

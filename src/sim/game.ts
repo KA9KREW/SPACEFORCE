@@ -1,7 +1,7 @@
 import { generateGame } from './galaxy'
 import { rebalanceSliders } from './colony'
 import { orderFleet, recallFleet, redirectFleet } from './fleet'
-import { acceptColonize, cloneState, endTurn, resumeAfterUi, resumeTurn } from './turn'
+import { acceptColonize, cloneState, endTurn, resumeAfterUi, resumeTurn, sanitizeLoadedGame } from './turn'
 import {
   answerAudience,
   breakTreaty,
@@ -42,10 +42,11 @@ export function createGame(options: NewGameOptions): GameState {
 }
 
 function afterCombat(state: GameState): GameState {
-  if (state.pendingBattle) {
-    advanceAi(state)
-    return state
-  }
+  if (state.pendingBattle) advanceAi(state)
+  // Battles often end during AI resolution (missile impacts, the 50-round
+  // timeout, the last enemy ship dying on the AI's turn). Resume the
+  // interrupted turn whenever combat is no longer waiting on the player.
+  if (state.pendingBattle) return state
   return resumeTurn(state)
 }
 
@@ -372,8 +373,9 @@ export function deserializeGame(raw: string): GameState | null {
     for (const empire of parsed.empires ?? []) {
       empire.intel ??= {}
     }
-    return parsed
-  } catch {
+    return sanitizeLoadedGame(parsed)
+  } catch (error) {
+    console.error('Failed to load spaceforce-moo1-save-v3', error)
     return null
   }
 }

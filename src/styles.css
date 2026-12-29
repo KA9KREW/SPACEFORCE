@@ -428,6 +428,8 @@ button { cursor: pointer; }
   gap: 0.25rem;
   padding: 0.3rem;
   background: #0a101c;
+  position: relative;
+  z-index: 16;
 }
 .btn.bar { min-height: 36px; }
 .audio-row { display: grid; gap: 0.2rem; font-size: 0.9rem; }
@@ -497,6 +499,23 @@ button { cursor: pointer; }
   border-radius: 8px;
   padding: 0.55rem;
   width: min(280px, calc(100% - 1rem));
+}
+.turn-error-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 3.6rem;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  max-width: min(420px, calc(100% - 1rem));
+  padding: 0.4rem 0.55rem;
+  background: #2a1420;
+  border: 1px solid #ff6b6b;
+  border-radius: 8px;
+  color: #ffd6d6;
+  font-size: 0.86rem;
 }
 
 .full-panel {
@@ -829,6 +848,7 @@ button { cursor: pointer; }
   .trait-box ul { margin: 0.1rem 0 0; }
   .btn.bar { min-height: 34px; padding: 0.15rem 0.2rem; font-size: 0.82rem; }
   .bottom-bar { padding: 0.18rem; gap: 0.18rem; }
+  .turn-error-toast { bottom: 3.1rem; font-size: 0.74rem; padding: 0.28rem 0.4rem; }
   .event-bar { padding: 0.1rem 0.45rem; font-size: 0.75rem; }
   .planet-preview { height: 36px; }
   .planet-head { grid-template-columns: 1fr; gap: 0.08rem; font-size: 0.8rem; }

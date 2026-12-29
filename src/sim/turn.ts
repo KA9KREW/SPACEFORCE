@@ -16,6 +16,10 @@ import { Rng } from './rng'
 import type { GameState } from './types'
 
 export function endTurn(state: GameState): GameState {
+  if (staleMidTurn(state)) {
+    const next = cloneState(state)
+    return resumeTurn(next)
+  }
   if (blocked(state)) return state
   const next = cloneState(state)
   next.events = []
@@ -31,32 +35,64 @@ export function endTurn(state: GameState): GameState {
   return finishTurn(next)
 }
 
+export function turnBlocker(state: GameState): string | null {
+  if (state.pendingColonize) return 'pendingColonize'
+  if (state.pendingBattle) return 'pendingBattle'
+  if (state.pendingBombard) return 'pendingBombard'
+  if (state.pendingInvasion) return 'pendingInvasion'
+  if (state.pendingTech) return 'pendingTech'
+  if (state.pendingSalvage) return 'pendingSalvage'
+  if (state.pendingAudience) return 'pendingAudience'
+  if (state.pendingCouncil) return 'pendingCouncil'
+  if (state.pendingCouncilVerdict) return 'pendingCouncilVerdict'
+  if (state.pendingGnn) return 'pendingGnn'
+  if (state.pendingSpy) return 'pendingSpy'
+  if (state.pendingSabotage) return 'pendingSabotage'
+  if (state.pendingSteal) return 'pendingSteal'
+  if (state.winnerId) return 'winnerId'
+  if (state.midTurn) return 'midTurn'
+  return null
+}
+
 function blocked(state: GameState): boolean {
-  return Boolean(
-    state.pendingColonize ||
-      state.pendingBattle ||
-      state.pendingBombard ||
-      state.pendingInvasion ||
-      state.pendingTech ||
-      state.pendingSalvage ||
-      state.pendingAudience ||
-      state.pendingCouncil ||
-      state.pendingCouncilVerdict ||
-      state.pendingGnn ||
-      state.pendingSpy ||
-      state.pendingSabotage ||
-      state.pendingSteal ||
-      state.winnerId ||
-      state.midTurn,
-  )
+  return turnBlocker(state) !== null
+}
+
+function encounterPending(state: GameState): boolean {
+  return Boolean(state.pendingBattle || state.pendingBombard || state.pendingInvasion || state.pendingSalvage)
+}
+
+function staleMidTurn(state: GameState): boolean {
+  if (!state.midTurn || encounterPending(state)) return false
+  return turnBlocker({ ...state, midTurn: false }) === null
 }
 
 export function resumeTurn(state: GameState): GameState {
-  if (state.pendingBattle || state.pendingBombard || state.pendingInvasion || state.pendingSalvage) return state
+  if (encounterPending(state)) return state
   if (!state.midTurn) return state
-  if (openEncounters(state)) return state
+  if (openEncounters(state)) {
+    if (encounterPending(state)) return state
+  }
   state.midTurn = false
   return finishTurn(state)
+}
+
+export function sanitizeLoadedGame(state: GameState): GameState {
+  state.fleets = (state.fleets ?? []).filter((fleet) => fleet.ownerId === GUARDIAN_ID || Object.values(fleet.ships ?? {}).some((count) => count > 0))
+  if (state.pendingBattle?.done) state.pendingBattle = null
+  if (state.pendingColonize) {
+    const star = state.stars.find((item) => item.id === state.pendingColonize!.starId)
+    const fleet = state.fleets.find((item) => item.id === state.pendingColonize!.fleetId)
+    if (!star || !fleet) state.pendingColonize = null
+  }
+  if (!staleMidTurn(state)) return state
+  try {
+    return resumeTurn(state)
+  } catch (error) {
+    console.error('Failed to resume a saved mid-turn campaign', error)
+    state.midTurn = false
+    return state
+  }
 }
 
 export function resumeAfterUi(state: GameState): GameState {
