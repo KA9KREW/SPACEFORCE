@@ -25,6 +25,7 @@ import type { StarLabel, TransportBadge } from './labels'
 import { createNebula, tickNebula } from './nebula'
 import { clearAndDispose, disposeScene } from './dispose'
 import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio, type PostStack } from './postfx'
+import { clampGalaxyDistance, finiteOr, GALAXY_DEFAULT_CAMERA, GALAXY_MAX_DISTANCE, GALAXY_MIN_DISTANCE } from './viewZoom'
 import { createStarfield, parallaxStarfield, tickStarfield } from './starfield'
 import { tickAaaPlanet } from './planetMesh'
 
@@ -72,14 +73,40 @@ export function createGalaxyView(
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x03060f)
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600)
-  camera.position.set(0, 42, 28)
+  camera.position.set(GALAXY_DEFAULT_CAMERA.x, GALAXY_DEFAULT_CAMERA.y, GALAXY_DEFAULT_CAMERA.z)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
   controls.dampingFactor = 0.08
   controls.maxPolarAngle = Math.PI * 0.46
-  controls.minDistance = 12
-  controls.maxDistance = 90
+  controls.minDistance = GALAXY_MIN_DISTANCE
+  controls.maxDistance = GALAXY_MAX_DISTANCE
   controls.target.set(0, 0, 0)
+
+  const resetGalaxyCamera = () => {
+    camera.position.set(GALAXY_DEFAULT_CAMERA.x, GALAXY_DEFAULT_CAMERA.y, GALAXY_DEFAULT_CAMERA.z)
+    controls.target.set(0, 0, 0)
+    camera.near = 0.1
+    camera.far = 600
+    camera.updateProjectionMatrix()
+    controls.update()
+  }
+
+  const validateGalaxyCamera = () => {
+    const values = [camera.position.x, camera.position.y, camera.position.z, controls.target.x, controls.target.y, controls.target.z, camera.near, camera.far, camera.aspect]
+    if (values.some((value) => !Number.isFinite(value))) {
+      resetGalaxyCamera()
+      return
+    }
+    const offset = camera.position.clone().sub(controls.target)
+    const dist = clampGalaxyDistance(offset.length())
+    if (offset.lengthSq() < 1e-8) {
+      resetGalaxyCamera()
+      return
+    }
+    camera.position.copy(controls.target).add(offset.normalize().multiplyScalar(dist))
+    camera.near = finiteOr(camera.near, 0.1)
+    camera.far = Math.max(camera.near + 1, finiteOr(camera.far, 600))
+  }
 
   const nebula = createNebula()
   const starfield = createStarfield()
@@ -131,6 +158,7 @@ export function createGalaxyView(
     renderer.setSize(w, h, false)
     camera.aspect = w / Math.max(1, h)
     camera.updateProjectionMatrix()
+    validateGalaxyCamera()
     post?.setSize(w, h)
   }
 
@@ -552,6 +580,7 @@ export function createGalaxyView(
       mat.opacity = line.userData.transport ? 0.62 + 0.3 * Math.sin(t * 5.2) : pulse
     }
     emitLabels()
+    validateGalaxyCamera()
     if (post) post.render()
     else renderer.render(scene, camera)
   }
@@ -597,9 +626,14 @@ export function createGalaxyView(
       controls.target.copy(pos)
     },
     zoomBy(direction) {
+      validateGalaxyCamera()
       const offset = camera.position.clone().sub(controls.target)
-      const dist = offset.length()
-      const next = THREE.MathUtils.clamp(dist * (direction > 0 ? 0.86 : 1.16), controls.minDistance, controls.maxDistance)
+      const dist = clampGalaxyDistance(offset.length())
+      const next = clampGalaxyDistance(dist * (direction > 0 ? 0.86 : 1.16))
+      if (offset.lengthSq() < 1e-8) {
+        resetGalaxyCamera()
+        return
+      }
       camera.position.copy(controls.target).add(offset.normalize().multiplyScalar(next))
     },
     resize,

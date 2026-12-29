@@ -373,6 +373,14 @@ export function deserializeGame(raw: string): GameState | null {
     for (const empire of parsed.empires ?? []) {
       empire.intel ??= {}
     }
+    const extra = parsed as GameState & Record<string, unknown>
+    delete extra.zoom
+    delete extra.camera
+    delete extra.combatZoom
+    delete extra.galaxyZoom
+    delete extra.galaxyCamera
+    delete extra.combatCamera
+    delete extra.viewZoom
     return sanitizeLoadedGame(parsed)
   } catch (error) {
     console.error('Failed to load spaceforce-moo1-save-v3', error)

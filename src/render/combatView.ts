@@ -9,6 +9,7 @@ import { disposeObject3D, disposeScene } from './dispose'
 import { createNebula, tickNebula } from './nebula'
 import { tickAaaPlanet } from './planetMesh'
 import { bindWebGlRecovery, rendererPixelRatio } from './postfx'
+import { clampCombatZoom, COMBAT_DEFAULT_ZOOM } from './viewZoom'
 
 export type CombatLabel = { id: string; x: number; y: number; text: string; color: string; kind?: 'stack' | 'bases' | 'planet' }
 
@@ -175,6 +176,10 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
   const clock = new THREE.Clock()
   const lastPos = new Map<string, THREE.Vector3>()
   const missileMeshes = new Map<string, THREE.Group>()
+  let combatZoom = COMBAT_DEFAULT_ZOOM
+  let baseDistance = 14
+  let pinch = 0
+  const pointers = new Map<number, { x: number; y: number }>()
 
   const unbindContext = bindWebGlRecovery(
     canvas,
@@ -223,11 +228,21 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
       if (fill < 0.001) break
       distance *= fill / 0.93
     }
-    camera.position.set(target.x, Math.cos(TILT) * distance, target.z + Math.sin(TILT) * distance)
+    baseDistance = Number.isFinite(distance) && distance > 0.1 ? distance : 14
+    combatZoom = clampCombatZoom(combatZoom)
+    const zoomed = baseDistance / combatZoom
+    camera.position.set(target.x, Math.cos(TILT) * zoomed, target.z + Math.sin(TILT) * zoomed)
     camera.up.set(0, 1, 0)
     camera.lookAt(target)
+    camera.near = 0.1
+    camera.far = 120
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld(true)
+  }
+
+  const applyCombatZoom = (next: number) => {
+    combatZoom = clampCombatZoom(next)
+    fitCamera()
   }
 
   const resize = () => {
@@ -522,6 +537,36 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
     }
   }
 
+  const onPointerDown = (event: PointerEvent) => {
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()]
+      pinch = Math.hypot(a!.x - b!.x, a!.y - b!.y)
+    }
+  }
+  const onPointerMove = (event: PointerEvent) => {
+    if (!pointers.has(event.pointerId)) return
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (pointers.size !== 2 || pinch <= 0) return
+    const [a, b] = [...pointers.values()]
+    const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y)
+    applyCombatZoom(combatZoom * (dist / Math.max(1, pinch)))
+    pinch = dist
+  }
+  const onPointerUp = (event: PointerEvent) => {
+    pointers.delete(event.pointerId)
+    if (pointers.size < 2) pinch = 0
+  }
+  const onWheel = (event: WheelEvent) => {
+    event.preventDefault()
+    applyCombatZoom(combatZoom * (event.deltaY > 0 ? 0.92 : 1.08))
+  }
+  canvas.addEventListener('pointerdown', onPointerDown)
+  canvas.addEventListener('pointermove', onPointerMove)
+  canvas.addEventListener('pointerup', onPointerUp)
+  canvas.addEventListener('pointercancel', onPointerUp)
+  canvas.addEventListener('wheel', onWheel, { passive: false })
+
   resize()
   tick()
 
@@ -551,8 +596,14 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
     resize,
     dispose() {
       alive = false
+      combatZoom = COMBAT_DEFAULT_ZOOM
       cancelAnimationFrame(frame)
       unbindContext()
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerup', onPointerUp)
+      canvas.removeEventListener('pointercancel', onPointerUp)
+      canvas.removeEventListener('wheel', onWheel)
       scene.background = null
       backdrop.dispose()
       disposeScene(scene)
