@@ -1,3 +1,4 @@
+import { MISSILE_BASE_COST } from '../data'
 import {
   cleanupCost,
   colonyNet,
@@ -7,9 +8,11 @@ import {
   empireById,
   factoryCost,
   growthRate,
+  habitableMaxPop,
   industryOutput,
   maxFactories,
   popPurchaseCost,
+  productionBudget,
   raceOf,
   shipOutput,
   starById,
@@ -75,6 +78,15 @@ function ensureClean(colony: Colony, needed: number, production: number): void {
   rebalanceSliders(colony, 'eco', target)
 }
 
+/** MOO1 snaps Eco up to the cleanup minimum unless the Eco bar is locked. */
+export function autoReserveEco(state: GameState, colony: Colony): void {
+  if (colony.locks.eco) return
+  const empire = empireById(state, colony.ownerId)
+  if (!empire) return
+  const production = productionBudget(state, colony) * difficultyBonus(state, empire)
+  ensureClean(colony, ecoNeeded(colony, empire), production)
+}
+
 export function resolveColony(state: GameState, colony: Colony, events: string[]): void {
   const empire = empireById(state, colony.ownerId)
   const star = starById(state, colony.starId)
@@ -101,14 +113,18 @@ export function resolveColony(state: GameState, colony: Colony, events: string[]
 
   const ecoSpend = (colony.sliders.eco / 100) * production
   const generated = wasteGenerated(colony, empire)
-  const cleaned = cleanupCost(empire) <= 0 ? generated : Math.min(generated + colony.waste, ecoSpend / cleanupCost(empire))
+  const cleanup = cleanupCost(empire)
+  const cleaned = cleanup <= 0 ? generated + colony.waste : Math.min(generated + colony.waste, ecoSpend / cleanup)
   colony.waste = Math.max(0, colony.waste + generated - cleaned)
-  if (colony.waste > 0 && !raceOf(empire).ignoreWaste) {
-    planet.maxPop = Math.max(10, planet.maxPop - Math.min(colony.waste, 2))
-    if (colony.pop > planet.maxPop) colony.pop = planet.maxPop
+  const habitat = habitableMaxPop(colony, star, empire)
+  if (colony.waste > 0 && !raceOf(empire).ignoreWaste && colony.pop > habitat) {
+    const lost = colony.pop - habitat
+    colony.pop = habitat
+    events.push(`Pollution on ${colony.name} killed ${lost} million.`)
   }
 
-  let ecoLeft = Math.max(0, ecoSpend - needed)
+  const cleanupSpend = cleanup <= 0 ? 0 : Math.min(ecoSpend, needed)
+  let ecoLeft = Math.max(0, ecoSpend - cleanupSpend)
   const growth = growthRate(colony, star, empire)
   const grown = colony.pop * growth
   colony.popFrac += grown
@@ -117,11 +133,11 @@ export function resolveColony(state: GameState, colony: Colony, events: string[]
   const buyCost = popPurchaseCost(empire)
   const buyCap = Math.floor(colony.pop * 0.25)
   let bought = 0
-  while (ecoLeft >= buyCost && bought < buyCap && colony.pop + gained + bought < planet.maxPop) {
+  while (ecoLeft >= buyCost && bought < buyCap && colony.pop + gained + bought < habitat) {
     ecoLeft -= buyCost
     bought += 1
   }
-  colony.pop = Math.min(planet.maxPop, colony.pop + gained + bought)
+  colony.pop = Math.min(habitat, colony.pop + gained + bought)
   colony.lastGrowth = gained + bought
   ecoLeft = applyTerraform(state, colony, empire, ecoLeft)
   if (ecoLeft > 0) empire.treasury += ecoLeft * 0.5
@@ -129,30 +145,41 @@ export function resolveColony(state: GameState, colony: Colony, events: string[]
   const ind = industryOutput(state, colony, production)
   const cost = factoryCost(empire)
   const cap = maxFactories(colony, star, empire)
+  colony.factoryProgress = (colony.factoryProgress ?? 0) + ind
   if (colony.factories < cap && cost > 0) {
-    const built = Math.min(cap - colony.factories, Math.floor(ind / cost))
-    colony.factories += built
-    const leftover = ind - built * cost
-    if (colony.factories >= cap) empire.treasury += leftover * 0.5
+    while (colony.factories < cap && colony.factoryProgress >= cost) {
+      colony.factoryProgress -= cost
+      colony.factories += 1
+    }
+    if (colony.factories >= cap && colony.factoryProgress > 0) {
+      empire.treasury += colony.factoryProgress * 0.5
+      colony.factoryProgress = 0
+    }
   } else {
-    empire.treasury += ind * 0.5
+    empire.treasury += colony.factoryProgress * 0.5
+    colony.factoryProgress = 0
   }
 
-  const def = defOutput(state, colony, production)
-  const builtBases = Math.floor(def / 100)
-  colony.bases += builtBases
-  let defLeft = def - builtBases * 100
+  let defLeft = defOutput(state, colony, production)
   const shieldClass = planetaryShieldClass(empire)
   const shieldCost = planetaryShieldCost(empire)
   if (shieldClass > colony.planetShield && shieldCost > 0 && defLeft > 0) {
-    colony.shieldPaid += defLeft
+    colony.shieldPaid = (colony.shieldPaid ?? 0) + defLeft
     defLeft = 0
     if (colony.shieldPaid >= shieldCost) {
+      defLeft = colony.shieldPaid - shieldCost
       colony.planetShield = shieldClass
       colony.shieldPaid = 0
     }
   }
-  if (defLeft > 0) empire.treasury += defLeft * 0.5
+  colony.baseProgress = (colony.baseProgress ?? 0) + defLeft
+  const baseCost = MISSILE_BASE_COST
+  if (baseCost > 0) {
+    while (colony.baseProgress >= baseCost) {
+      colony.baseProgress -= baseCost
+      colony.bases += 1
+    }
+  }
 
   const shipSpend = shipOutput(state, colony, production)
   const design = empire.designs.find((item) => item.id === colony.buildDesignId) ?? empire.designs[0]
@@ -219,6 +246,8 @@ export function foundColony(state: Pick<GameState, 'stars' | 'colonies'>, starId
     bases: 0,
     planetShield: 0,
     shieldPaid: 0,
+    baseProgress: 0,
+    factoryProgress: 0,
     sliders: defaultSliders(),
     locks: defaultLocks(),
     buildDesignId: 'colony',

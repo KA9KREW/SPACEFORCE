@@ -52,6 +52,10 @@ export type Colony = {
   bases: number
   planetShield: number
   shieldPaid: number
+  /** Unspent Def BCs toward the next missile base. */
+  baseProgress: number
+  /** Unspent Ind BCs toward the next factory. */
+  factoryProgress: number
   sliders: Record<SliderId, number>
   locks: Record<SliderId, boolean>
   buildDesignId: string

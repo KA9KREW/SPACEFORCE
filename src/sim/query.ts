@@ -194,13 +194,23 @@ export function cleanupCost(empire: Empire): number {
 }
 
 export function ecoNeeded(colony: Colony, empire: Empire): number {
-  return Math.ceil(wasteGenerated(colony, empire) * cleanupCost(empire))
+  return Math.ceil((wasteGenerated(colony, empire) + Math.max(0, colony.waste)) * cleanupCost(empire))
+}
+
+/** Waste reduces how many colonists the world can support until it is cleaned. */
+export function habitableMaxPop(colony: Colony, star: Star, empire: Empire): number {
+  const planet = star.planet
+  if (!planet) return 0
+  if (raceOf(empire).ignoreWaste) return planet.maxPop
+  return Math.max(1, planet.maxPop - Math.max(0, Math.floor(colony.waste)))
 }
 
 export function growthRate(colony: Colony, star: Star, empire: Empire): number {
   const planet = star.planet
   if (!planet || planet.maxPop <= 0) return 0
-  const fill = colony.pop / planet.maxPop
+  const cap = habitableMaxPop(colony, star, empire)
+  if (cap <= 0) return 0
+  const fill = colony.pop / cap
   let rate = 0.1 * (1 - fill)
   const race = raceOf(empire)
   if (race.hostileGrowthAlways || ENVIRONMENT_DEFS[planet.environment].hostile) rate *= 0.5

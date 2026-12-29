@@ -1,7 +1,7 @@
 import { ENVIRONMENT_DEFS, MAX_DESIGNS, WEAPON_BY_ID } from '../data'
 import { canColonize, colonyAt, dist, empireById, fuelRange, nearestColonyDistance, raceOf, starById, starContested } from './query'
 import { orderFleet } from './fleet'
-import { foundColony } from './colony'
+import { autoReserveEco, foundColony } from './colony'
 import { canFitDesign, colonyEnvOf, designOptions, quoteDesign, type DesignDraft } from './design'
 import { getLink } from './diplomacy'
 import { combatShips } from './combat'
@@ -231,7 +231,8 @@ function tryColonize(state: GameState, empireId: string): void {
     if (!star || colonyAt(state, star.id) || !canColonize(empire, star)) continue
     if (starContested(state, star.id, empireId)) continue
     if (!fleetCanSettle(state, fleet, star.id)) continue
-    foundColony(state, star.id, empireId, star.name)
+    const founded = foundColony(state, star.id, empireId, star.name)
+    autoReserveEco(state, founded)
     fleet.ships.colony = (fleet.ships.colony ?? 1) - 1
     state.events.push({
       id: `ai-col-${state.turn}-${star.id}`,

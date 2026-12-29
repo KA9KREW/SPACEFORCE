@@ -43,9 +43,9 @@ SpaceForce is a commercial-clean reboot of *Master of Orion* (1993). Rules follo
 Five bars, always totaling 100: **Ship, Def, Ind, Eco, Tech**. Moving one bar rebalances the unlocked remainder. Click a lock to pin a bar.
 
 - **Ind**: builds factories. Start cost = construction tech (10 BC). Cap = max pop × robotic controls.
-- **Eco**: cleans waste first (½ BC per waste at start; idle factories do not pollute). Leftover Eco buys population at 20 BC, capped at ¼ of current pop. Lithari ignore waste.
-- **Ship**: accumulates toward the selected design. Scout 75 BC (range +3), Colony Ship 500 BC.
-- **Def**: missile bases at 100 BC.
+- **Eco**: cleans waste first (½ BC per waste at start; idle factories do not pollute). Leftover Eco buys population at 20 BC, capped at ¼ of current pop. Lithari ignore waste. Uncleaned waste lowers habitable max pop and can kill colonists. Unless Eco is locked, moving another bar auto-reserves the cleanup minimum. The Eco readout is `WASTE`, `CLEAN`, `+X pop`, or `T-FORM`.
+- **Ship**: accumulates toward the selected design. Scout 75 BC (range +3), Colony Ship 500 BC. Zero allocation reads `none`.
+- **Def**: upgrades, then planetary shields, then missile bases at 100 BC. Leftover Def accumulates across turns.
 - **Tech**: research points split across the six fields, modified by race.
 
 ## Population growth

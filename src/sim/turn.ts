@@ -2,7 +2,7 @@ import { GUARDIAN_ID } from '../data'
 import { playerColonizeReady, runAi } from './ai'
 import { resolveBombardment } from './bombard'
 import { autoResolveBattle, combatShips, createBattle } from './combat'
-import { foundColony, resolveColony } from './colony'
+import { autoReserveEco, foundColony, resolveColony } from './colony'
 import { defaultColonyName, sanitizeColonyName } from './colonyName'
 import { checkVictory, openCouncil, shouldConveneCouncil } from './council'
 import { runAiDiplomacy, tickTrade, tickTreaties, tradeIncome, updateContact } from './diplomacy'
@@ -267,7 +267,8 @@ export function acceptColonize(state: GameState, accept: boolean, name?: string)
   if (colonyAt(next, star.id) || starContested(next, star.id, next.playerId)) return next
   const empire = empireById(next, next.playerId)!
   const colonyName = sanitizeColonyName(name, defaultColonyName(star.name))
-  foundColony(next, star.id, empire.id, colonyName)
+  const founded = foundColony(next, star.id, empire.id, colonyName)
+  autoReserveEco(next, founded)
   fleet.ships.colony = Math.max(0, (fleet.ships.colony ?? 1) - 1)
   next.events.push({
     id: `founded-${next.turn}-${star.id}`,

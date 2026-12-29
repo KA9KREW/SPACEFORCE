@@ -70,7 +70,7 @@ import { isInvasionSceneEnabled, setInvasionSceneEnabled } from './ui/invasionSc
 import { PlanetPreview } from './ui/PlanetPreview'
 import { PlanetShowcase } from './ui/PlanetShowcase'
 import { PlanetView } from './ui/PlanetView'
-import { previewColonySlider } from './ui/colonyPreview'
+import { previewColonyReadout } from './ui/colonyPreview'
 import { FleetScreen } from './ui/FleetScreen'
 import { ShipPreview3D } from './ui/ShipPreview3D'
 import { inspectDesign, previewDesignId } from './ui/shipReadout'
@@ -950,24 +950,27 @@ function ColonyPanel({
         <span>Shield {colony.planetShield}</span>
         <span>Prod {Math.floor(colonyNet(state, colony))}</span>
       </div>
-      {SLIDER_IDS.map((id) => (
-        <div key={id} className="slider-row">
-          <LockToggle
-            locked={colony.locks[id]}
-            onToggle={() => dispatch({ type: 'toggleLock', starId, slider: id })}
-            testId={`colony-lock-${id}`}
-          />
-          <span>{SLIDER_LABEL[id]}</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={colony.sliders[id]}
-            onChange={(e) => dispatch({ type: 'setSlider', starId, slider: id, value: Number(e.target.value) })}
-          />
-          <em>{previewColonySlider(state, starId, id, budget)}</em>
-        </div>
-      ))}
+      {SLIDER_IDS.map((id) => {
+        const readout = previewColonyReadout(state, starId, id, budget)
+        return (
+          <div key={id} className="slider-row">
+            <LockToggle
+              locked={colony.locks[id]}
+              onToggle={() => dispatch({ type: 'toggleLock', starId, slider: id })}
+              testId={`colony-lock-${id}`}
+            />
+            <span>{SLIDER_LABEL[id]}</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={colony.sliders[id]}
+              onChange={(e) => dispatch({ type: 'setSlider', starId, slider: id, value: Number(e.target.value) })}
+            />
+            <em className={readout.alert ? 'waste' : undefined}>{readout.text}</em>
+          </div>
+        )
+      })}
       <label className="build-row">Build
         <select value={colony.buildDesignId} onChange={(e) => dispatch({ type: 'setBuildDesign', starId, designId: e.target.value })}>
           {player.designs.map((design) => <option key={design.id} value={design.id}>{design.name}</option>)}

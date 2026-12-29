@@ -22,7 +22,7 @@ import {
   type SpecialId,
   type StarColor,
 } from '../data'
-import { defaultLocks, defaultSliders, foundColony } from './colony'
+import { autoReserveEco, defaultLocks, defaultSliders, foundColony } from './colony'
 import { starterDesigns } from './design'
 import { emptyLink, linkKey } from './diplomacy'
 import { placeAncientHome } from './orion'
@@ -368,6 +368,7 @@ export function generateGame(options: NewGameOptions): GameState {
   }
   placeAncientHome(state, rng)
   refreshExplored(state)
+  for (const colony of state.colonies) autoReserveEco(state, colony)
   state.rngState = rng.state
   return state
 }

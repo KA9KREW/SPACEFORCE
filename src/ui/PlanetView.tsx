@@ -22,7 +22,7 @@ import {
 import { playSfx } from '../audio/sfx'
 import { LockToggle } from './LockToggle'
 import { PlanetPreview } from './PlanetPreview'
-import { previewColonySlider } from './colonyPreview'
+import { previewColonyReadout } from './colonyPreview'
 import { starSeed } from './starSeed'
 
 const SLIDER_LABEL: Record<SliderId, string> = { ship: 'Ship', def: 'Def', ind: 'Ind', eco: 'Eco', tech: 'Tech' }
@@ -117,24 +117,27 @@ export function PlanetView({
                 <span>Production {Math.floor(colonyNet(state, colony))} / {Math.floor(colonyGross(state, colony))} BC</span>
                 <span>Waste {Math.floor(colony.waste)} · {colony.waste > 0 ? 'polluted' : 'clean'}</span>
               </div>
-              {SLIDER_IDS.map((id) => (
-                <div key={id} className="slider-row">
-                  <LockToggle
-                    locked={colony.locks[id]}
-                    onToggle={() => dispatch({ type: 'toggleLock', starId, slider: id })}
-                    testId={`planet-lock-${id}`}
-                  />
-                  <span>{SLIDER_LABEL[id]}</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={colony.sliders[id]}
-                    onChange={(e) => dispatch({ type: 'setSlider', starId, slider: id, value: Number(e.target.value) })}
-                  />
-                  <em>{previewColonySlider(state, starId, id, budget)}</em>
-                </div>
-              ))}
+              {SLIDER_IDS.map((id) => {
+                const readout = previewColonyReadout(state, starId, id, budget)
+                return (
+                  <div key={id} className="slider-row">
+                    <LockToggle
+                      locked={colony.locks[id]}
+                      onToggle={() => dispatch({ type: 'toggleLock', starId, slider: id })}
+                      testId={`planet-lock-${id}`}
+                    />
+                    <span>{SLIDER_LABEL[id]}</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={colony.sliders[id]}
+                      onChange={(e) => dispatch({ type: 'setSlider', starId, slider: id, value: Number(e.target.value) })}
+                    />
+                    <em className={readout.alert ? 'waste' : undefined}>{readout.text}</em>
+                  </div>
+                )
+              })}
               <label className="build-row">Build
                 <select value={colony.buildDesignId} onChange={(e) => dispatch({ type: 'setBuildDesign', starId, designId: e.target.value })}>
                   {player.designs.map((design) => <option key={design.id} value={design.id}>{design.name}</option>)}
