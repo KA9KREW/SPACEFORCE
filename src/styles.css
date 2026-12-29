@@ -647,9 +647,9 @@ button { cursor: pointer; }
   .planet-view-side { padding: 0.22rem 0.28rem; gap: 0.12rem; }
   .planet-view-stats { gap: 0.1rem; }
   .planet-view-stats span { font-size: 0.64rem; padding: 0.06rem 0.16rem; }
-  .planet-view-side .slider-row { grid-template-columns: 22px 24px minmax(0, 1fr) 42px; font-size: 0.68rem; }
+  .planet-view-side .slider-row { grid-template-columns: 28px 28px minmax(0, 1fr) 42px; font-size: 0.68rem; }
   .planet-view-side .slider-row input { height: 14px; }
-  .planet-view-side .lock { min-width: 22px; min-height: 22px; }
+  .planet-view-side .lock { min-width: 28px; min-height: 28px; }
   .planet-view-side .build-row { font-size: 0.7rem; }
   .planet-view-side .btn { min-height: 22px; padding: 0.06rem 0.28rem; font-size: 0.7rem; }
   .planet-view-side .audio-row { font-size: 0.62rem; gap: 0.04rem; }
@@ -670,7 +670,7 @@ button { cursor: pointer; }
   .colony-panel .audio-row input { height: 14px; }
   .colony-panel .btn { min-height: 22px; }
   .stat-row { font-size: 0.82rem; }
-  .slider-row { grid-template-columns: 20px 24px minmax(0, 1fr) 52px; font-size: 0.74rem; gap: 0.1rem; }
+  .slider-row { grid-template-columns: 28px 28px minmax(0, 1fr) 48px; font-size: 0.74rem; gap: 0.1rem; }
   .slider-row em { font-size: 0.64rem; }
   .slider-row input { height: 16px; }
   .lock { min-width: 28px; min-height: 28px; }
