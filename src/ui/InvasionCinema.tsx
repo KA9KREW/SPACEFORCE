@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ASSETS } from '../data'
 import { colonyAt, empireById, starById, type GameState, type InvasionReport } from '../sim'
+import { raceEventCard } from './eventCards'
 import { publicUrl } from './publicUrl'
 
 const MARINE_BY_RACE: Record<string, string> = {
@@ -316,8 +317,18 @@ export function InvasionCinema({
       </div>
       {done && report.salvage.length > 0 && (
         <div className="salvage-list" data-testid="tech-salvage">
-          <b>Tech Salvage</b>
-          <ul>{report.salvage.map((name) => <li key={name}>{name}</li>)}</ul>
+          {attacker ? (
+            <img
+              className="salvage-card"
+              src={publicUrl(raceEventCard(attacker.raceId, 'conquered-tech'))}
+              alt={`${attacker.name} technology salvage`}
+              loading="lazy"
+            />
+          ) : null}
+          <div>
+            <b>Tech Salvage</b>
+            <ul>{report.salvage.map((name) => <li key={name}>{name}</li>)}</ul>
+          </div>
         </div>
       )}
       <div className="assault-actions">

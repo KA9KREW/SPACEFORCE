@@ -37,6 +37,7 @@ function blocked(state: GameState): boolean {
       state.pendingBombard ||
       state.pendingInvasion ||
       state.pendingTech ||
+      state.pendingSalvage ||
       state.pendingAudience ||
       state.pendingCouncil ||
       state.pendingCouncilVerdict ||
@@ -50,7 +51,7 @@ function blocked(state: GameState): boolean {
 }
 
 export function resumeTurn(state: GameState): GameState {
-  if (state.pendingBattle || state.pendingBombard || state.pendingInvasion) return state
+  if (state.pendingBattle || state.pendingBombard || state.pendingInvasion || state.pendingSalvage) return state
   if (!state.midTurn) return state
   if (openEncounters(state)) return state
   state.midTurn = false

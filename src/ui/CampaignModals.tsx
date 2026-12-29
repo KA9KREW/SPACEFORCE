@@ -7,6 +7,10 @@ import {
   type Command,
   type GameState,
 } from '../sim'
+import { RACE_BY_ID } from '../data'
+import { EventCardModal } from './EventCardModal'
+import { fieldDisplayName, raceEventCard, techNoticeBlurb } from './eventCards'
+import { campaignNotice } from './campaignNotice'
 import { GnnAnchor, LeaderPortrait } from './LeaderPortrait'
 
 export function CouncilModal({ state, dispatch }: { state: GameState; dispatch: (command: Command) => void }) {
@@ -71,14 +75,14 @@ export function GnnModal({ state, dispatch }: { state: GameState; dispatch: (com
   const gnn = state.pendingGnn!
   return (
     <div className="modal-back" data-testid="gnn-modal">
-      <div className="modal wide gnn-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal wide gnn-modal event-card-modal" onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>Galactic News Network</h2>
           <button className="btn" onClick={() => dispatch({ type: 'ackGnn' })}>OK</button>
         </header>
-        <div className="audience-body">
+        <div className="event-card-body">
           <GnnAnchor speaking />
-          <div>
+          <div className="event-card-copy">
             <p className="eyebrow">{gnn.title}</p>
             <p>{gnn.text}</p>
           </div>
@@ -88,57 +92,135 @@ export function GnnModal({ state, dispatch }: { state: GameState; dispatch: (com
   )
 }
 
+export function BreakthroughModal({ state, dispatch }: { state: GameState; dispatch: (command: Command) => void }) {
+  const note = state.pendingTech!
+  const player = playerEmpire(state)
+  const race = RACE_BY_ID[player.raceId]
+  return (
+    <EventCardModal
+      testId="breakthrough-modal"
+      title="Research Breakthrough"
+      portraitSrc={raceEventCard(player.raceId, 'scientist')}
+      portraitName={race.shortName}
+      portraitRole="Scientist"
+      portraitAlt={`${race.shortName} scientist`}
+      portraitTestId="breakthrough-scientist"
+      eyebrow={fieldDisplayName(note.field)}
+      onOk={() => dispatch({ type: 'ackTech' })}
+    >
+      <p className="event-tech-name">{note.name}</p>
+      <p>{techNoticeBlurb(note)}</p>
+    </EventCardModal>
+  )
+}
+
+export function SalvageModal({ state, dispatch }: { state: GameState; dispatch: (command: Command) => void }) {
+  const salvage = state.pendingSalvage!
+  const race = RACE_BY_ID[salvage.raceId]
+  return (
+    <EventCardModal
+      testId="salvage-modal"
+      title="Technology Captured"
+      portraitSrc={raceEventCard(salvage.raceId, 'conquered-tech')}
+      portraitName={race.shortName}
+      portraitRole="Salvage"
+      portraitAlt={`${race.shortName} technology salvage`}
+      portraitTestId="salvage-card"
+      eyebrow="Captured research"
+      onOk={() => dispatch({ type: 'ackSalvage' })}
+    >
+      <p className="event-tech-name">{salvage.techs.length === 1 ? salvage.techs[0] : `${salvage.techs.length} technologies`}</p>
+      <ul className="event-salvage-list">
+        {salvage.techs.map((name) => (
+          <li key={name}>{name}</li>
+        ))}
+      </ul>
+    </EventCardModal>
+  )
+}
+
 export function SpyModals({ state, dispatch }: { state: GameState; dispatch: (command: Command) => void }) {
+  const player = playerEmpire(state)
+  const playerRace = RACE_BY_ID[player.raceId]
   if (state.pendingSteal) {
     return (
-      <div className="modal-back" data-testid="steal-modal">
-        <div className="modal" onClick={(e) => e.stopPropagation()}>
-          <header><h2>Espionage Success</h2></header>
-          <p>Choose a technology field to steal from.</p>
-          <div className="row">
-            {state.pendingSteal.fields.map((field) => (
-              <button key={field} className="btn" onClick={() => dispatch({ type: 'chooseSteal', field })}>{field}</button>
-            ))}
-            <button className="btn" onClick={() => dispatch({ type: 'skipCovert' })}>Skip</button>
-          </div>
+      <EventCardModal
+        testId="steal-modal"
+        title="Espionage Success"
+        portraitSrc={raceEventCard(player.raceId, 'spy')}
+        portraitName={playerRace.shortName}
+        portraitRole="Spy"
+        portraitAlt={`${playerRace.shortName} spy`}
+        portraitTestId="steal-spy"
+        hideOk
+      >
+        <p>Choose a technology field to steal from.</p>
+        <div className="row event-card-actions">
+          {state.pendingSteal.fields.map((field) => (
+            <button key={field} className="btn" onClick={() => dispatch({ type: 'chooseSteal', field })}>
+              {fieldDisplayName(field)}
+            </button>
+          ))}
+          <button className="btn" onClick={() => dispatch({ type: 'skipCovert' })}>Skip</button>
         </div>
-      </div>
+      </EventCardModal>
     )
   }
   if (state.pendingSabotage) {
     const colonies = state.colonies.filter((colony) => colony.ownerId === state.pendingSabotage!.targetId)
     return (
-      <div className="modal-back" data-testid="sabotage-modal">
-        <div className="modal wide" onClick={(e) => e.stopPropagation()}>
-          <header><h2>Sabotage Target</h2></header>
-          <div className="stack">
-            {colonies.map((colony) => (
-              <div key={colony.starId} className="row">
-                <b>{colony.name}</b>
-                <button className="btn" onClick={() => dispatch({ type: 'chooseSabotage', starId: colony.starId, mode: 'bases' })}>Bases</button>
-                <button className="btn" onClick={() => dispatch({ type: 'chooseSabotage', starId: colony.starId, mode: 'factories' })}>Factories</button>
-                <button className="btn" onClick={() => dispatch({ type: 'chooseSabotage', starId: colony.starId, mode: 'revolt' })}>Revolt</button>
-              </div>
-            ))}
-            <button className="btn" onClick={() => dispatch({ type: 'skipCovert' })}>Abort</button>
-          </div>
+      <EventCardModal
+        testId="sabotage-modal"
+        title="Sabotage Target"
+        portraitSrc={raceEventCard(player.raceId, 'spy')}
+        portraitName={playerRace.shortName}
+        portraitRole="Spy"
+        portraitAlt={`${playerRace.shortName} spy`}
+        portraitTestId="sabotage-spy"
+        hideOk
+      >
+        <div className="stack event-sabotage-list">
+          {colonies.map((colony) => (
+            <div key={colony.starId} className="row">
+              <b>{colony.name}</b>
+              <button className="btn" onClick={() => dispatch({ type: 'chooseSabotage', starId: colony.starId, mode: 'bases' })}>Bases</button>
+              <button className="btn" onClick={() => dispatch({ type: 'chooseSabotage', starId: colony.starId, mode: 'factories' })}>Factories</button>
+              <button className="btn" onClick={() => dispatch({ type: 'chooseSabotage', starId: colony.starId, mode: 'revolt' })}>Revolt</button>
+            </div>
+          ))}
+          <button className="btn" onClick={() => dispatch({ type: 'skipCovert' })}>Abort</button>
         </div>
-      </div>
+      </EventCardModal>
     )
   }
   if (state.pendingSpy) {
+    const actor = state.pendingSpy.actorId ? empireById(state, state.pendingSpy.actorId) : null
+    const raceId = actor?.raceId ?? player.raceId
+    const race = RACE_BY_ID[raceId]
     return (
-      <div className="modal-back" data-testid="spy-report">
-        <div className="modal" onClick={(e) => e.stopPropagation()}>
-          <header>
-            <h2>Spy Report</h2>
-            <button className="btn" onClick={() => dispatch({ type: 'ackSpy' })}>OK</button>
-          </header>
-          <p>{state.pendingSpy.text}</p>
-        </div>
-      </div>
+      <EventCardModal
+        testId="spy-report"
+        title="Spy Report"
+        portraitSrc={raceEventCard(raceId, 'spy')}
+        portraitName={race.shortName}
+        portraitRole="Spy"
+        portraitAlt={`${race.shortName} spy`}
+        portraitTestId="spy-report-card"
+        onOk={() => dispatch({ type: 'ackSpy' })}
+      >
+        <p>{state.pendingSpy.text}</p>
+      </EventCardModal>
     )
   }
+  return null
+}
+
+export function CampaignNoticeGate({ state, dispatch }: { state: GameState; dispatch: (command: Command) => void }) {
+  const notice = campaignNotice(state)
+  if (notice === 'tech') return <BreakthroughModal state={state} dispatch={dispatch} />
+  if (notice === 'salvage') return <SalvageModal state={state} dispatch={dispatch} />
+  if (notice === 'spy') return <SpyModals state={state} dispatch={dispatch} />
+  if (notice === 'gnn') return <GnnModal state={state} dispatch={dispatch} />
   return null
 }
 
@@ -185,4 +267,3 @@ export function VictoryScreen({
     </div>
   )
 }
-

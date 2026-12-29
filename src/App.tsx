@@ -76,7 +76,8 @@ import { InstallPrompt } from './ui/InstallPrompt'
 import { AudiencePanel } from './ui/AudiencePanel'
 import { RacesScreen } from './ui/RacesScreen'
 import { publicUrl } from './ui/publicUrl'
-import { CouncilModal, CouncilVerdictModal, GnnModal, SpyModals, VictoryScreen } from './ui/CampaignModals'
+import { CampaignNoticeGate, CouncilModal, CouncilVerdictModal, VictoryScreen } from './ui/CampaignModals'
+import { campaignNotice } from './ui/campaignNotice'
 import { enterImmersive, isTouchDevice, toggleFullscreen } from './ui/fullscreen'
 import { HelpOverlay } from './ui/HelpOverlay'
 import { LockToggle } from './ui/LockToggle'
@@ -169,21 +170,25 @@ export default function App() {
           return
         }
         if (state?.pendingColonize || state?.pendingBattle || state?.pendingBombard || state?.pendingInvasion) return
-        if (state?.pendingTech) {
-          dispatch({ type: 'ackTech' })
-          return
-        }
-        if (state?.pendingGnn) {
-          dispatch({ type: 'ackGnn' })
-          return
-        }
-        if (state?.pendingSpy) {
-          dispatch({ type: 'ackSpy' })
-          return
-        }
-        if (state?.pendingSteal || state?.pendingSabotage) {
-          dispatch({ type: 'skipCovert' })
-          return
+        if (state) {
+          const notice = campaignNotice(state)
+          if (notice === 'tech') {
+            dispatch({ type: 'ackTech' })
+            return
+          }
+          if (notice === 'salvage') {
+            dispatch({ type: 'ackSalvage' })
+            return
+          }
+          if (notice === 'spy') {
+            if (state.pendingSteal || state.pendingSabotage) dispatch({ type: 'skipCovert' })
+            else if (state.pendingSpy) dispatch({ type: 'ackSpy' })
+            return
+          }
+          if (notice === 'gnn') {
+            dispatch({ type: 'ackGnn' })
+            return
+          }
         }
         if (state?.pendingAudience) {
           dispatch({ type: state.pendingAudience.fromId === state.playerId || state.pendingAudience.kind === 'greeting' ? 'closeAudience' : 'answerAudience', accept: false })
@@ -221,6 +226,7 @@ export default function App() {
           state?.pendingBombard ||
           state?.pendingInvasion ||
           state?.pendingTech ||
+          state?.pendingSalvage ||
           state?.pendingAudience ||
           state?.pendingCouncil ||
           state?.pendingCouncilVerdict ||
@@ -619,8 +625,7 @@ export default function App() {
       {state.pendingAudience && <AudiencePanel state={state} dispatch={dispatch} />}
       {state.pendingCouncil && <CouncilModal state={state} dispatch={dispatch} />}
       {state.pendingCouncilVerdict && <CouncilVerdictModal state={state} dispatch={dispatch} />}
-      {state.pendingGnn && !state.pendingCouncil && <GnnModal state={state} dispatch={dispatch} />}
-      <SpyModals state={state} dispatch={dispatch} />
+      <CampaignNoticeGate state={state} dispatch={dispatch} />
       {state.winnerId && (
         <VictoryScreen
           state={state}
@@ -637,13 +642,6 @@ export default function App() {
           onEqual={() => dispatch({ type: 'equalizeResearch' })}
           onProject={(field, techId) => dispatch({ type: 'setProject', field, techId })}
         />
-      )}
-      {state.pendingTech && (
-        <Modal title="Breakthrough" onClose={() => dispatch({ type: 'ackTech' })} locked>
-          <p><b>{state.pendingTech.name}</b></p>
-          <p className="muted">{state.pendingTech.field}</p>
-          <button className="btn primary" onClick={() => dispatch({ type: 'ackTech' })}>OK</button>
-        </Modal>
       )}
       {(state.pendingBombard || bombardReport) && (
         <BombardCinema

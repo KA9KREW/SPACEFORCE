@@ -341,6 +341,7 @@ export function generateGame(options: NewGameOptions): GameState {
     pendingInvasion: null,
     pendingTech: null,
     techQueue: [],
+    pendingSalvage: null,
     midTurn: false,
     settledStars: [],
     winnerId: null,

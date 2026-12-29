@@ -44,9 +44,9 @@ function d3sum(rng: Rng, dice: number): number {
   return total
 }
 
-function pushSpy(state: GameState, text: string, starId?: string): void {
+function pushSpy(state: GameState, text: string, starId?: string, actorId?: string): void {
   if (state.empires.find((empire) => empire.isPlayer)) {
-    state.spyQueue.push({ text, starId })
+    state.spyQueue.push({ text, starId, actorId })
     if (!state.pendingSpy) state.pendingSpy = state.spyQueue.shift() ?? null
   }
   state.events.push({ id: `spy-${state.turn}-${state.events.length}`, turn: state.turn, text, starId })
@@ -70,7 +70,7 @@ function applySteal(state: GameState, thiefId: string, victimId: string, techId:
   if (!thief || !tech) return
   if (!thief.tech.known.includes(techId)) thief.tech.known.push(techId)
   if (thief.isPlayer || victimId === state.playerId) {
-    pushSpy(state, `${thief.name} stole ${tech.name}.`)
+    pushSpy(state, `${thief.name} stole ${tech.name}.`, undefined, thief.id)
   }
 }
 
@@ -91,7 +91,7 @@ function sabotageColony(state: GameState, spyOwnerId: string, colonyStar: string
       }
     }
     if (killed > 0) {
-      pushSpy(state, `Saboteurs destroyed ${killed} missile base${killed === 1 ? '' : 's'} on ${colony.name}.`, colony.starId)
+      pushSpy(state, `Saboteurs destroyed ${killed} missile base${killed === 1 ? '' : 's'} on ${colony.name}.`, colony.starId, spyOwner.id)
       return true
     }
     return false
@@ -107,7 +107,7 @@ function sabotageColony(state: GameState, spyOwnerId: string, colonyStar: string
       }
     }
     if (killed > 0) {
-      pushSpy(state, `Saboteurs destroyed ${killed} factories on ${colony.name}.`, colony.starId)
+      pushSpy(state, `Saboteurs destroyed ${killed} factories on ${colony.name}.`, colony.starId, spyOwner.id)
       return true
     }
     return false
@@ -117,7 +117,7 @@ function sabotageColony(state: GameState, spyOwnerId: string, colonyStar: string
     added += Math.max(1, Math.floor(colony.pop * (rng.int(2, 10) / 100)))
   }
   colony.rebels = Math.min(colony.pop, colony.rebels + added)
-  pushSpy(state, `Unrest spreads on ${colony.name}: ${colony.rebels} million in revolt.`, colony.starId)
+  pushSpy(state, `Unrest spreads on ${colony.name}: ${colony.rebels} million in revolt.`, colony.starId, spyOwner.id)
   if (colony.rebels >= Math.ceil(colony.pop * 0.5)) {
     state.gnnQueue.push({
       kind: 'rebellion',
@@ -180,7 +180,7 @@ export function resolveSpies(state: GameState, rng: Rng): void {
         const fate = rollSecurity(state, victim.id, owner.id, hiding, rng)
         if (fate.killed) {
           link.spies = Math.max(0, link.spies - 1)
-          if (victim.isPlayer || owner.isPlayer) pushSpy(state, `${victim.name} eliminated a ${owner.name} spy.`)
+          if (victim.isPlayer || owner.isPlayer) pushSpy(state, `${victim.name} eliminated a ${owner.name} spy.`, undefined, owner.id)
         }
         if (fate.confess) confessed = true
         if (fate.infiltrate) cleared.push(fate)
@@ -232,11 +232,11 @@ export function resolveSpies(state: GameState, rng: Rng): void {
         if (others.length >= 2) {
           const framed = rng.pick(others)
           politicalHit(state, victim.id, framed.id, link.spyMission === 'sabotage', rng)
-          if (victim.isPlayer) pushSpy(state, `${victim.name} believes the ${framed.name} were responsible.`)
+          if (victim.isPlayer) pushSpy(state, `${victim.name} believes the ${framed.name} were responsible.`, undefined, owner.id)
         }
       } else if (successes.some((item) => item.identified)) {
         politicalHit(state, victim.id, owner.id, link.spyMission === 'sabotage', rng)
-        if (victim.isPlayer || owner.isPlayer) pushSpy(state, `${victim.name} identified ${owner.name} spies.`)
+        if (victim.isPlayer || owner.isPlayer) pushSpy(state, `${victim.name} identified ${owner.name} spies.`, undefined, owner.id)
       }
     }
   }

@@ -268,6 +268,12 @@ export type GnnBroadcast = {
 export type SpyReport = {
   text: string
   starId?: string
+  actorId?: string
+}
+
+export type SalvageNotice = {
+  techs: string[]
+  raceId: RaceId
 }
 
 export type SabotagePick = {
@@ -299,6 +305,7 @@ export type GameState = {
   pendingInvasion: InvasionReport | null
   pendingTech: TechNotice | null
   techQueue: TechNotice[]
+  pendingSalvage: SalvageNotice | null
   midTurn: boolean
   settledStars: string[]
   winnerId: string | null
@@ -341,6 +348,7 @@ export type Command =
   | { type: 'equalizeResearch' }
   | { type: 'setProject'; field: TechField; techId: string }
   | { type: 'ackTech' }
+  | { type: 'ackSalvage' }
   | {
       type: 'saveDesign'
       draft: {

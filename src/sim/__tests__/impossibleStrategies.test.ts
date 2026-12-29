@@ -53,6 +53,7 @@ function clearBlocks(current: GameState): GameState {
       next.pendingBombard ||
       next.pendingInvasion ||
       next.pendingTech ||
+      next.pendingSalvage ||
       next.pendingAudience ||
       next.pendingCouncil ||
       next.pendingCouncilVerdict ||
@@ -63,6 +64,7 @@ function clearBlocks(current: GameState): GameState {
   ) {
     guard += 1
     if (next.pendingTech) next = applyCommand(next, { type: 'ackTech' })
+    else if (next.pendingSalvage) next = applyCommand(next, { type: 'ackSalvage' })
     else if (next.pendingBattle) next = applyCommand(next, { type: 'combatResolve' })
     else if (next.pendingBombard) next = applyCommand(next, { type: 'bombard', accept: false })
     else if (next.pendingInvasion) next = applyCommand(next, { type: 'ackInvasion' })

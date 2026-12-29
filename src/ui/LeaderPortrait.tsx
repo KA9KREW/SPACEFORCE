@@ -1,4 +1,6 @@
 import { RACE_BY_ID, speciesPortrait, type RaceId } from '../data'
+import { EventCardPortrait } from './EventCardModal'
+import { GNN_ANCHOR_CARD } from './eventCards'
 import { publicUrl } from './publicUrl'
 
 function moodFromRelations(relations: number): 'friendly' | 'tense' | 'hostile' {
@@ -42,16 +44,13 @@ export function LeaderPortrait({
 
 export function GnnAnchor({ speaking }: { speaking?: boolean }) {
   return (
-    <div className={`leader-portrait gnn-anchor mood-tense ${speaking ? 'speaking' : ''}`} data-testid="gnn-anchor">
-      <div className="portrait-glow" />
-      <div className="portrait-layer back" />
-      <div className="portrait-layer face procedural gnn-face" />
-      <div className="portrait-layer scan" />
-      <div className="portrait-layer pulse" />
-      <div className="portrait-caption">
-        <b>GNN</b>
-        <span>Newsdroid</span>
-      </div>
-    </div>
+    <EventCardPortrait
+      src={GNN_ANCHOR_CARD}
+      name="GNN"
+      role="Anchor"
+      alt="GNN Anchor"
+      testId="gnn-anchor"
+      speaking={speaking}
+    />
   )
 }

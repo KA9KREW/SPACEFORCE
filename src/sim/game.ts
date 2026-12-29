@@ -173,6 +173,10 @@ export function applyCommand(state: GameState, command: Command): GameState {
       next.pendingTech = next.techQueue.shift() ?? null
       return next
     }
+    case 'ackSalvage': {
+      next.pendingSalvage = null
+      return resumeTurn(next)
+    }
     case 'saveDesign': {
       const empire = empireById(next, next.playerId)
       if (!empire || !canFitDesign(empire)) return next
@@ -234,9 +238,19 @@ export function applyCommand(state: GameState, command: Command): GameState {
       if (pending && command.accept) resolveBombardment(next, pending.starId, pending.attackerId)
       return resumeTurn(next)
     }
-    case 'ackInvasion':
+    case 'ackInvasion': {
+      const report = next.pendingInvasion
       next.pendingInvasion = null
+      if (report?.captured && report.attackerId === next.playerId && report.salvage.length > 0) {
+        const attacker = empireById(next, report.attackerId)
+        next.pendingSalvage = {
+          techs: [...report.salvage],
+          raceId: attacker?.raceId ?? next.empires.find((empire) => empire.isPlayer)!.raceId,
+        }
+        return next
+      }
       return resumeTurn(next)
+    }
     case 'setSecurity': {
       const empire = empireById(next, next.playerId)
       if (empire) empire.securityPct = Math.max(0, Math.min(20, Math.round(command.pct)))
@@ -342,6 +356,7 @@ export function deserializeGame(raw: string): GameState | null {
     if (parsed?.version !== 3 || !Array.isArray(parsed.stars) || !Array.isArray(parsed.empires)) return null
     parsed.settledStars ??= []
     parsed.techQueue ??= []
+    parsed.pendingSalvage ??= null
     parsed.midTurn ??= false
     parsed.links ??= {}
     parsed.gnnQueue ??= []
