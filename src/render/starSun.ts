@@ -144,13 +144,17 @@ export function getStarSunMaterial(classId: string, color: THREE.ColorRepresenta
       uColor: { value: new THREE.Color(color) },
       uTime: { value: 0 },
       uTimeOffset: { value: 0 },
-      uOpacity: { value: 0.95 },
+      uOpacity: { value: 1 },
       uSeed: { value: 0 },
       uDim: { value: 0 },
     } satisfies StarSunUniforms,
     vertexShader: VERT,
     fragmentShader: FRAG,
-    transparent: true,
+    transparent: false,
+    depthWrite: true,
+    depthTest: true,
+    opacity: 1,
+    side: THREE.DoubleSide,
     precision: 'mediump',
   })
   mat.userData.retain = true
@@ -170,8 +174,9 @@ export function createStarSunMesh(opts: {
   mesh.userData.starSun = true
   mesh.userData.timeOffset = starSunTimeOffset(opts.starId)
   mesh.userData.seed = opts.seed
-  mesh.userData.opacity = opts.explored ? 0.95 : 0.45
+  mesh.userData.opacity = 1
   mesh.userData.dim = opts.explored ? 0 : 1
+  mesh.renderOrder = 0
   mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, material) => {
     const mat = material as THREE.ShaderMaterial
     mat.uniforms.uTimeOffset.value = mesh.userData.timeOffset as number

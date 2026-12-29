@@ -1,6 +1,10 @@
 export const GALAXY_MIN_DISTANCE = 1.5
 export const GALAXY_MAX_DISTANCE = 420
 export const GALAXY_DEFAULT_CAMERA = { x: 0, y: 106, z: 72 }
+/** Far plane must still include the background starfield (radius 860). */
+export const GALAXY_CAMERA_FAR = 1800
+export const GALAXY_CAMERA_NEAR_MIN = 0.04
+export const GALAXY_CAMERA_NEAR_MAX = 0.1
 export const COMBAT_DEFAULT_ZOOM = 1
 export const COMBAT_MIN_ZOOM = 0.72
 export const COMBAT_MAX_ZOOM = 2.4
@@ -17,6 +21,14 @@ export function clampZoom(value: number, min: number, max: number, fallback: num
 
 export function clampGalaxyDistance(distance: number): number {
   return clampZoom(distance, GALAXY_MIN_DISTANCE, GALAXY_MAX_DISTANCE, GALAXY_DEFAULT_CAMERA.y)
+}
+
+/** Close-zoom clip planes: keep near large enough that far/near stays usable on phones. */
+export function galaxyCameraClip(distance: number): { near: number; far: number } {
+  const dist = clampGalaxyDistance(distance)
+  const near = Math.max(GALAXY_CAMERA_NEAR_MIN, Math.min(GALAXY_CAMERA_NEAR_MAX, dist / 40))
+  const far = Math.max(near + 1, Math.min(GALAXY_CAMERA_FAR, dist + 1400))
+  return { near, far }
 }
 
 export function clampCombatZoom(zoom: number): number {

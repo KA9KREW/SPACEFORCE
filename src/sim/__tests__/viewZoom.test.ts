@@ -6,6 +6,9 @@ import {
   COMBAT_DEFAULT_ZOOM,
   COMBAT_MAX_ZOOM,
   COMBAT_MIN_ZOOM,
+  galaxyCameraClip,
+  GALAXY_CAMERA_FAR,
+  GALAXY_CAMERA_NEAR_MIN,
   GALAXY_DEFAULT_CAMERA,
   GALAXY_MAX_DISTANCE,
   GALAXY_MIN_DISTANCE,
@@ -49,6 +52,16 @@ describe('tactical and galaxy zoom stay isolated', () => {
     expect(clampGalaxyDistance(0)).toBe(GALAXY_MIN_DISTANCE)
     expect(clampGalaxyDistance(-12)).toBe(GALAXY_MIN_DISTANCE)
     expect(clampGalaxyDistance(1000)).toBe(GALAXY_MAX_DISTANCE)
+  })
+
+  it('keeps galaxy near/far usable at the close-zoom floor', () => {
+    const close = galaxyCameraClip(GALAXY_MIN_DISTANCE)
+    expect(close.near).toBeGreaterThanOrEqual(GALAXY_CAMERA_NEAR_MIN)
+    expect(close.far).toBeLessThanOrEqual(GALAXY_CAMERA_FAR)
+    expect(close.far / close.near).toBeLessThan(40000)
+    const wide = galaxyCameraClip(GALAXY_MAX_DISTANCE)
+    expect(wide.far).toBe(GALAXY_CAMERA_FAR)
+    expect(wide.near).toBeGreaterThan(close.near)
   })
 
   it('strips invalid saved zoom fields so a reloaded campaign can still end the turn', () => {

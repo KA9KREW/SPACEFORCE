@@ -71,6 +71,7 @@ export function createPostStack(
   const target = new THREE.WebGLRenderTarget(width, height, {
     type: THREE.HalfFloatType,
     samples: 0,
+    depthBuffer: true,
   })
   const composer = new EffectComposer(renderer, target)
   composer.addPass(new RenderPass(scene, camera))

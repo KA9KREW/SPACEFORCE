@@ -25,7 +25,7 @@ import type { StarLabel, TransportBadge } from './labels'
 import { createNebula, tickNebula } from './nebula'
 import { clearAndDispose, disposeScene } from './dispose'
 import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio, type PostStack } from './postfx'
-import { clampGalaxyDistance, finiteOr, GALAXY_DEFAULT_CAMERA, GALAXY_MAX_DISTANCE, GALAXY_MIN_DISTANCE } from './viewZoom'
+import { clampGalaxyDistance, finiteOr, galaxyCameraClip, GALAXY_CAMERA_FAR, GALAXY_DEFAULT_CAMERA, GALAXY_MAX_DISTANCE, GALAXY_MIN_DISTANCE } from './viewZoom'
 import { createStarfield, parallaxStarfield, tickStarfield } from './starfield'
 import { createStarSunMesh, disposeStarSunCache, tickStarSuns } from './starSun'
 import { tickAaaPlanet } from './planetMesh'
@@ -91,7 +91,7 @@ export function createGalaxyView(
   const renderer = createRenderer(canvas)
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x03060f)
-  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 1800)
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, GALAXY_CAMERA_FAR)
   camera.position.set(GALAXY_DEFAULT_CAMERA.x, GALAXY_DEFAULT_CAMERA.y, GALAXY_DEFAULT_CAMERA.z)
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
@@ -105,7 +105,7 @@ export function createGalaxyView(
     camera.position.set(GALAXY_DEFAULT_CAMERA.x, GALAXY_DEFAULT_CAMERA.y, GALAXY_DEFAULT_CAMERA.z)
     controls.target.set(0, 0, 0)
     camera.near = 0.1
-    camera.far = 1800
+    camera.far = GALAXY_CAMERA_FAR
     camera.updateProjectionMatrix()
     controls.update()
   }
@@ -123,12 +123,13 @@ export function createGalaxyView(
       return
     }
     camera.position.copy(controls.target).add(offset.normalize().multiplyScalar(dist))
-    const nextNear = Math.max(0.02, Math.min(0.1, dist / 40))
-    if (camera.near !== nextNear) {
-      camera.near = nextNear
+    const clip = galaxyCameraClip(dist)
+    if (camera.near !== clip.near || camera.far !== clip.far) {
+      camera.near = clip.near
+      camera.far = clip.far
       camera.updateProjectionMatrix()
     }
-    camera.far = Math.max(camera.near + 1, finiteOr(camera.far, 1800))
+    camera.far = Math.max(camera.near + 1, finiteOr(camera.far, GALAXY_CAMERA_FAR))
     if (state) {
       const half = galaxyWorldHalfExtent(state.width, state.height)
       const pad = parsecsToWorld(4)
@@ -235,8 +236,12 @@ export function createGalaxyView(
         ring.userData.selected = true
         group.add(ring)
       }
-      const pick = new THREE.Mesh(new THREE.SphereGeometry(GALAXY_PICK_RADIUS, 8, 8), new THREE.MeshBasicMaterial({ visible: false }))
+      const pick = new THREE.Mesh(
+        new THREE.SphereGeometry(GALAXY_PICK_RADIUS, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false, colorWrite: false, depthWrite: false, depthTest: false }),
+      )
       pick.userData.starId = star.id
+      pick.renderOrder = -1
       group.add(pick)
       galaxyRoot.add(group)
       const node: StarNode = { id: star.id, group, pick, planet: null }

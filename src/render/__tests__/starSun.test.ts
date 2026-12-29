@@ -60,4 +60,22 @@ describe('galaxy star sun shader cores', () => {
     expect(mesh.material).toBe(getStarSunMaterial('yellow', '#ffe08a'))
     disposeStarSunCache()
   })
+
+  it('draws an opaque depth-writing sun so close zoom cannot sort-flicker', () => {
+    const mat = getStarSunMaterial('red', '#ff6a4a')
+    expect(mat.transparent).toBe(false)
+    expect(mat.depthWrite).toBe(true)
+    expect(mat.depthTest).toBe(true)
+    const mesh = createStarSunMesh({
+      classId: 'red',
+      color: '#ff6a4a',
+      radius: GALAXY_STAR_CORE,
+      explored: true,
+      starId: 'nacre',
+      seed: 1,
+    })
+    expect(mesh.renderOrder).toBe(0)
+    expect(mesh.userData.opacity).toBe(1)
+    disposeStarSunCache()
+  })
 })
