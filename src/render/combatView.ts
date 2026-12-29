@@ -20,6 +20,52 @@ export type CombatViewHandle = {
 }
 
 const TILT = THREE.MathUtils.degToRad(31)
+const TILE_FIT: Record<string, number> = {
+  small: 0.56,
+  medium: 0.66,
+  large: 0.76,
+  huge: 0.85,
+  colony: 0.66,
+  base: 0.56,
+}
+
+function takeTorusRings(root: THREE.Object3D) {
+  const rings: THREE.Object3D[] = []
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh
+    if (mesh.isMesh && mesh.geometry?.type === 'TorusGeometry') rings.push(mesh)
+  })
+  for (const ring of rings) ring.parent?.remove(ring)
+}
+
+function fitHullInsideTile(mesh: THREE.Object3D, hull: string) {
+  takeTorusRings(mesh)
+  mesh.updateMatrixWorld(true)
+  const box = new THREE.Box3().setFromObject(mesh)
+  const size = box.getSize(new THREE.Vector3())
+  const longest = Math.max(size.x, size.y, size.z, 0.0001)
+  const target = TILE_FIT[hull] ?? 0.66
+  mesh.scale.multiplyScalar(target / longest)
+  mesh.updateMatrixWorld(true)
+  const fitted = new THREE.Box3().setFromObject(mesh)
+  const fittedSize = fitted.getSize(new THREE.Vector3())
+  const footprint = Math.max(fittedSize.x, fittedSize.z, 0.0001)
+  if (footprint > 0.9) mesh.scale.multiplyScalar(0.9 / footprint)
+  mesh.updateMatrixWorld(true)
+  const centered = new THREE.Box3().setFromObject(mesh)
+  const localCenter = mesh.worldToLocal(centered.getCenter(new THREE.Vector3()))
+  for (const child of mesh.children) child.position.sub(localCenter)
+}
+
+function makeTeamRing(color: string, radius: number) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(radius, 0.014, 8, 28),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }),
+  )
+  ring.rotation.x = Math.PI / 2
+  ring.position.y = -0.08
+  return ring
+}
 
 function combatBackdrop(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
@@ -89,6 +135,8 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
   scene.add(grid)
   const marks = new THREE.Group()
   scene.add(marks)
+  const rings = new THREE.Group()
+  scene.add(rings)
   const ships = new THREE.Group()
   scene.add(ships)
   const missiles = new THREE.Group()
@@ -294,6 +342,10 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
       const child = marks.children.pop()
       if (child) disposeObject3D(child)
     }
+    while (rings.children.length) {
+      const child = rings.children.pop()
+      if (child) disposeObject3D(child)
+    }
     if (!battle || !game) return
     const active = battle.stacks.find((stack) => stack.id === battle?.activeId)
     if (active && stackCount(active) > 0) {
@@ -323,13 +375,13 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
       if (stack.retreated || stackCount(stack) <= 0) continue
       const empire = game.empires.find((item) => item.id === stack.ownerId)
       const color = empire?.color ?? '#ffffff'
-      const dest = new THREE.Vector3(stack.x + 0.5, stack.designId === 'planet' ? 0.52 : 0.38, stack.y + 0.5)
+      const dest = new THREE.Vector3(stack.x + 0.5, stack.designId === 'planet' ? 0.4 : 0.16, stack.y + 0.5)
       if (stack.designId === 'planet') {
         const star = game.stars.find((item) => item.id === battle?.starId)
         const colony = game.colonies.find((item) => item.starId === battle?.starId)
         void loadPlanetMesh({
           biome: star?.planet?.environment ?? 'terran',
-          radius: 0.62,
+          radius: 0.38,
           colonized: true,
           shielded: (colony?.planetShield ?? stack.shield) > 0,
         }).then((mesh) => {
@@ -344,34 +396,33 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
         })
         continue
       }
-      const hull = (stack.hull === 'base' ? 'small' : stack.hull) as HullId
+      if (stack.designId === 'base') continue
+      const team = makeTeamRing(color, 0.42)
+      team.position.set(stack.x + 0.5, 0.02, stack.y + 0.5)
+      rings.add(team)
+      if (stack.id === selectedId || stack.id === battle?.activeId) {
+        const select = makeTeamRing('#9fe8ff', 0.45)
+        select.position.set(stack.x + 0.5, 0.03, stack.y + 0.5)
+        rings.add(select)
+      }
+      const hull = stack.hull as HullId
       const loader =
         stack.designId === 'guardian'
           ? loadGuardianMesh('#f4c56a')
-          : stack.designId === 'base'
-            ? loadRaceFlagshipMesh(empire?.raceId ?? 'terran', 'small', color)
-            : loadRaceFlagshipMesh(empire?.raceId ?? 'terran', hull === 'colony' ? 'colony' : hull, color)
+          : loadRaceFlagshipMesh(empire?.raceId ?? 'terran', hull === 'colony' ? 'colony' : hull, color)
       void loader.then((mesh) => {
         if (!alive || id !== token) {
           disposeObject3D(mesh)
           return
         }
         brightenShipMaterials(mesh, 0.72)
-        mesh.scale.multiplyScalar(stack.hull === 'large' || stack.hull === 'huge' ? 1.85 : 1.95)
+        const hullKey = stack.designId === 'guardian' ? 'huge' : stack.hull === 'colony' ? 'colony' : hull
+        lockShipPose(mesh, faceFor(stack.x, stack.ownerId))
+        fitHullInsideTile(mesh, hullKey)
         const previous = lastPos.get(stack.id)
         mesh.position.copy(previous ?? dest)
         mesh.userData.stackId = stack.id
         mesh.userData.target = dest
-        lockShipPose(mesh, faceFor(stack.x, stack.ownerId))
-        if (stack.id === selectedId || stack.id === battle?.activeId) {
-          const ring = new THREE.Mesh(
-            new THREE.TorusGeometry(0.42, 0.02, 8, 28),
-            new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.95 }),
-          )
-          ring.rotation.x = Math.PI / 2
-          ring.position.y = -0.12
-          mesh.add(ring)
-        }
         ships.add(mesh)
       })
     }
@@ -450,7 +501,7 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
       const labels: CombatLabel[] = []
       for (const stack of battle.stacks) {
         if (stack.retreated || stackCount(stack) <= 0) continue
-        const pos = project(stack.x, stack.y, stack.designId === 'planet' ? 1.05 : 0.85)
+        const pos = project(stack.x, stack.y, stack.designId === 'planet' ? 0.82 : 0.72)
         const empire = game?.empires.find((item) => item.id === stack.ownerId)
         if (stack.designId === 'planet') {
           const bases = battle.stacks.find((item) => item.designId === 'base' && item.x === stack.x && item.y === stack.y)

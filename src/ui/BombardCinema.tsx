@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { WEAPON_BY_ID, type EnvironmentId, type HullId } from '../data'
-import { createBombardView, type BombardShipSpec, type BombardViewHandle } from '../render/bombardView'
-import { colonyAt, empireById, starById, type BombardReport, type GameState } from '../sim'
+import { useEffect, useRef, useState } from 'react'
+import type { EnvironmentId } from '../data'
+import { createBombardView, type BombardViewHandle } from '../render/bombardView'
+import { colonyAt, starById, type BombardReport, type GameState } from '../sim'
 
 export function BombardCinema({
   state,
@@ -24,49 +24,11 @@ export function BombardCinema({
   }, [state.pendingBombard?.starId])
   const star = starById(state, starId)
   const colony = colonyAt(state, starId)
-  const attackerId = state.pendingBombard?.attackerId ?? state.playerId
-  const attacker = empireById(state, attackerId)
   const [shown, setShown] = useState({
     pop: colony?.pop ?? report?.popBefore ?? 0,
     factories: colony?.factories ?? report?.factoriesBefore ?? 0,
     bases: colony?.bases ?? report?.basesBefore ?? 0,
   })
-
-  const payloads = useMemo(() => {
-    if (report?.payloads.length) return report.payloads
-    const ids = new Set<string>()
-    if (!attacker) return ['laser']
-    for (const fleet of state.fleets) {
-      if (fleet.ownerId !== attacker.id || fleet.starId !== starId) continue
-      for (const designId of Object.keys(fleet.ships)) {
-        const design = attacker.designs.find((item) => item.id === designId)
-        design?.weapons.forEach((mount) => ids.add(mount.id))
-      }
-    }
-    if (attacker.tech.known.includes('spores') || attacker.tech.known.includes('virus') || attacker.tech.known.includes('terminator')) ids.add('bio')
-    if (ids.size === 0) ids.add('laser')
-    return ids.size ? [...ids] : ['laser']
-  }, [attacker, report, starId, state.fleets])
-
-  const ships = useMemo(() => {
-    const specs: BombardShipSpec[] = []
-    if (!attacker) return specs
-    for (const fleet of state.fleets) {
-      if (fleet.ownerId !== attacker.id || fleet.starId !== starId) continue
-      for (const [designId, count] of Object.entries(fleet.ships)) {
-        if (count <= 0 || designId === 'transport') continue
-        const design = attacker.designs.find((item) => item.id === designId)
-        specs.push({
-          hull: (design?.hull ?? 'small') as HullId,
-          raceId: attacker.raceId,
-          color: attacker.color,
-        })
-      }
-    }
-    return specs.length ? specs : [{ hull: 'large', raceId: attacker.raceId, color: attacker.color }]
-  }, [attacker, starId, state.fleets])
-  const shipKey = ships.map((ship) => `${ship.raceId}:${ship.hull}:${ship.color}`).join('|')
-  const payloadKey = payloads.join('|')
 
   useEffect(() => {
     if (!report) {
@@ -108,22 +70,18 @@ export function BombardCinema({
   useEffect(() => {
     viewRef.current?.setScene({
       biome: (star?.planet?.environment ?? 'terran') as EnvironmentId,
-      ships,
-      payloads,
       bombing: Boolean(report),
-      bases: report?.basesBefore ?? colony?.bases ?? 0,
-      factories: report?.factoriesBefore ?? colony?.factories ?? 0,
-      basesAfter: report?.basesAfter ?? colony?.bases ?? 0,
-      factoriesAfter: report?.factoriesAfter ?? colony?.factories ?? 0,
+      shielded: (colony?.planetShield ?? 0) > 0,
+      seed: starId.length + (star?.name.length ?? 0),
     })
-  }, [payloadKey, report, shipKey, star?.planet?.environment])
+  }, [report, star?.planet?.environment, star?.name, starId, colony?.planetShield])
 
   const before = report
     ? { pop: report.popBefore, factories: report.factoriesBefore, bases: report.basesBefore }
     : { pop: colony?.pop ?? 0, factories: colony?.factories ?? 0, bases: colony?.bases ?? 0 }
 
   return (
-    <div className="assault-cinema" data-testid="bombard-cinema">
+    <div className="assault-cinema bombard-panel" data-testid="bombard-cinema">
       <header className="assault-head">
         <b>Orbital Bombardment · {star?.name ?? colony?.name ?? 'Colony'}</b>
         <span>{report ? (report.destroyed ? 'Colony destroyed.' : 'Bombardment complete.') : 'Your fleet holds orbit. Bombard the colony?'}</span>
@@ -133,12 +91,11 @@ export function BombardCinema({
         <div><b>Population</b><span>{before.pop} → {shown.pop}</span></div>
         <div><b>Factories</b><span>{before.factories} → {shown.factories}</span></div>
         <div><b>Missile Bases</b><span>{before.bases} → {shown.bases}</span></div>
-        <div><b>Payload</b><span>{payloads.map((id) => WEAPON_BY_ID[id]?.name ?? (id === 'bio' ? 'Bio-Toxin' : id)).join(', ')}</span></div>
       </div>
       <div className="assault-actions">
         {!report && (
           <>
-            <button className="btn primary" onClick={onBomb}>Bomb</button>
+            <button className="btn primary" onClick={onBomb}>Bombard</button>
             <button className="btn" onClick={onHold}>Hold</button>
           </>
         )}
