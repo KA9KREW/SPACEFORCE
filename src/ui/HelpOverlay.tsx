@@ -5,7 +5,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   },
   setup: {
     title: 'New Game',
-    lines: ['Pick galaxy size, difficulty, opponents, race, and banner.', 'Begin Campaign opens the Control screen.', 'Esc returns to the previous overlay or menu.'],
+    lines: ['Pick galaxy size, difficulty, opponents, race, and banner. Huge galaxies allow all 10 races.', 'Begin Campaign opens the Control screen.', 'Esc returns to the previous overlay or menu.'],
   },
   game: {
     title: 'Control Screen',

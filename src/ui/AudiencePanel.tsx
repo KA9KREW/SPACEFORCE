@@ -87,7 +87,7 @@ export function AudiencePanel({
     >
       <div className="modal wide audience-modal audience-chamber" onClick={(event) => event.stopPropagation()}>
         <header>
-          <h2>Audience Chamber · {other.name}</h2>
+          <h2 style={{ color: other.color }}>Audience Chamber · {other.name}</h2>
           <button className="btn" onClick={close}>{incoming ? 'Reject' : 'Good Bye'}</button>
         </header>
         <div className="audience-stage">

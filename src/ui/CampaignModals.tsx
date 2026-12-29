@@ -1,6 +1,7 @@
 import {
   campaignScore,
   empireById,
+  empireScore,
   empireVotes,
   playerEmpire,
   type Command,
@@ -31,10 +32,10 @@ export function CouncilModal({ state, dispatch }: { state: GameState; dispatch: 
             )
           })}
         </div>
-        <div className="stack">
+        <div className="stack council-votes">
           {state.empires.map((empire) => (
             <div key={empire.id} className="row-line">
-              <span>{empire.name}</span>
+              <span style={{ color: empire.color }}>{empire.name}</span>
               <span>{empireVotes(state, empire.id)} votes</span>
               <span>{council.votes[empire.id] ? name(council.votes[empire.id]!) : empire.isPlayer ? 'Your ballot' : 'Abstain'}</span>
             </div>
@@ -165,6 +166,17 @@ export function VictoryScreen({
         <p>Colonies {colonies.length} · Population {colonies.reduce((sum, colony) => sum + colony.pop, 0)}</p>
         <p>Fleets {ships} · Known techs {player.tech.known.length}</p>
         <p>Score {campaignScore(state)}</p>
+        <div className="victory-scores" data-testid="victory-scores">
+          {[...state.empires]
+            .map((empire) => ({ empire, score: empireScore(state, empire.id) }))
+            .sort((a, b) => b.score - a.score)
+            .map(({ empire, score }) => (
+              <div key={empire.id} className="row-line">
+                <span style={{ color: empire.color }}>{empire.name}</span>
+                <span>{score}</span>
+              </div>
+            ))}
+        </div>
         <div className="row">
           <button className="btn primary" onClick={onAgain}>Play Again</button>
           <button className="btn" onClick={onMenu}>Main Menu</button>

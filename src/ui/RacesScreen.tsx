@@ -55,7 +55,7 @@ export function RacesScreen({
             return (
               <button key={empire.id} className={`race-row ${selected?.id === empire.id ? 'on' : ''}`} onClick={() => setSelectedId(empire.id)}>
                 <img className="race-row-portrait" src={publicUrl(RACE_BY_ID[empire.raceId].portrait)} alt="" />
-                <b>{empire.name}</b>
+                <b style={{ color: empire.color }}>{RACE_BY_ID[empire.raceId].shortName}</b>
                 <span>{TREATY_LABEL[row.treaty]}</span>
                 <span>{relationsName(row.relations)}</span>
               </button>
@@ -123,11 +123,12 @@ function IntelReport({ state, targetId }: { state: GameState; targetId: string }
         return (
           <div key={label} className="report-row">
             <span>{label}</span>
-            <i className="report-bar"><b style={{ width: `${(theirs / max) * 100}%` }} /></i>
-            <i className="report-bar mine"><b style={{ width: `${(ours / max) * 100}%` }} /></i>
+            <i className="report-bar"><b style={{ width: `${(theirs / max) * 100}%`, background: target.color }} /></i>
+            <i className="report-bar mine"><b style={{ width: `${(ours / max) * 100}%`, background: player.color }} /></i>
           </div>
         )
       })}
+      <PowerRanking state={state} />
     </div>
   )
 }
@@ -145,6 +146,26 @@ function SpyPanel({ state, targetId, dispatch }: { state: GameState; targetId: s
           <button key={mission} className={`btn ${link.spyMission === mission ? 'primary' : ''}`} onClick={() => dispatch({ type: 'setSpyMission', targetId, mission })}>{mission}</button>
         ))}
       </div>
+    </div>
+  )
+}
+
+function PowerRanking({ state }: { state: GameState }) {
+  const player = playerEmpire(state)
+  const contacted = contactedEmpires(state, player.id)
+  const rows = [player, ...contacted]
+    .map((empire) => ({ empire, power: empirePower(state, empire.id) }))
+    .sort((a, b) => b.power - a.power)
+  const max = Math.max(1, ...rows.map((row) => row.power))
+  return (
+    <div className="power-rank" data-testid="power-rank">
+      <div className="muted">Status · relative power</div>
+      {rows.map(({ empire, power }) => (
+        <div key={empire.id} className="power-rank-row">
+          <span style={{ color: empire.color }}>{empire.isPlayer ? 'You' : RACE_BY_ID[empire.raceId].shortName}</span>
+          <i className="report-bar"><b style={{ width: `${(power / max) * 100}%`, background: empire.color }} /></i>
+        </div>
+      ))}
     </div>
   )
 }

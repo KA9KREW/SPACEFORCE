@@ -20,6 +20,7 @@ SpaceForce is a commercial-clean reboot of *Master of Orion* (1993). Rules follo
 ## Galaxy
 
 - Sizes: Small 24 / Medium 48 / Large 70 / Huge 108 stars. One planet per star.
+- Opponents: Small 1–5, Medium 1–7, Large 1–8, Huge 1–9 (all 10 races). Smaller sizes clamp the opponent count.
 - Star colors: red, green, yellow, blue, white, neutron. Homeworlds are forced to yellow + Terran 100.
 - Environment max-pop bands (increments of 5): Radiated/Toxic/Inferno 10–40, Dead/Tundra 20–50, Barren/Minimal 30–50, Desert 35–50, Steppe 45–60, Arid 55–70, Ocean 65–80, Jungle 75–90, Terran 85–100.
 - Hostile worlds (halved growth, need later planetology except Lithari): Radiated, Toxic, Inferno, Dead, Tundra, Barren.

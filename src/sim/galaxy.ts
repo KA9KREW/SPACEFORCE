@@ -1,4 +1,6 @@
 import {
+  clampOpponents,
+  EMPIRE_COLORS,
   ENVIRONMENT_DEFS,
   ENVIRONMENTS,
   GALAXY_SIZES,
@@ -118,7 +120,37 @@ function placeStars(rng: Rng, size: GalaxySize): Star[] {
   return stars
 }
 
+function nearestHomeDistance(homes: Star[], star: Star): number {
+  if (homes.length === 0) return Number.POSITIVE_INFINITY
+  return Math.min(...homes.map((home) => dist(home, star)))
+}
+
+function pickFarthestHomes(rng: Rng, pool: Star[], count: number, minDist: number): Star[] {
+  const remaining = rng.shuffle(pool.slice())
+  const homes: Star[] = []
+  const first = remaining.shift()
+  if (!first) return homes
+  homes.push(first)
+  while (homes.length < count && remaining.length > 0) {
+    let bestIdx = -1
+    let bestScore = -1
+    for (let i = 0; i < remaining.length; i += 1) {
+      const star = remaining[i]!
+      const nearest = nearestHomeDistance(homes, star)
+      if (nearest < minDist) continue
+      if (nearest > bestScore) {
+        bestScore = nearest
+        bestIdx = i
+      }
+    }
+    if (bestIdx < 0) break
+    homes.push(remaining.splice(bestIdx, 1)[0]!)
+  }
+  return homes
+}
+
 function pickHomeStars(rng: Rng, stars: Star[], count: number, width: number, height: number): Star[] {
+  const want = Math.min(count, stars.length)
   const candidates = stars.filter((star) => {
     if (star.x < 4 || star.y < 4 || star.x > width - 4 || star.y > height - 4) return false
     const near3 = stars.filter((other) => other.id !== star.id && dist(star, other) <= 3.05).length
@@ -126,27 +158,42 @@ function pickHomeStars(rng: Rng, stars: Star[], count: number, width: number, he
     const near6 = stars.filter((other) => other.id !== star.id && dist(star, other) <= 6).length
     return near3 >= 1 && near4 >= 1 && near6 >= 2
   })
-  const pool = rng.shuffle(candidates.length >= count ? candidates : stars.slice())
+  const pool = rng.shuffle(candidates.length >= want ? candidates : stars.slice())
   const homes: Star[] = []
   for (const star of pool) {
     if (homes.every((home) => dist(home, star) >= 6)) homes.push(star)
-    if (homes.length >= count) break
+    if (homes.length >= want) break
   }
-  while (homes.length < count) {
-    const star = pool.find((item) => !homes.includes(item))
-    if (!star) break
-    homes.push(star)
+  if (homes.length >= want) return homes
+
+  const interior = stars.filter((star) => star.x >= 4 && star.y >= 4 && star.x <= width - 4 && star.y <= height - 4)
+  const preferred = candidates.length >= want ? candidates : interior.length >= want ? interior : stars.slice()
+  let minDist = 5.4
+  let spaced = pickFarthestHomes(rng, preferred, want, minDist)
+  while (spaced.length < want && minDist > 3.15) {
+    minDist -= 0.45
+    spaced = pickFarthestHomes(rng, preferred, want, minDist)
   }
-  return homes
+  if (spaced.length >= want) return spaced
+
+  const used = new Set(spaced.map((home) => home.id))
+  const rest = stars.filter((star) => !used.has(star.id))
+  while (spaced.length < want && rest.length > 0) {
+    rest.sort((a, b) => nearestHomeDistance(spaced, b) - nearestHomeDistance(spaced, a))
+    spaced.push(rest.shift()!)
+  }
+  return spaced
 }
 
-function ensureColonizableNeighbor(stars: Star[], home: Star): void {
+function ensureColonizableNeighbor(stars: Star[], home: Star, reserved: Set<string>): void {
   const neighbors = stars
     .filter((star) => star.id !== home.id && dist(home, star) <= 3.05)
     .sort((a, b) => dist(home, a) - dist(home, b))
-  const ready = neighbors.find((star) => star.planet && !ENVIRONMENT_DEFS[star.planet.environment].hostile && !star.orion)
+  const ready = neighbors.find((star) => star.planet && !ENVIRONMENT_DEFS[star.planet.environment].hostile && !star.orion && !reserved.has(star.id))
   if (ready) return
-  const target = neighbors.find((star) => !star.orion) ?? stars.filter((star) => star.id !== home.id).sort((a, b) => dist(home, a) - dist(home, b))[0]
+  const target =
+    neighbors.find((star) => !star.orion && !reserved.has(star.id)) ??
+    stars.filter((star) => star.id !== home.id && !reserved.has(star.id)).sort((a, b) => dist(home, a) - dist(home, b))[0]
   if (!target) return
   target.planet = {
     environment: 'arid',
@@ -155,6 +202,19 @@ function ensureColonizableNeighbor(stars: Star[], home: Star): void {
     special: 'none',
     fertile: false,
   }
+}
+
+function claimEmpireColor(preferred: string, used: Set<string>): string {
+  const keyOf = (color: string) => color.trim().toLowerCase()
+  for (const color of [preferred, ...EMPIRE_COLORS, ...RACES.map((race) => race.color)]) {
+    const key = keyOf(color)
+    if (!used.has(key)) {
+      used.add(key)
+      return color
+    }
+  }
+  used.add(keyOf(preferred))
+  return preferred
 }
 
 function pickPersonality(rng: Rng, raceId: RaceId): Personality {
@@ -196,28 +256,31 @@ export function generateGame(options: NewGameOptions): GameState {
   const rng = new Rng(seed)
   const spec = GALAXY_SIZES[options.galaxySize]
   const stars = placeStars(rng, options.galaxySize)
-  const opponents = Math.max(1, Math.min(5, options.opponents))
+  const opponents = Math.min(clampOpponents(options.galaxySize, options.opponents), RACES.length - 1)
   const homes = pickHomeStars(rng, stars, opponents + 1, spec.width, spec.height)
-  const usedRaces = new Set<RaceId>([options.raceId])
+  const usedColors = new Set<string>()
   const aiRaces = rng.shuffle(RACES.map((race) => race.id).filter((id) => id !== options.raceId))
+  const playerColor = claimEmpireColor(options.color, usedColors)
   const empires: Empire[] = [
-    makeEmpire('emp-0', options.raceId, options.color, options.leaderName || RACE_BY_ID[options.raceId].defaultLeader, options.homeworldName || RACE_BY_ID[options.raceId].homeworld, true, rng),
+    makeEmpire('emp-0', options.raceId, playerColor, options.leaderName || RACE_BY_ID[options.raceId].defaultLeader, options.homeworldName || RACE_BY_ID[options.raceId].homeworld, true, rng),
   ]
   for (let i = 0; i < opponents; i += 1) {
-    const raceId = aiRaces[i] ?? RACES[(i + 1) % RACES.length]!.id
-    usedRaces.add(raceId)
+    const raceId = aiRaces[i]
+    if (!raceId) break
     const race = RACE_BY_ID[raceId]
-    empires.push(makeEmpire(`emp-${i + 1}`, raceId, race.color, race.defaultLeader, race.homeworld, false, rng))
+    empires.push(makeEmpire(`emp-${i + 1}`, raceId, claimEmpireColor(race.color, usedColors), race.defaultLeader, race.homeworld, false, rng))
   }
 
   const colonies: Colony[] = []
   const fleets: Fleet[] = []
+  const reservedHomes = new Set(homes.map((star) => star.id))
   homes.forEach((star, index) => {
-    const empire = empires[index]!
+    const empire = empires[index]
+    if (!empire) return
     star.color = 'yellow'
     star.planet = makePlanet(rng, 'yellow', false, true)
     star.name = index === 0 ? HOME_STAR_NAME : star.name
-    ensureColonizableNeighbor(stars, star)
+    ensureColonizableNeighbor(stars, star, reservedHomes)
     const colony = foundColony({ stars, colonies }, star.id, empire.id, empire.homeworldName)
     colony.pop = 50
     colony.factories = 30

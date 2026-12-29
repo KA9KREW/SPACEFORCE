@@ -183,10 +183,14 @@ export function checkVictory(state: GameState): void {
   }
 }
 
+export function empireScore(state: GameState, empireId: string): number {
+  const empire = empireById(state, empireId)
+  const pop = state.colonies.filter((colony) => colony.ownerId === empireId).reduce((sum, colony) => sum + colony.pop, 0)
+  const colonies = state.colonies.filter((colony) => colony.ownerId === empireId).length
+  const techs = empire?.tech.known.length ?? 0
+  return pop * 2 + colonies * 25 + techs * 8 + Math.floor((empire?.treasury ?? 0) / 10)
+}
+
 export function campaignScore(state: GameState): number {
-  const player = empireById(state, state.playerId)
-  const pop = state.colonies.filter((colony) => colony.ownerId === state.playerId).reduce((sum, colony) => sum + colony.pop, 0)
-  const colonies = state.colonies.filter((colony) => colony.ownerId === state.playerId).length
-  const techs = player?.tech.known.length ?? 0
-  return pop * 2 + colonies * 25 + techs * 8 + Math.floor((player?.treasury ?? 0) / 10)
+  return empireScore(state, state.playerId)
 }

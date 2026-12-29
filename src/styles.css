@@ -606,11 +606,17 @@ button { cursor: pointer; }
 
 .races-screen { grid-template-rows: auto 1fr auto; }
 .races-body { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 0.4rem; min-height: 0; overflow: hidden; }
-.races-list { display: grid; gap: 0.25rem; align-content: start; overflow: hidden; }
+.races-list { display: grid; gap: 0.25rem; align-content: start; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
 .race-row { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 0.25rem; text-align: left; padding: 0.28rem; align-items: center; }
 .race-row-portrait { width: 28px; height: 34px; object-fit: cover; object-position: top center; border-radius: 4px; }
 .race-row.on { outline: 1px solid var(--accent); }
 .races-detail { display: grid; grid-template-columns: 140px 1fr; gap: 0.45rem; min-height: 0; overflow: hidden; }
+.relations-block { min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+.intel-box { display: grid; gap: 0.18rem; }
+.power-rank { display: grid; gap: 0.16rem; margin-top: 0.28rem; }
+.power-rank-row { display: grid; grid-template-columns: 72px 1fr; gap: 0.25rem; align-items: center; font-size: 0.76rem; }
+.council-votes { max-height: min(240px, 38vh); overflow: auto; -webkit-overflow-scrolling: touch; }
+.victory-scores { display: grid; gap: 0.18rem; max-height: min(240px, 40vh); overflow: auto; margin: 0.35rem 0; -webkit-overflow-scrolling: touch; }
 .relations-bar { position: relative; height: 16px; border-radius: 8px; background: linear-gradient(90deg, #8a1d1d, #333, #1d8a4a); margin: 0.3rem 0 0.15rem; }
 .relations-bar span { position: absolute; inset: 0; text-align: center; font-size: 0.75rem; }
 .relations-bar i { position: absolute; top: -3px; width: 8px; height: 22px; background: #fff; transform: translateX(-50%); }
@@ -855,6 +861,8 @@ button { cursor: pointer; }
   .design-foot input { max-width: 88px; }
   .races-body { grid-template-columns: minmax(140px, 180px) 1fr; }
   .races-detail, .audience-body { grid-template-columns: 88px 1fr; }
+  .power-rank-row { grid-template-columns: 58px 1fr; font-size: 0.66rem; }
+  .council-votes, .victory-scores { max-height: min(132px, 32vh); }
   .leader-portrait { width: 84px; height: 100px; }
   .race-row { font-size: 0.75rem; padding: 0.16rem; grid-template-columns: 22px 1fr auto auto; }
   .race-row-portrait { width: 22px; height: 26px; }

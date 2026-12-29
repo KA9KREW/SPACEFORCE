@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   BANNER_COLORS,
+  clampOpponents,
   DIFFICULTIES,
   ENVIRONMENT_DEFS,
   GALAXY_SIZES,
+  maxOpponentsFor,
   RACES,
   SPECIAL_LABEL,
   type Difficulty,
@@ -271,7 +273,7 @@ export default function App() {
   const startGame = () => {
     unlockAudio()
     playSfx('click')
-    const game = createGame({ ...setup, seed: Date.now() >>> 0 })
+    const game = createGame({ ...setup, opponents: clampOpponents(setup.galaxySize, setup.opponents), seed: Date.now() >>> 0 })
     setState(game)
     setScreen('game')
     setOverlay(null)
@@ -359,7 +361,13 @@ export default function App() {
           </header>
           <div className="setup-grid">
             <label>Galaxy
-              <select value={setup.galaxySize} onChange={(e) => setSetup({ ...setup, galaxySize: e.target.value as GalaxySize })}>
+              <select
+                value={setup.galaxySize}
+                onChange={(e) => {
+                  const galaxySize = e.target.value as GalaxySize
+                  setSetup({ ...setup, galaxySize, opponents: clampOpponents(galaxySize, setup.opponents) })
+                }}
+              >
                 {Object.entries(GALAXY_SIZES).map(([id, spec]) => (
                   <option key={id} value={id}>{spec.label} ({spec.stars})</option>
                 ))}
@@ -372,7 +380,7 @@ export default function App() {
             </label>
             <label>Opponents
               <select value={setup.opponents} onChange={(e) => setSetup({ ...setup, opponents: Number(e.target.value) })}>
-                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+                {Array.from({ length: maxOpponentsFor(setup.galaxySize) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
             <label>Leader

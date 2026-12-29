@@ -89,6 +89,23 @@ export const GALAXY_SIZES = {
 
 export type GalaxySize = keyof typeof GALAXY_SIZES
 
+/** Max AI opponents by galaxy size. Huge can field all 10 races (player + 9 AI). */
+export const MAX_OPPONENTS: Record<GalaxySize, number> = {
+  small: 5,
+  medium: 7,
+  large: 8,
+  huge: 9,
+}
+
+export function maxOpponentsFor(size: GalaxySize): number {
+  return MAX_OPPONENTS[size]
+}
+
+export function clampOpponents(size: GalaxySize, opponents: number): number {
+  const n = Number.isFinite(opponents) ? Math.floor(opponents) : 1
+  return Math.max(1, Math.min(maxOpponentsFor(size), n))
+}
+
 export const DIFFICULTIES = ['simple', 'easy', 'average', 'hard', 'impossible'] as const
 export type Difficulty = (typeof DIFFICULTIES)[number]
 
