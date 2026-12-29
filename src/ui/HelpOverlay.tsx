@@ -32,7 +32,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
   },
   races: {
     title: 'Races',
-    lines: ['Report shows contacted empires. Audience opens treaties, trade, and tech swaps.', 'Spies sets funding and mission. Internal Security spends 0–20%.', 'Esc or OK closes Races.'],
+    lines: ['Report shows contacted empires. Audience opens the MOO1 chamber: treaty, trade, tribute, and tech exchange.', 'Spies sets funding and mission. Internal Security spends 0–20%.', 'Esc or OK closes Races. Good Bye leaves Audience.'],
   },
   combat: {
     title: 'Tactical Combat',

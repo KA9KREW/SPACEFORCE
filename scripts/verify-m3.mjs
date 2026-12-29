@@ -121,10 +121,18 @@ async function runViewport(browser, viewport, tag) {
     }
   }
   await page.waitForSelector('[data-testid="audience-modal"]')
+  const propose = await page.$$('button')
+  for (const button of propose) {
+    const text = await page.evaluate((el) => el.textContent, button)
+    if (text === 'Propose Treaty') {
+      await button.click()
+      break
+    }
+  }
   const nap = await page.$$('button')
   for (const button of nap) {
     const text = await page.evaluate((el) => el.textContent, button)
-    if (text === 'Non-Aggression') {
+    if (text === 'Non-Aggression Pact') {
       await button.click()
       break
     }

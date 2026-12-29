@@ -26,6 +26,8 @@ export type RaceDef = {
   color: string
   accent: string
   lore: string
+  /** Public URL path, always resolved through `import.meta.env.BASE_URL`. */
+  portrait: string
   traits: string[]
   growth: number
   industry: number
@@ -54,6 +56,7 @@ export const RACES: RaceDef[] = [
     color: '#7ecbff',
     accent: '#d7f1ff',
     lore: 'Cliff-born fliers whose ships dance through fire. They research drives quickly and struggle with shields.',
+    portrait: 'assets/portraits/species/aetheri.webp',
     traits: ['+Piloting / defense', 'Excellent propulsion', 'Poor force fields'],
     growth: 1,
     industry: 1,
@@ -80,6 +83,7 @@ export const RACES: RaceDef[] = [
     color: '#d4a05a',
     accent: '#f0d7a8',
     lore: 'Massive warriors who win ground fights by strength and prefer large hulls.',
+    portrait: 'assets/portraits/species/ursari.webp',
     traits: ['+25 ground combat', 'Good construction & weapons', 'Poor computers'],
     growth: 1,
     industry: 1,
@@ -106,6 +110,7 @@ export const RACES: RaceDef[] = [
     color: '#9b7bff',
     accent: '#d8ccff',
     lore: 'Shapeshifting spies. Half-price agents and unmatched infiltration.',
+    portrait: 'assets/portraits/species/nyxari.webp',
     traits: ['Elite spies', 'Half-price spies', 'Good computers'],
     growth: 1,
     industry: 1,
@@ -132,6 +137,7 @@ export const RACES: RaceDef[] = [
     color: '#3aa0ff',
     accent: '#9ad4ff',
     lore: 'Diplomats and traders. Universally liked, with richer trade routes.',
+    portrait: 'assets/portraits/species/terran.webp',
     traits: ['+50 diplomacy', '+25% trade', 'Good force fields, planetology, propulsion'],
     growth: 1,
     industry: 1,
@@ -158,6 +164,7 @@ export const RACES: RaceDef[] = [
     color: '#e8d44a',
     accent: '#fff3a0',
     lore: 'Tireless workers. Every colonist produces double resource points.',
+    portrait: 'assets/portraits/species/kith.webp',
     traits: ['2× worker production', 'Excellent construction', 'Poor propulsion'],
     growth: 1,
     industry: 2,
@@ -184,6 +191,7 @@ export const RACES: RaceDef[] = [
     color: '#ff9a3c',
     accent: '#ffd0a0',
     lore: 'Cybernetic industrialists who operate two extra factories per colonist.',
+    portrait: 'assets/portraits/species/ferrum.webp',
     traits: ['+2 factories per pop', 'Excellent computers', 'Poor planetology'],
     growth: 1,
     industry: 1,
@@ -210,6 +218,7 @@ export const RACES: RaceDef[] = [
     color: '#ff5a4a',
     accent: '#ffb0a8',
     lore: 'Born gunners. Ships hit harder and weapons research comes easily.',
+    portrait: 'assets/portraits/species/varkhul.webp',
     traits: ['+Ship attack', 'Excellent weapons', 'Poor construction'],
     growth: 1,
     industry: 1,
@@ -236,6 +245,7 @@ export const RACES: RaceDef[] = [
     color: '#5dffb0',
     accent: '#c8ffe4',
     lore: 'Scholars who out-research every rival. Each lab point is worth 1.5 RP.',
+    portrait: 'assets/portraits/species/lumen.webp',
     traits: ['1.5× research', 'Good at every field', 'Longer tech lists'],
     growth: 1,
     industry: 1,
@@ -269,6 +279,7 @@ export const RACES: RaceDef[] = [
     color: '#6ad14a',
     accent: '#c8f5a8',
     lore: 'Lizards who breed at twice the normal rate and swarm new worlds.',
+    portrait: 'assets/portraits/species/saurian.webp',
     traits: ['2× population growth', 'Excellent planetology'],
     growth: 2,
     industry: 1,
@@ -295,6 +306,7 @@ export const RACES: RaceDef[] = [
     color: '#c8c0b4',
     accent: '#efe8dc',
     lore: 'Living crystal. They settle any world, ignore waste, and grow slowly.',
+    portrait: 'assets/portraits/species/lithari.webp',
     traits: ['Colonize any environment', 'Ignore waste', 'Hostile growth rate', 'Poor research'],
     growth: 1,
     industry: 1,
@@ -324,6 +336,10 @@ export const RACE_BY_ID: Record<RaceId, RaceDef> = Object.fromEntries(RACES.map(
   RaceId,
   RaceDef
 >
+
+export function speciesPortrait(raceId: RaceId): string {
+  return RACE_BY_ID[raceId].portrait
+}
 
 export const BANNER_COLORS = [
   '#f4f0e4',

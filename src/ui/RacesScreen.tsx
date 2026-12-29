@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   OBJECTIVE_LABEL,
   PERSONALITY_LABEL,
-  TECH_BY_ID,
+  RACE_BY_ID,
   TREATY_LABEL,
   relationsName,
   type SpyMission,
@@ -15,12 +15,11 @@ import {
   fieldLevel,
   getLink,
   playerEmpire,
-  tradeOptions,
-  unknownTechs,
   type Command,
   type GameState,
 } from '../sim'
 import { LeaderPortrait } from './LeaderPortrait'
+import { publicUrl } from './publicUrl'
 
 export function RacesScreen({
   state,
@@ -55,7 +54,7 @@ export function RacesScreen({
             const row = getLink(state, player.id, empire.id)
             return (
               <button key={empire.id} className={`race-row ${selected?.id === empire.id ? 'on' : ''}`} onClick={() => setSelectedId(empire.id)}>
-                <i className="swatch" style={{ background: empire.color }} />
+                <img className="race-row-portrait" src={publicUrl(RACE_BY_ID[empire.raceId].portrait)} alt="" />
                 <b>{empire.name}</b>
                 <span>{TREATY_LABEL[row.treaty]}</span>
                 <span>{relationsName(row.relations)}</span>
@@ -150,79 +149,4 @@ function SpyPanel({ state, targetId, dispatch }: { state: GameState; targetId: s
   )
 }
 
-export function AudiencePanel({
-  state,
-  dispatch,
-}: {
-  state: GameState
-  dispatch: (command: Command) => void
-}) {
-  const offer = state.pendingAudience!
-  const other = empireById(state, offer.fromId === state.playerId ? offer.toId : offer.fromId)!
-  const player = playerEmpire(state)
-  const view = getLink(state, other.id, player.id)
-  const trades = useMemo(() => tradeOptions(state, player.id, other.id), [state, player.id, other.id])
-  const gifts = unknownTechs(player, other)
-  const wants = unknownTechs(other, player)
-  const [giveId, setGiveId] = useState(gifts[0] ?? '')
-  const [takeId, setTakeId] = useState(wants[0] ?? '')
-  const incoming = offer.fromId !== player.id && offer.kind !== 'greeting'
-  return (
-    <div className="modal-back" data-testid="audience-modal">
-      <div className="modal wide audience-modal" onClick={(e) => e.stopPropagation()}>
-        <header>
-          <h2>Audience · {other.name}</h2>
-          <button className="btn" onClick={() => dispatch({ type: incoming ? 'answerAudience' : 'closeAudience', accept: false })}>OK</button>
-        </header>
-        <div className="audience-body">
-          <LeaderPortrait raceId={other.raceId} name={other.leaderName} relations={view.relations} speaking />
-          <div className="audience-copy">
-            <p>{offer.text}</p>
-            {incoming ? (
-              <div className="row">
-                <button className="btn primary" onClick={() => dispatch({ type: 'answerAudience', accept: true })}>Accept</button>
-                <button className="btn" onClick={() => dispatch({ type: 'answerAudience', accept: false })}>Reject</button>
-              </div>
-            ) : (
-              <div className="audience-actions">
-                <div className="row">
-                  <button className="btn" onClick={() => dispatch({ type: 'proposeTreaty', targetId: other.id, treaty: 'nap' })}>Non-Aggression</button>
-                  <button className="btn" onClick={() => dispatch({ type: 'proposeTreaty', targetId: other.id, treaty: 'alliance' })}>Alliance</button>
-                  <button className="btn" onClick={() => dispatch({ type: 'proposeTreaty', targetId: other.id, treaty: 'peace' })}>Peace</button>
-                  <button className="btn" onClick={() => dispatch({ type: 'declareWar', targetId: other.id })}>Declare War</button>
-                </div>
-                <div className="row">
-                  {trades.map((amount) => (
-                    <button key={amount} className="btn" onClick={() => dispatch({ type: 'offerTrade', targetId: other.id, amount })}>Trade {amount}</button>
-                  ))}
-                </div>
-                <div className="row">
-                  {gifts.length > 0 && (
-                    <select value={giveId} onChange={(e) => setGiveId(e.target.value)}>
-                      {gifts.map((id) => <option key={id} value={id}>{TECH_BY_ID[id]?.name ?? id}</option>)}
-                    </select>
-                  )}
-                  {wants.length > 0 && (
-                    <select value={takeId} onChange={(e) => setTakeId(e.target.value)}>
-                      {wants.map((id) => <option key={id} value={id}>{TECH_BY_ID[id]?.name ?? id}</option>)}
-                    </select>
-                  )}
-                  {giveId && takeId && (
-                    <button className="btn" onClick={() => dispatch({ type: 'exchangeTech', targetId: other.id, giveId, takeId })}>
-                      Swap Tech
-                    </button>
-                  )}
-                  <button className="btn" onClick={() => dispatch({ type: 'giveTribute', targetId: other.id, bc: 50 })}>Offer Tribute 50 BC</button>
-                  {giveId && <button className="btn" onClick={() => dispatch({ type: 'giveTribute', targetId: other.id, techId: giveId })}>Give Tech</button>}
-                  <button className="btn" onClick={() => dispatch({ type: 'demandTribute', targetId: other.id })}>Demand Tribute</button>
-                  <button className="btn" onClick={() => dispatch({ type: 'threaten', targetId: other.id })}>Threaten</button>
-                  <button className="btn" onClick={() => dispatch({ type: 'breakTreaty', targetId: other.id, what: view.treaty === 'alliance' ? 'alliance' : view.treaty === 'nap' ? 'nap' : 'trade' })}>Break Treaty</button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
+export { AudiencePanel } from './AudiencePanel'

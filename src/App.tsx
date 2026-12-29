@@ -65,7 +65,9 @@ import { FleetScreen } from './ui/FleetScreen'
 import { ShipPreview3D } from './ui/ShipPreview3D'
 import { inspectDesign, previewDesignId } from './ui/shipReadout'
 import { InstallPrompt } from './ui/InstallPrompt'
-import { AudiencePanel, RacesScreen } from './ui/RacesScreen'
+import { AudiencePanel } from './ui/AudiencePanel'
+import { RacesScreen } from './ui/RacesScreen'
+import { publicUrl } from './ui/publicUrl'
 import { CouncilModal, CouncilVerdictModal, GnnModal, SpyModals, VictoryScreen } from './ui/CampaignModals'
 import { enterImmersive, isTouchDevice, toggleFullscreen } from './ui/fullscreen'
 import { HelpOverlay } from './ui/HelpOverlay'
@@ -373,15 +375,19 @@ export default function App() {
                 className={`race-card ${setup.raceId === item.id ? 'on' : ''}`}
                 onClick={() => setSetup({ ...setup, raceId: item.id, leaderName: item.defaultLeader, homeworldName: item.homeworld, color: item.color })}
               >
+                <img className="race-card-portrait" src={publicUrl(item.portrait)} alt="" />
                 <b style={{ color: item.color }}>{item.shortName}</b>
                 <span>{item.traits[0]}</span>
               </button>
             ))}
           </div>
           <div className="trait-box">
-            <b>{race.name}</b>
-            <p>{race.lore}</p>
-            <ul>{race.traits.map((trait) => <li key={trait}>{trait}</li>)}</ul>
+            <img className="trait-portrait" src={publicUrl(race.portrait)} alt="" />
+            <div>
+              <b>{race.name}</b>
+              <p>{race.lore}</p>
+              <ul>{race.traits.map((trait) => <li key={trait}>{trait}</li>)}</ul>
+            </div>
           </div>
           <div className="banner-row">
             {BANNER_COLORS.map((color) => (
