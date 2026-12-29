@@ -20,11 +20,14 @@ export function disposeMaterial(material: THREE.Material) {
 export function disposeObject3D(root: THREE.Object3D, disposeGeometry = true) {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh
-    if (disposeGeometry && mesh.geometry) mesh.geometry.dispose()
+    if (disposeGeometry && mesh.geometry && !mesh.geometry.userData.retain) mesh.geometry.dispose()
     const material = (mesh as THREE.Mesh).material
     if (!material) return
-    if (Array.isArray(material)) material.forEach(disposeMaterial)
-    else disposeMaterial(material)
+    const disposeOne = (entry: THREE.Material) => {
+      if (!entry.userData.retain) disposeMaterial(entry)
+    }
+    if (Array.isArray(material)) material.forEach(disposeOne)
+    else disposeOne(material)
   })
 }
 

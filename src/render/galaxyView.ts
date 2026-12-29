@@ -27,6 +27,7 @@ import { clearAndDispose, disposeScene } from './dispose'
 import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio, type PostStack } from './postfx'
 import { clampGalaxyDistance, finiteOr, GALAXY_DEFAULT_CAMERA, GALAXY_MAX_DISTANCE, GALAXY_MIN_DISTANCE } from './viewZoom'
 import { createStarfield, parallaxStarfield, tickStarfield } from './starfield'
+import { createStarSunMesh, disposeStarSunCache, tickStarSuns } from './starSun'
 import { tickAaaPlanet } from './planetMesh'
 import {
   GALAXY_FLEET_OFFSET,
@@ -216,11 +217,14 @@ export function createGalaxyView(
       group.position.copy(pos)
       const explored = player.explored.includes(star.id) || menuMode
       const ownerId = menuMode ? colonyAt(state, star.id)?.ownerId ?? null : visibleColonyOwner(state, player, star.id)
-      const color = STAR_COLOR_HEX[star.color]
-      const core = new THREE.Mesh(
-        new THREE.SphereGeometry(explored ? GALAXY_STAR_CORE : GALAXY_STAR_CORE_DIM, 16, 16),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: explored ? 0.95 : 0.45 }),
-      )
+      const core = createStarSunMesh({
+        classId: star.color,
+        color: STAR_COLOR_HEX[star.color],
+        radius: explored ? GALAXY_STAR_CORE : GALAXY_STAR_CORE_DIM,
+        explored,
+        starId: star.id,
+        seed: star.x * 13.1 + star.y * 7.7,
+      })
       group.add(core)
       if (state.selectedStarId === star.id) {
         const ring = new THREE.Mesh(
@@ -524,6 +528,7 @@ export function createGalaxyView(
     tickStarfield(starfield, t)
     parallaxStarfield(starfield, camera)
     tickNebula(nebula, t)
+    tickStarSuns(t)
     for (const node of starNodes) {
       if (node.planet) tickAaaPlanet(node.planet, dt)
       for (const child of node.group.children) {
@@ -647,6 +652,7 @@ export function createGalaxyView(
       controls.dispose()
       post?.dispose()
       disposeScene(scene)
+      disposeStarSunCache()
       renderer.dispose()
     },
   }

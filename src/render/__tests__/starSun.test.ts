@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import * as THREE from 'three'
+import { GALAXY_STAR_CORE, GALAXY_STAR_CORE_DIM } from '../galaxySpace'
+import {
+  STAR_SUN_RIM_FRACTION,
+  STAR_SUN_SEGMENTS_H,
+  STAR_SUN_SEGMENTS_W,
+  createStarSunMesh,
+  disposeStarSunCache,
+  getStarSunGeometry,
+  getStarSunMaterial,
+  starSunTimeOffset,
+} from '../starSun'
+
+describe('galaxy star sun shader cores', () => {
+  it('keeps the existing explored and dim core radii', () => {
+    expect(getStarSunGeometry(GALAXY_STAR_CORE).parameters.radius).toBe(GALAXY_STAR_CORE)
+    expect(getStarSunGeometry(GALAXY_STAR_CORE_DIM).parameters.radius).toBe(GALAXY_STAR_CORE_DIM)
+    disposeStarSunCache()
+  })
+
+  it('uses a low sphere segment count and a rim no wider than 15% of the radius', () => {
+    expect(STAR_SUN_SEGMENTS_W).toBeLessThanOrEqual(16)
+    expect(STAR_SUN_SEGMENTS_H).toBeLessThanOrEqual(12)
+    expect(STAR_SUN_RIM_FRACTION).toBeLessThanOrEqual(0.15)
+    const geo = getStarSunGeometry(GALAXY_STAR_CORE)
+    expect(geo.parameters.widthSegments).toBe(STAR_SUN_SEGMENTS_W)
+    expect(geo.parameters.heightSegments).toBe(STAR_SUN_SEGMENTS_H)
+    disposeStarSunCache()
+  })
+
+  it('shares one mediump ShaderMaterial per star class', () => {
+    const yellowA = getStarSunMaterial('yellow', '#ffe08a')
+    const yellowB = getStarSunMaterial('yellow', '#ffe08a')
+    const red = getStarSunMaterial('red', '#ff6a4a')
+    expect(yellowA).toBe(yellowB)
+    expect(yellowA).not.toBe(red)
+    expect(yellowA).toBeInstanceOf(THREE.ShaderMaterial)
+    expect(yellowA.precision).toBe('mediump')
+    expect(yellowA.fragmentShader).toContain('precision mediump float')
+    expect(yellowA.fragmentShader).toContain('fbm')
+    disposeStarSunCache()
+  })
+
+  it('gives each star a distinct time offset so granulation does not pulse in sync', () => {
+    const a = starSunTimeOffset('star-1')
+    const b = starSunTimeOffset('star-2')
+    expect(a).not.toBe(b)
+    expect(starSunTimeOffset('star-1')).toBe(a)
+    const mesh = createStarSunMesh({
+      classId: 'yellow',
+      color: '#ffe08a',
+      radius: GALAXY_STAR_CORE,
+      explored: true,
+      starId: 'star-1',
+      seed: 4.2,
+    })
+    expect(mesh.userData.timeOffset).toBe(a)
+    expect(mesh.geometry).toBe(getStarSunGeometry(GALAXY_STAR_CORE))
+    expect(mesh.material).toBe(getStarSunMaterial('yellow', '#ffe08a'))
+    disposeStarSunCache()
+  })
+})
