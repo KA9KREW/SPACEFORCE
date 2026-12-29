@@ -202,22 +202,31 @@ function claimedColonyTargets(state: GameState, empire: Empire): Set<string> {
   return claimed
 }
 
+function idleFleetsOf(state: GameState, empireId: string): Fleet[] {
+  return state.fleets.filter((fleet) => fleet.ownerId === empireId && fleet.starId && !fleet.destStarId)
+}
+
 /** 1oom send_scout: unexplored empty worlds in range, skip Orion, send 1/4+1 of a nearby stack. */
 function sendScouts(state: GameState, empire: Empire): void {
   const claimed = new Set<string>()
+  let scouting = 0
   for (const fleet of state.fleets) {
-    if (fleet.ownerId === empire.id && fleet.destStarId) claimed.add(fleet.destStarId)
+    if (fleet.ownerId === empire.id && fleet.destStarId) {
+      claimed.add(fleet.destStarId)
+      scouting += 1
+    }
   }
   const year = campaignYear(state)
+  const idle = idleFleetsOf(state, empire.id)
   for (const star of state.stars) {
+    if (scouting >= 8) break
     if (empire.explored.includes(star.id) || claimed.has(star.id)) continue
     if (star.orion && year < 150) continue
     if (nearestColonyDistance(state, empire.id, star) > fuelRange(empire) + 3.05) continue
     if (state.fleets.some((fleet) => fleet.starId === star.id && fleet.ownerId !== empire.id && combatShips(fleet.ships) > 0)) continue
     let best: Fleet | null = null
     let bestDist = Infinity
-    for (const fleet of state.fleets) {
-      if (fleet.ownerId !== empire.id || !fleet.starId || fleet.destStarId) continue
+    for (const fleet of idle) {
       if (combatShips(fleet.ships) <= 0) continue
       const from = starById(state, fleet.starId)
       if (!from) continue
@@ -232,7 +241,10 @@ function sendScouts(state: GameState, empire: Empire): void {
     if (!scoutId) continue
     const have = best.ships[scoutId] ?? 0
     const send = Math.max(1, Math.floor(have / 4) + 1)
-    if (orderFleet(state, best.id, star.id, { [scoutId]: Math.min(have, send) })) claimed.add(star.id)
+    if (orderFleet(state, best.id, star.id, { [scoutId]: Math.min(have, send) })) {
+      claimed.add(star.id)
+      scouting += 1
+    }
   }
 }
 
@@ -322,24 +334,29 @@ function attackTargets(state: GameState, empire: Empire, conquer: boolean): Atta
 /** 1oom send_attack: only leave a front when own threat beats defender ships and bases. */
 function sendAttacks(state: GameState, empire: Empire, fronts: Front[], targets: AttackTarget[], rng: Rng): void {
   const taken = new Set<string>()
-  for (const front of fronts) {
-    const fleet = idleFleet(state, empire.id, front.starId)
+  const launchFrom = new Set(fronts.map((front) => front.starId))
+  for (const colony of state.colonies) {
+    if (colony.ownerId === empire.id) launchFrom.add(colony.starId)
+  }
+  for (const starId of launchFrom) {
+    const fleet = idleFleet(state, empire.id, starId)
     if (!fleet) continue
-    const own = orbitThreat(state, front.starId, empire.id)
-    const from = starById(state, front.starId)
+    const own = orbitThreat(state, starId, empire.id)
+    const from = starById(state, starId)
     if (!from) continue
     for (const target of targets) {
       if (taken.has(target.starId)) continue
       const star = starById(state, target.starId)
       if (!star) continue
       if (dist(from, star) > fuelRange(empire) + 0.05) continue
-      if (!(rng.int(1, 100) < 40 || targets.length < 2)) continue
-      const weight = enemyOrbitThreat(state, target.starId, empire.id)
-      if (own <= weight) continue
       const colony = colonyAt(state, target.starId)
       if (!colony) continue
       const link = getLink(state, empire.id, colony.ownerId)
       if (link.treaty === 'alliance' || link.treaty === 'nap') continue
+      // At war, press the attack; the 1oom 40% gate otherwise stalls offensives for many turns.
+      if (link.treaty !== 'war' && !(rng.int(1, 100) < 40 || targets.length < 2)) continue
+      const weight = enemyOrbitThreat(state, target.starId, empire.id)
+      if (own <= weight) continue
       if (sendArmed(state, fleet, target.starId)) {
         taken.add(target.starId)
         break

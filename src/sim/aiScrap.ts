@@ -27,6 +27,21 @@ export function scrapEmpireDesign(state: GameState, empire: Empire, designId: st
  * Drop ships whose design no longer exists so combat never sees unbattleable hulls.
  * Called on load (sanitizeLoadedGame) and after AI scrap.
  */
+/** Drop empty fleets, zero counts, and unbounded notice queues so long games stay compact. */
+export function compactCampaign(state: GameState): void {
+  sanitizeOrphanShips(state)
+  for (const fleet of state.fleets) {
+    for (const [designId, count] of Object.entries(fleet.ships)) {
+      if (!Number.isFinite(count) || count <= 0) delete fleet.ships[designId]
+    }
+  }
+  state.fleets = state.fleets.filter((fleet) => fleet.ownerId === 'guardian' || Object.values(fleet.ships).some((n) => n > 0))
+  if (state.events.length > 12) state.events = state.events.slice(-12)
+  if ((state.gnnQueue?.length ?? 0) > 8) state.gnnQueue = state.gnnQueue.slice(-8)
+  if ((state.spyQueue?.length ?? 0) > 8) state.spyQueue = state.spyQueue.slice(-8)
+  if ((state.techQueue?.length ?? 0) > 8) state.techQueue = state.techQueue.slice(-8)
+}
+
 export function sanitizeOrphanShips(state: GameState): void {
   for (const fleet of state.fleets) {
     if (fleet.ownerId === 'guardian') continue

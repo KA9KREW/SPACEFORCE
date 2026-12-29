@@ -117,6 +117,10 @@ export type Empire = {
   securityPct: number
   /** Turns until the next classic AI redesign cycle (1oom ai_p2_countdown). */
   aiDesignCountdown?: number
+  /** Fingerprint of ship-design tech; AI redesigns when this changes. */
+  aiDesignTechKey?: string
+  aiDesignsCreated?: number
+  aiDesignsScrapped?: number
 }
 
 export type GameEvent = {

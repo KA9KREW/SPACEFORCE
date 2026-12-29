@@ -1,6 +1,6 @@
 import { GUARDIAN_ID } from '../data'
 import { playerColonizeReady, runAi, tryAiColonizeAll } from './ai'
-import { sanitizeOrphanShips } from './aiScrap'
+import { compactCampaign, sanitizeOrphanShips } from './aiScrap'
 import { resolveBombardment } from './bombard'
 import { autoResolveBattle, combatShips, createBattle } from './combat'
 import { autoReserveEco, foundColony, resolveColony } from './colony'
@@ -82,6 +82,7 @@ export function resumeTurn(state: GameState): GameState {
 
 export function sanitizeLoadedGame(state: GameState): GameState {
   sanitizeOrphanShips(state)
+  compactCampaign(state)
   state.fleets = (state.fleets ?? []).filter((fleet) => fleet.ownerId === GUARDIAN_ID || Object.values(fleet.ships ?? {}).some((count) => count > 0))
   state.pendingBattleReport ??= null
   if (state.pendingBattle?.done && !state.pendingBattleReport) state.pendingBattle = null
@@ -209,6 +210,7 @@ function finishTurn(state: GameState): GameState {
   if (!state.pendingSpy && state.spyQueue.length > 0) state.pendingSpy = state.spyQueue.shift() ?? null
   refreshExplored(state)
   checkVictory(state)
+  compactCampaign(state)
   pruneEvents(state)
   return state
 }
