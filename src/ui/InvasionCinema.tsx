@@ -8,8 +8,13 @@ const MARINE_BY_RACE: Record<string, string> = {
   terran: 'assets/armies/terran-marine.webp',
   ferrum: 'assets/armies/ferrum-marine.webp',
   kithari: 'assets/armies/kith-marine.webp',
+  kith: 'assets/armies/kith-marine.webp',
   lumen: 'assets/armies/lumen-marine.webp',
   varkhul: 'assets/armies/varkhul-marine.webp',
+  ursari: 'assets/armies/ursari-marine.webp',
+  nyxari: 'assets/armies/nyxari-marine.webp',
+  saurian: 'assets/armies/saurian-marine.webp',
+  lithari: 'assets/armies/lithari-marine.webp',
 }
 
 type KnockedImage = HTMLCanvasElement
