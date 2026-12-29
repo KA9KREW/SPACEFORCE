@@ -124,7 +124,11 @@ export function createGalaxyView(
       return
     }
     camera.position.copy(controls.target).add(offset.normalize().multiplyScalar(dist))
-    camera.near = finiteOr(camera.near, 0.1)
+    const nextNear = Math.max(0.02, Math.min(0.1, dist / 40))
+    if (camera.near !== nextNear) {
+      camera.near = nextNear
+      camera.updateProjectionMatrix()
+    }
     camera.far = Math.max(camera.near + 1, finiteOr(camera.far, 1800))
     if (state) {
       const half = galaxyWorldHalfExtent(state.width, state.height)
@@ -238,14 +242,6 @@ export function createGalaxyView(
       const pick = new THREE.Mesh(new THREE.SphereGeometry(GALAXY_PICK_RADIUS, 8, 8), new THREE.MeshBasicMaterial({ visible: false }))
       pick.userData.starId = star.id
       group.add(pick)
-      if (ownerId) {
-        const banner = new THREE.Mesh(
-          new THREE.ConeGeometry(0.16, 0.42, 6),
-          new THREE.MeshBasicMaterial({ color: empireById(state, ownerId)?.color ?? '#fff' }),
-        )
-        banner.position.set(0, 1.15, 0)
-        group.add(banner)
-      }
       galaxyRoot.add(group)
       const node: StarNode = { id: star.id, group, pick, planet: null }
       starNodes.push(node)
@@ -358,14 +354,6 @@ export function createGalaxyView(
           group.add(mesh)
         })
       }
-      const trail = new THREE.Mesh(
-        transport ? new THREE.BoxGeometry(0.1, 0.02, 0.04) : new THREE.ConeGeometry(0.05, 0.28, 8),
-        new THREE.MeshBasicMaterial({ color: empire.color, transparent: true, opacity: 0.55 }),
-      )
-      if (!transport) trail.rotation.z = Math.PI / 2
-      trail.position.set(transport ? -0.18 : -0.28, 0, 0)
-      trail.userData.engineTrail = true
-      group.add(trail)
       fleetRoot.add(group)
       group.userData.fleet = fleet
       group.userData.transport = transport
@@ -580,11 +568,6 @@ export function createGalaxyView(
       if (fleet?.starId) {
         const heading = (child.userData.heading as number | undefined) ?? child.rotation.y
         child.rotation.y = transport ? heading : THREE.MathUtils.lerp(child.rotation.y, heading, 1 - Math.exp(-dt * 4.5))
-      }
-      const trail = child.children.find((item) => item.userData.engineTrail) as THREE.Mesh | undefined
-      if (trail) {
-        const mat = trail.material as THREE.MeshBasicMaterial
-        mat.opacity = fleet && !fleet.starId ? 0.45 + 0.25 * Math.sin(t * 8) : 0.22
       }
     }
     if (arrivalShip) {

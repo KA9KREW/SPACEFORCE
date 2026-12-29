@@ -1,4 +1,4 @@
-export const GALAXY_MIN_DISTANCE = 16
+export const GALAXY_MIN_DISTANCE = 1.5
 export const GALAXY_MAX_DISTANCE = 420
 export const GALAXY_DEFAULT_CAMERA = { x: 0, y: 106, z: 72 }
 export const COMBAT_DEFAULT_ZOOM = 1
