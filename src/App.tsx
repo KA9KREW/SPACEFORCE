@@ -346,9 +346,8 @@ export default function App() {
       <div className="app menu-screen">
         <GalaxyCanvas state={null} menuMode onHover={() => undefined} onClick={() => undefined} />
         <div className="menu-card">
-          <p className="eyebrow">SpaceForce</p>
-          <h1>Master the Orion Spur</h1>
-          <p className="muted">A faithful 4X reboot: scout, colonize, and grow an empire across a living galaxy.</p>
+          <h1>SPACEFORCE</h1>
+          <p className="muted">Scout, colonize, and command an interstellar empire across a living galaxy.</p>
           <div className="menu-actions">
             <button className="btn primary" onClick={() => setScreen('setup')}>New Game</button>
             <button className="btn" disabled={!hasSave} onClick={loadGame}>Continue</button>
