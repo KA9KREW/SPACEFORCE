@@ -127,6 +127,7 @@ export type CombatFx = {
   toX: number
   toY: number
   hit: boolean
+  weaponId?: string
 }
 
 export type CombatStack = {
@@ -174,6 +175,7 @@ export type BattleMissile = {
   attack: number
   tier: number
   kind: 'missile' | 'torpedo'
+  weaponId: string
 }
 
 export type BattleState = {

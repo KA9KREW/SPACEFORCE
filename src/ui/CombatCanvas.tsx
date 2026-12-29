@@ -12,7 +12,7 @@ export function CombatCanvas({
   state: GameState
   battle: BattleState
   selectedId: string | null
-  mode: 'move' | 'fire' | 'special'
+  mode: 'move' | 'fire' | 'special' | 'scan'
   onCell: (x: number, y: number) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -56,7 +56,7 @@ export function CombatCanvas({
       />
       <div className="combat-labels">
         {labels.map((label) => (
-          <span key={label.id} className="stack-badge" style={{ left: label.x, top: label.y, color: label.color }}>
+          <span key={label.id} className={`stack-badge ${label.kind === 'planet' ? 'planet-badge' : ''}`} style={{ left: label.x, top: label.y, color: label.color }}>
             {label.text}
           </span>
         ))}

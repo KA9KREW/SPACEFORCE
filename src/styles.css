@@ -432,15 +432,54 @@ button { cursor: pointer; }
 .design-foot .bad, .design-foot .bad b { color: var(--bad); }
 .good { color: var(--good); margin: 0; }
 .bad { color: var(--bad); margin: 0; }
-.combat-app { height: 100%; overflow: hidden; }
-.combat-root { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
-.combat-top { display: flex; gap: 0.6rem; padding: 0.2rem 0.4rem; font-size: 0.82rem; overflow: hidden; white-space: nowrap; }
+.combat-app { height: 100%; overflow: hidden; position: relative; }
+.combat-root { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; position: relative; }
+.combat-top { display: flex; gap: 0.6rem; padding: 0.2rem 0.4rem; font-size: 0.82rem; overflow: hidden; white-space: nowrap; align-items: center; }
+.combat-readout { color: #d7ecff; }
+.combat-log { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .combat-stage { position: relative; min-height: 0; }
 .combat-canvas { width: 100%; height: 100%; display: block; }
 .combat-labels { position: absolute; inset: 0; pointer-events: none; }
 .stack-badge { position: absolute; transform: translate(-50%, -120%); font-weight: 700; text-shadow: 0 1px 2px #000; }
-.combat-actions { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.2rem; padding: 0.2rem; }
+.planet-badge { font-size: 0.72rem; background: rgba(8, 14, 28, 0.72); border: 1px solid #7eb6ea; border-radius: 8px; padding: 0 0.28rem; }
+.combat-inspect {
+  position: absolute;
+  left: 0.4rem;
+  right: 0.4rem;
+  bottom: 3.1rem;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  align-items: center;
+  padding: 0.28rem 0.45rem;
+  background: rgba(8, 14, 28, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+.combat-actions { display: grid; grid-template-columns: repeat(10, 1fr); gap: 0.2rem; padding: 0.2rem; }
 .assault { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.play-screen { position: relative; }
+.assault-cinema {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  gap: 0.28rem;
+  padding: 0.35rem;
+  background: #050814;
+  overflow: hidden;
+}
+.assault-head { display: flex; justify-content: space-between; gap: 0.6rem; align-items: baseline; font-size: 0.9rem; }
+.assault-canvas { width: 100%; height: 100%; min-height: 0; display: block; border: 1px solid var(--line); border-radius: 8px; background: #050814; }
+.assault-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; }
+.assault-stats div { background: rgba(16, 24, 42, 0.92); border: 1px solid var(--line); border-radius: 8px; padding: 0.22rem 0.4rem; display: grid; }
+.assault-stats span { color: var(--accent); font-weight: 700; }
+.assault-actions { display: flex; gap: 0.35rem; justify-content: flex-end; }
+.salvage-list { background: rgba(18, 42, 28, 0.92); border: 1px solid #6dff9a; border-radius: 8px; padding: 0.28rem 0.5rem; }
+.salvage-list ul { margin: 0.15rem 0 0; padding-left: 1.1rem; display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; }
 
 .races-screen { grid-template-rows: auto 1fr auto; }
 .races-body { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 0.4rem; min-height: 0; overflow: hidden; }
@@ -545,7 +584,14 @@ button { cursor: pointer; }
   .planet-modal { grid-template-columns: 120px 1fr; }
   .fleet-modal { max-height: calc(100% - 0.3rem); }
   .tech-row { grid-template-columns: 18px 72px 1fr 28px 32px 32px minmax(70px, 1fr); font-size: 0.72rem; }
-  .combat-actions .btn { min-height: 32px; padding: 0.12rem; font-size: 0.75rem; }
+  .combat-actions { grid-template-columns: repeat(5, 1fr); }
+  .combat-actions .btn { min-height: 28px; padding: 0.08rem; font-size: 0.68rem; }
+  .combat-top { font-size: 0.7rem; gap: 0.3rem; }
+  .combat-inspect { bottom: 4.4rem; font-size: 0.68rem; }
+  .assault-cinema { padding: 0.18rem; gap: 0.14rem; }
+  .assault-head { font-size: 0.72rem; }
+  .assault-stats { grid-template-columns: repeat(2, 1fr); font-size: 0.7rem; }
+  .assault-actions .btn { min-height: 26px; padding: 0.08rem 0.4rem; }
   .full-panel { padding: 0.2rem; gap: 0.15rem; }
   .design-top { gap: 0.18rem; }
   .design-top h2 { font-size: 0.78rem; }

@@ -50,6 +50,7 @@ import {
   travelEta,
   visibleColonyOwner,
   visibleFleets,
+  type BombardReport,
   type Command,
   type GameState,
   type SliderId,
@@ -58,6 +59,9 @@ import { GalaxyCanvas } from './ui/GalaxyCanvas'
 import { TechScreen } from './ui/TechScreen'
 import { DesignScreen } from './ui/DesignScreen'
 import { CombatScreen } from './ui/CombatScreen'
+import { BombardCinema } from './ui/BombardCinema'
+import { InvasionCinema } from './ui/InvasionCinema'
+import { createBombardDemo, createCombatDemo, createInvadeDemo, demoKindFromUrl } from './ui/combatDemo'
 import { PlanetPreview } from './ui/PlanetPreview'
 import { PlanetShowcase } from './ui/PlanetShowcase'
 import { FleetScreen } from './ui/FleetScreen'
@@ -115,6 +119,7 @@ export default function App() {
   const [sfxVol, setSfxVol] = useState(() => getSfxVolume())
   const [musicVol, setMusicVol] = useState(() => getMusicVolume())
   const [helpOpen, setHelpOpen] = useState(false)
+  const [bombardReport, setBombardReport] = useState<BombardReport | null>(null)
   const galaxyZoom = useRef<((direction: number) => void) | null>(null)
   const [setup, setSetup] = useState({
     galaxySize: 'medium' as GalaxySize,
@@ -129,6 +134,15 @@ export default function App() {
   const dispatch = (command: Command) => {
     setState((current) => (current ? applyCommand(current, command) : current))
   }
+
+  useEffect(() => {
+    const kind = demoKindFromUrl()
+    if (!kind) return
+    const game = kind === 'combat' ? createCombatDemo() : kind === 'bombard' ? createBombardDemo() : createInvadeDemo()
+    setState(game)
+    setScreen('game')
+    setOverlay(null)
+  }, [])
 
   useEffect(() => {
     const typing = (event: KeyboardEvent) => {
@@ -547,31 +561,55 @@ export default function App() {
           <button className="btn primary" onClick={() => dispatch({ type: 'ackTech' })}>OK</button>
         </Modal>
       )}
-      {state.pendingBombard && (
-        <Modal title="Orbital bombardment" onClose={() => undefined} locked>
-          <p>Your fleet holds orbit over {starById(state, state.pendingBombard.starId)?.name}. Bombard the colony?</p>
-          <div className="row">
-            <button className="btn primary" onClick={() => dispatch({ type: 'bombard', accept: true })}>Bomb</button>
-            <button className="btn" onClick={() => dispatch({ type: 'bombard', accept: false })}>Hold</button>
-          </div>
-        </Modal>
+      {(state.pendingBombard || bombardReport) && (
+        <BombardCinema
+          state={state}
+          report={bombardReport}
+          onBomb={() => {
+            if (!state.pendingBombard) return
+            playSfx('bombard')
+            const starId = state.pendingBombard.starId
+            const colony = colonyAt(state, starId)
+            const before = {
+              pop: colony?.pop ?? 0,
+              factories: colony?.factories ?? 0,
+              bases: colony?.bases ?? 0,
+            }
+            const attacker = empireById(state, state.pendingBombard.attackerId)
+            const payloads = new Set<string>()
+            for (const fleet of state.fleets) {
+              if (fleet.ownerId !== state.pendingBombard.attackerId || fleet.starId !== starId) continue
+              for (const designId of Object.keys(fleet.ships)) {
+                attacker?.designs.find((item) => item.id === designId)?.weapons.forEach((mount) => payloads.add(mount.id))
+              }
+            }
+            const next = applyCommand(state, { type: 'bombard', accept: true })
+            const after = colonyAt(next, starId)
+            setState(next)
+            setBombardReport({
+              hits: 0,
+              popLost: Math.max(0, before.pop - (after?.pop ?? 0)),
+              factoriesLost: Math.max(0, before.factories - (after?.factories ?? 0)),
+              basesLost: Math.max(0, before.bases - (after?.bases ?? 0)),
+              destroyed: !after,
+              popBefore: before.pop,
+              popAfter: after?.pop ?? 0,
+              factoriesBefore: before.factories,
+              factoriesAfter: after?.factories ?? 0,
+              basesBefore: before.bases,
+              basesAfter: after?.bases ?? 0,
+              payloads: payloads.size ? [...payloads] : ['laser'],
+            })
+          }}
+          onHold={() => {
+            setBombardReport(null)
+            dispatch({ type: 'bombard', accept: false })
+          }}
+          onContinue={() => setBombardReport(null)}
+        />
       )}
-      {state.pendingInvasion && (
-        <Modal title="Ground assault" onClose={() => dispatch({ type: 'ackInvasion' })} locked>
-          <div className="assault" data-testid="invasion-panel">
-            <div>
-              <b>Attacker</b>
-              <p>{state.pendingInvasion.attackerTroops} → {state.pendingInvasion.attackerLeft}</p>
-            </div>
-            <div>
-              <b>Defender</b>
-              <p>{state.pendingInvasion.defenderTroops} → {state.pendingInvasion.defenderLeft}</p>
-            </div>
-          </div>
-          <p>{state.pendingInvasion.captured ? 'Colony captured.' : 'The assault failed.'}</p>
-          {state.pendingInvasion.salvage.length > 0 && <p>Salvaged: {state.pendingInvasion.salvage.join(', ')}</p>}
-          <button className="btn primary" onClick={() => dispatch({ type: 'ackInvasion' })}>Continue</button>
-        </Modal>
+      {state.pendingInvasion && !bombardReport && (
+        <InvasionCinema state={state} report={state.pendingInvasion} onContinue={() => dispatch({ type: 'ackInvasion' })} />
       )}
       {overlay === 'planets' && (
         <Modal title="Planets" onClose={() => setOverlay(null)} wide>

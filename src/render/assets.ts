@@ -84,10 +84,28 @@ function normalizeLoadedHull(loaded: THREE.Group, scale: number): THREE.Group {
 
 export function proceduralShip(color: string, scale: number): THREE.Group {
   const group = new THREE.Group()
-  const hull = new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.32, emissive: color, emissiveIntensity: 0.12 })
-  const body = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.9, 8), hull)
-  body.rotation.z = -Math.PI / 2
+  const hull = new THREE.MeshStandardMaterial({ color, metalness: 0.62, roughness: 0.28, emissive: color, emissiveIntensity: 0.16 })
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1a2438, metalness: 0.7, roughness: 0.34 })
+  const glow = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x66d4ff, emissiveIntensity: 1.4, metalness: 0.2, roughness: 0.2 })
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.62, 6, 12), hull)
+  body.rotation.z = Math.PI / 2
   group.add(body)
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), hull)
+  nose.position.x = 0.42
+  nose.scale.set(1.15, 0.82, 0.82)
+  group.add(nose)
+  const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.035, 0.42), dark)
+  wingL.position.set(-0.04, 0, 0.28)
+  const wingR = wingL.clone()
+  wingR.position.z = -0.28
+  group.add(wingL, wingR)
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.03), dark)
+  fin.position.set(-0.22, 0.14, 0)
+  group.add(fin)
+  const engine = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.12, 10), glow)
+  engine.rotation.z = Math.PI / 2
+  engine.position.x = -0.46
+  group.add(engine)
   group.scale.setScalar(scale)
   return group
 }

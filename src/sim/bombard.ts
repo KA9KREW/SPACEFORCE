@@ -12,18 +12,39 @@ export type BombardReport = {
   factoriesLost: number
   basesLost: number
   destroyed: boolean
+  popBefore: number
+  popAfter: number
+  factoriesBefore: number
+  factoriesAfter: number
+  basesBefore: number
+  basesAfter: number
+  payloads: string[]
 }
 
 export function resolveBombardment(state: GameState, starId: string, attackerId: string): BombardReport {
   const colony = colonyAt(state, starId)
   const attacker = empireById(state, attackerId)
-  const report: BombardReport = { hits: 0, popLost: 0, factoriesLost: 0, basesLost: 0, destroyed: false }
+  const report: BombardReport = {
+    hits: 0,
+    popLost: 0,
+    factoriesLost: 0,
+    basesLost: 0,
+    destroyed: false,
+    popBefore: colony?.pop ?? 0,
+    popAfter: colony?.pop ?? 0,
+    factoriesBefore: colony?.factories ?? 0,
+    factoriesAfter: colony?.factories ?? 0,
+    basesBefore: colony?.bases ?? 0,
+    basesAfter: colony?.bases ?? 0,
+    payloads: [],
+  }
   if (!colony || !attacker || colony.ownerId === attackerId) return report
   const defenderId = colony.ownerId
   const defender = empireById(state, defenderId)
   const rng = new Rng(state.rngState)
   const basesBefore = colony.bases
   let basePool = colony.bases * (defender ? baseHits(defender) : 50)
+  const payloadSet = new Set<string>()
   const baseShield = defender ? shieldClass(defender) + colony.planetShield : colony.planetShield
   const baseDef = defender ? battleComputer(defender) + ecmLevel(defender) : 1
   const attack = battleComputer(attacker)
@@ -36,6 +57,7 @@ export function resolveBombardment(state: GameState, starId: string, attackerId:
       for (const mount of design.weapons) {
         const weapon = WEAPON_BY_ID[mount.id]
         if (!weapon) continue
+        payloadSet.add(weapon.id)
         const volleys = weapon.kind === 'beam' ? 10 : weapon.ammo
         const shots = volleys * mount.count * weapon.volley * count
         for (let i = 0; i < shots; i += 1) {
@@ -60,9 +82,17 @@ export function resolveBombardment(state: GameState, starId: string, attackerId:
   report.factoriesLost = Math.min(colony.factories, Math.floor(collateral.factories))
   colony.pop -= report.popLost
   colony.factories -= report.factoriesLost
+  report.payloads = [...payloadSet]
+  report.basesAfter = colony.bases
   if (colony.pop <= 0) {
     state.colonies = state.colonies.filter((item) => item.starId !== starId)
     report.destroyed = true
+    report.popAfter = 0
+    report.factoriesAfter = 0
+    report.basesAfter = 0
+  } else {
+    report.popAfter = colony.pop
+    report.factoriesAfter = colony.factories
   }
   state.rngState = rng.state
   noteBombardment(state, attackerId, defenderId)

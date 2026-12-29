@@ -1,40 +1,89 @@
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { HullId } from '../data'
 import type { BattleState, GameState } from '../sim'
 import { GRID_H, GRID_W, inWeaponRange, reachable, stackCount } from '../sim'
-import { loadGuardianMesh, loadHullMesh, loadPlanetMesh } from './assets'
+import { brightenShipMaterials, loadGuardianMesh, loadPlanetMesh, loadRaceFlagshipMesh } from './assets'
+import { makeBeamBolt, makeBombMesh, makeImpact, makeMissileMesh, type CombatFxBit } from './combatFx'
 import { disposeObject3D, disposeScene } from './dispose'
-import { bindWebGlRecovery, createRenderer, rendererPixelRatio } from './postfx'
+import { createNebula, tickNebula } from './nebula'
+import { tickAaaPlanet } from './planetMesh'
+import { bindWebGlRecovery, rendererPixelRatio } from './postfx'
 
-export type CombatLabel = { id: string; x: number; y: number; text: string; color: string }
+export type CombatLabel = { id: string; x: number; y: number; text: string; color: string; kind?: 'stack' | 'bases' | 'planet' }
 
 export type CombatViewHandle = {
-  setBattle: (state: GameState, battle: BattleState, selectedId: string | null, mode: 'move' | 'fire' | 'special') => void
+  setBattle: (state: GameState, battle: BattleState, selectedId: string | null, mode: 'move' | 'fire' | 'special' | 'scan') => void
   cellAt: (clientX: number, clientY: number) => { x: number; y: number } | null
   resize: () => void
   dispose: () => void
 }
 
-type FxBit = {
-  object: THREE.Object3D
-  born: number
-  life: number
-  kind: string
-  from?: THREE.Vector3
-  to?: THREE.Vector3
+const TILT = THREE.MathUtils.degToRad(18)
+
+function combatBackdrop(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 768
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#050814'
+  ctx.fillRect(0, 0, 1024, 768)
+  const nebula = ctx.createRadialGradient(280, 220, 20, 320, 260, 340)
+  nebula.addColorStop(0, 'rgba(48, 86, 150, 0.28)')
+  nebula.addColorStop(1, 'rgba(5, 8, 20, 0)')
+  ctx.fillStyle = nebula
+  ctx.fillRect(0, 0, 1024, 768)
+  const nebula2 = ctx.createRadialGradient(760, 520, 10, 780, 500, 280)
+  nebula2.addColorStop(0, 'rgba(90, 42, 120, 0.18)')
+  nebula2.addColorStop(1, 'rgba(5, 8, 20, 0)')
+  ctx.fillStyle = nebula2
+  ctx.fillRect(0, 0, 1024, 768)
+  for (let i = 0; i < 220; i += 1) {
+    const x = (i * 97) % 1024
+    const y = (i * 53) % 768
+    ctx.fillStyle = i % 9 === 0 ? 'rgba(255, 230, 180, 0.85)' : 'rgba(210, 226, 255, 0.7)'
+    ctx.fillRect(x, y, i % 11 === 0 ? 2 : 1, i % 11 === 0 ? 2 : 1)
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.needsUpdate = true
+  return texture
 }
 
 export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: CombatLabel[]) => void): CombatViewHandle {
-  const renderer = createRenderer(canvas)
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false })
+  renderer.setPixelRatio(rendererPixelRatio())
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.08
   renderer.setClearColor(0x050814, 1)
+
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 80)
-  camera.position.set(GRID_W * 0.5, 9.5, GRID_H + 4.2)
-  camera.lookAt(GRID_W * 0.5, 0, GRID_H * 0.5)
-  scene.add(new THREE.AmbientLight(0x88a0c8, 0.7))
-  const sun = new THREE.DirectionalLight(0xffffff, 1.2)
-  sun.position.set(4, 10, 6)
-  scene.add(sun)
+  const backdrop = combatBackdrop()
+  scene.background = backdrop
+  const camera = new THREE.OrthographicCamera(-6, 6, 5, -5, 0.1, 80)
+  const hemi = new THREE.HemisphereLight(0xe6f2ff, 0x3b4a68, 1.35)
+  const ambient = new THREE.AmbientLight(0xffffff, 0.55)
+  const key = new THREE.DirectionalLight(0xfff6e8, 2.8)
+  key.position.set(8.2, 6.4, 2.2)
+  const fill = new THREE.DirectionalLight(0x99ccff, 1.6)
+  fill.position.set(-5.2, 3.4, 4.4)
+  const rim = new THREE.DirectionalLight(0xd8ecff, 2.2)
+  rim.position.set(-1.4, 6.6, -6.2)
+  scene.add(hemi, ambient, key, fill, rim)
+
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  const room = new RoomEnvironment()
+  const env = pmrem.fromScene(room, 0.04).texture
+  scene.environment = env
+  scene.environmentIntensity = 1.22
+  pmrem.dispose()
+  disposeObject3D(room)
+
+  const nebula = createNebula()
+  nebula.scale.setScalar(0.7)
+  nebula.position.set(5, -6, 4)
+  scene.add(nebula)
 
   const grid = new THREE.Group()
   scene.add(grid)
@@ -42,18 +91,20 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
   scene.add(marks)
   const ships = new THREE.Group()
   scene.add(ships)
+  const missiles = new THREE.Group()
+  scene.add(missiles)
   const fx = new THREE.Group()
   scene.add(fx)
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(GRID_W, GRID_H),
-    new THREE.MeshBasicMaterial({ color: 0x0a1428 }),
+    new THREE.MeshStandardMaterial({ color: 0x0b1730, metalness: 0.18, roughness: 0.74, transparent: true, opacity: 0.62 }),
   )
   floor.rotation.x = -Math.PI / 2
-  floor.position.set(GRID_W / 2, -0.02, GRID_H / 2)
+  floor.position.set(GRID_W / 2, -0.03, GRID_H / 2)
   scene.add(floor)
 
-  const lineMat = new THREE.LineBasicMaterial({ color: 0x2a4a78 })
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x4d7eb8, transparent: true, opacity: 0.72 })
   for (let x = 0; x <= GRID_W; x += 1) {
     const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, 0), new THREE.Vector3(x, 0, GRID_H)])
     grid.add(new THREE.Line(geo, lineMat))
@@ -65,15 +116,17 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
 
   let battle: BattleState | null = null
   let game: GameState | null = null
+  let selectedId: string | null = null
   let alive = true
   let frame = 0
   let token = 0
   let contextLost = false
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
-  const bits: FxBit[] = []
+  const bits: CombatFxBit[] = []
   const clock = new THREE.Clock()
   const lastPos = new Map<string, THREE.Vector3>()
+  const missileMeshes = new Map<string, THREE.Group>()
 
   const unbindContext = bindWebGlRecovery(
     canvas,
@@ -87,51 +140,112 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
     },
   )
 
+  const fitCamera = () => {
+    const halfW = GRID_W / 2 / 0.92
+    const halfH = GRID_H / 2 / 0.92
+    camera.left = -halfW
+    camera.right = halfW
+    camera.top = halfH
+    camera.bottom = -halfH
+    camera.near = 0.1
+    camera.far = 80
+    const target = new THREE.Vector3(GRID_W * 0.5, 0, GRID_H * 0.5)
+    const distance = 16
+    camera.position.set(target.x, Math.cos(TILT) * distance, target.z + Math.sin(TILT) * distance)
+    camera.up.set(0, 1, 0)
+    camera.lookAt(target)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld(true)
+  }
+
   const resize = () => {
     const width = Math.max(1, canvas.clientWidth)
     const height = Math.max(1, canvas.clientHeight)
     renderer.setPixelRatio(rendererPixelRatio())
     renderer.setSize(width, height, false)
-    camera.aspect = width / height
-    camera.updateProjectionMatrix()
+    fitCamera()
   }
 
-  const project = (x: number, z: number) => {
-    const v = new THREE.Vector3(x + 0.5, 0.8, z + 0.5).project(camera)
+  const project = (x: number, z: number, y = 0.8) => {
+    const v = new THREE.Vector3(x + 0.5, y, z + 0.5).project(camera)
     return { x: (v.x * 0.5 + 0.5) * canvas.clientWidth, y: (-v.y * 0.5 + 0.5) * canvas.clientHeight }
   }
 
   const spawnFx = (shot: BattleState['fx'][number], now: number) => {
-    const from = new THREE.Vector3(shot.fromX + 0.5, 0.4, shot.fromY + 0.5)
-    const to = new THREE.Vector3(shot.toX + 0.5, 0.4, shot.toY + 0.5)
+    const from = new THREE.Vector3(shot.fromX + 0.5, 0.42, shot.fromY + 0.5)
+    const to = new THREE.Vector3(shot.toX + 0.5, 0.42, shot.toY + 0.5)
     if (shot.kind === 'missile' || shot.kind === 'torpedo') {
-      const bolt = new THREE.Mesh(
-        new THREE.SphereGeometry(0.08, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffcc66 }),
-      )
+      const bolt = makeMissileMesh(shot.weaponId, shot.kind === 'torpedo')
       bolt.position.copy(from)
+      bolt.lookAt(to)
+      bolt.rotateY(Math.PI / 2)
       fx.add(bolt)
-      bits.push({ object: bolt, born: now, life: 0.55, kind: 'missile', from, to })
+      bits.push({ object: bolt, born: now, life: 0.7, kind: 'missile', from, to })
       return
     }
-    const color = shot.kind === 'bomb' ? 0xff6644 : 0x7ad7ff
-    const geo = new THREE.BufferGeometry().setFromPoints([from, to])
-    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 }))
-    fx.add(line)
-    bits.push({ object: line, born: now, life: 0.28, kind: 'beam' })
-    if (shot.kind === 'explode' || shot.kind === 'shield' || shot.hit) {
-      const burst = new THREE.Mesh(
-        new THREE.SphereGeometry(shot.kind === 'shield' ? 0.28 : 0.18, 10, 10),
-        new THREE.MeshBasicMaterial({
-          color: shot.kind === 'shield' ? 0x66ccff : 0xffaa55,
-          transparent: true,
-          opacity: 0.75,
-          depthWrite: false,
-        }),
-      )
-      burst.position.copy(to)
-      fx.add(burst)
-      bits.push({ object: burst, born: now, life: shot.kind === 'shield' ? 0.45 : 0.4, kind: shot.kind === 'shield' ? 'shield' : 'explode' })
+    if (shot.kind === 'bomb') {
+      const bomb = makeBombMesh(shot.weaponId)
+      bomb.position.copy(from)
+      fx.add(bomb)
+      bits.push({ object: bomb, born: now, life: 0.62, kind: 'bomb', from, to })
+      const impact = makeImpact('bomb', to, shot.weaponId)
+      fx.add(impact)
+      bits.push({ object: impact, born: now + 0.28, life: 0.55, kind: 'impact' })
+      return
+    }
+    if (shot.kind === 'beam') {
+      const bolt = makeBeamBolt(from, to, shot.weaponId)
+      fx.add(bolt)
+      const flash = bolt.userData.flash as THREE.Mesh | undefined
+      if (flash) {
+        fx.add(flash)
+        bits.push({ object: flash, born: now, life: 0.18, kind: 'flash' })
+      }
+      bits.push({ object: bolt, born: now, life: 0.7, kind: 'beam' })
+      if (shot.hit) {
+        const impact = makeImpact('hull', to, shot.weaponId)
+        fx.add(impact)
+        bits.push({ object: impact, born: now, life: 0.4, kind: 'impact' })
+      }
+      return
+    }
+    if (shot.kind === 'shield' || shot.kind === 'explode') {
+      const impact = makeImpact(shot.kind === 'shield' ? 'shield' : 'hull', to, shot.weaponId)
+      fx.add(impact)
+      bits.push({ object: impact, born: now, life: shot.kind === 'shield' ? 0.48 : 0.42, kind: 'impact' })
+    }
+  }
+
+  const faceFor = (stackX: number, ownerId: string) => {
+    if (!battle || !game) return stackX <= 4 ? 0 : Math.PI
+    const leftSide = ownerId === game.playerId || stackX <= 4
+    return leftSide ? Math.PI : 0
+  }
+
+  const rebuildMissiles = () => {
+    if (!battle) return
+    const live = new Set(battle.missiles.map((missile) => missile.id))
+    for (const [id, mesh] of missileMeshes) {
+      if (!live.has(id)) {
+        missiles.remove(mesh)
+        disposeObject3D(mesh)
+        missileMeshes.delete(id)
+      }
+    }
+    for (const missile of battle.missiles) {
+      let mesh = missileMeshes.get(missile.id)
+      if (!mesh) {
+        mesh = makeMissileMesh(missile.weaponId, missile.kind === 'torpedo')
+        missileMeshes.set(missile.id, mesh)
+        missiles.add(mesh)
+      }
+      const dest = new THREE.Vector3(missile.x + 0.5, 0.48, missile.y + 0.5)
+      mesh.userData.target = dest
+      const target = battle.stacks.find((stack) => stack.id === missile.targetId)
+      if (target) {
+        mesh.lookAt(target.x + 0.5, 0.48, target.y + 0.5)
+        mesh.rotateY(Math.PI / 2)
+      }
     }
   }
 
@@ -177,35 +291,62 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
       if (stack.retreated || stackCount(stack) <= 0) continue
       const empire = game.empires.find((item) => item.id === stack.ownerId)
       const color = empire?.color ?? '#ffffff'
-      const dest = new THREE.Vector3(stack.x + 0.5, stack.designId === 'planet' ? 0.45 : 0.35, stack.y + 0.5)
+      const dest = new THREE.Vector3(stack.x + 0.5, stack.designId === 'planet' ? 0.52 : 0.38, stack.y + 0.5)
       if (stack.designId === 'planet') {
         const star = game.stars.find((item) => item.id === battle?.starId)
-        void loadPlanetMesh({ biome: star?.planet?.environment ?? 'terran', radius: 0.42, colonized: true }).then((mesh) => {
+        const colony = game.colonies.find((item) => item.starId === battle?.starId)
+        void loadPlanetMesh({
+          biome: star?.planet?.environment ?? 'terran',
+          radius: 0.46,
+          colonized: true,
+          shielded: (colony?.planetShield ?? stack.shield) > 0,
+        }).then((mesh) => {
           if (!alive || id !== token) {
             disposeObject3D(mesh)
             return
           }
           mesh.position.copy(dest)
           mesh.userData.stackId = stack.id
+          mesh.userData.planet = true
           ships.add(mesh)
         })
         continue
       }
       const hull = (stack.hull === 'base' ? 'small' : stack.hull) as HullId
-      const loader = stack.designId === 'guardian' ? loadGuardianMesh('#f4c56a') : loadHullMesh(hull, color)
+      const loader =
+        stack.designId === 'guardian'
+          ? loadGuardianMesh('#f4c56a')
+          : stack.designId === 'base'
+            ? loadRaceFlagshipMesh(empire?.raceId ?? 'terran', 'small', color)
+            : loadRaceFlagshipMesh(empire?.raceId ?? 'terran', hull === 'colony' ? 'colony' : hull, color)
       void loader.then((mesh) => {
         if (!alive || id !== token) {
           disposeObject3D(mesh)
           return
         }
+        brightenShipMaterials(mesh, 1.22)
+        mesh.scale.multiplyScalar(stack.hull === 'large' || stack.hull === 'huge' ? 1.28 : 1.42)
         const previous = lastPos.get(stack.id)
         mesh.position.copy(previous ?? dest)
-        mesh.userData.spin = true
+        mesh.rotation.order = 'YXZ'
+        mesh.rotation.y = faceFor(stack.x, stack.ownerId)
+        mesh.rotation.x = -0.42
         mesh.userData.stackId = stack.id
         mesh.userData.target = dest
+        mesh.userData.facing = mesh.rotation.y
+        if (stack.id === selectedId || stack.id === battle?.activeId) {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.42, 0.02, 8, 28),
+            new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.95 }),
+          )
+          ring.rotation.x = Math.PI / 2
+          ring.position.y = -0.12
+          mesh.add(ring)
+        }
         ships.add(mesh)
       })
     }
+    rebuildMissiles()
   }
 
   const tick = () => {
@@ -214,25 +355,48 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
     if (contextLost) return
     const dt = clock.getDelta()
     const now = clock.elapsedTime
+    tickNebula(nebula, now)
     ships.traverse((obj) => {
-      if (obj.userData.spin) obj.rotation.y += 0.01
+      if (obj.userData.planet) tickAaaPlanet(obj as THREE.Group, dt)
       const target = obj.userData.target as THREE.Vector3 | undefined
       if (target) obj.position.lerp(target, 1 - Math.exp(-dt * 6))
+      if (typeof obj.userData.facing === 'number') {
+        obj.rotation.order = 'YXZ'
+        obj.rotation.y = obj.userData.facing as number
+        obj.rotation.x = -0.42
+      }
+    })
+    missiles.traverse((obj) => {
+      const target = obj.userData.target as THREE.Vector3 | undefined
+      if (target) obj.position.lerp(target, 1 - Math.exp(-dt * 8))
+      obj.traverse((child) => {
+        if (child.userData.flare) child.scale.setScalar(0.85 + 0.25 * Math.sin(now * 18))
+      })
     })
     for (let i = bits.length - 1; i >= 0; i -= 1) {
       const bit = bits[i]!
       const age = now - bit.born
+      if (age < 0) continue
       const u = Math.min(1, age / bit.life)
-      if (bit.kind === 'missile' && bit.from && bit.to) bit.object.position.lerpVectors(bit.from, bit.to, u)
-      if (bit.kind === 'beam') {
-        const mat = (bit.object as THREE.Line).material as THREE.LineBasicMaterial
-        mat.opacity = 1 - u
+      if ((bit.kind === 'missile' || bit.kind === 'bomb') && bit.from && bit.to) {
+        bit.object.position.lerpVectors(bit.from, bit.to, u)
+        bit.object.lookAt(bit.to)
+        if (bit.kind === 'missile') bit.object.rotateY(Math.PI / 2)
       }
-      if (bit.kind === 'shield' || bit.kind === 'explode') {
-        bit.object.scale.setScalar(1 + u * (bit.kind === 'shield' ? 1.8 : 2.4))
-        const mesh = bit.object as THREE.Mesh
-        const mat = mesh.material as THREE.MeshBasicMaterial
-        mat.opacity = 0.75 * (1 - u)
+      if (bit.kind === 'beam' || bit.kind === 'flash') {
+        bit.object.traverse((child) => {
+          const mesh = child as THREE.Mesh
+          const mat = mesh.material as THREE.MeshBasicMaterial | undefined
+          if (mat && 'opacity' in mat) mat.opacity = (mat.opacity > 0 ? 1 : 1) * (1 - u)
+        })
+      }
+      if (bit.kind === 'impact') {
+        bit.object.scale.setScalar(1 + u * 2.1)
+        bit.object.traverse((child) => {
+          const mesh = child as THREE.Mesh
+          const mat = mesh.material as THREE.MeshBasicMaterial | undefined
+          if (mat && 'opacity' in mat) mat.opacity = 0.8 * (1 - u)
+        })
       }
       if (age >= bit.life) {
         fx.remove(bit.object)
@@ -244,10 +408,23 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
     if (battle) {
       const labels: CombatLabel[] = []
       for (const stack of battle.stacks) {
-        if (stack.retreated || stackCount(stack) <= 0 || stack.designId === 'planet') continue
-        const pos = project(stack.x, stack.y)
+        if (stack.retreated || stackCount(stack) <= 0) continue
+        const pos = project(stack.x, stack.y, stack.designId === 'planet' ? 1.05 : 0.85)
         const empire = game?.empires.find((item) => item.id === stack.ownerId)
-        labels.push({ id: stack.id, x: pos.x, y: pos.y, text: String(stackCount(stack)), color: empire?.color ?? '#fff' })
+        if (stack.designId === 'planet') {
+          const bases = battle.stacks.find((item) => item.designId === 'base' && item.x === stack.x && item.y === stack.y)
+          labels.push({
+            id: `${stack.id}-bases`,
+            x: pos.x,
+            y: pos.y,
+            text: bases ? `MB ${stackCount(bases)}` : stack.name,
+            color: '#f4f0e4',
+            kind: 'planet',
+          })
+          continue
+        }
+        if (stack.designId === 'base') continue
+        labels.push({ id: stack.id, x: pos.x, y: pos.y, text: String(stackCount(stack)), color: empire?.color ?? '#fff', kind: 'stack' })
       }
       onLabels(labels)
     }
@@ -257,12 +434,12 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
   tick()
 
   return {
-    setBattle(state, next, selectedId, mode) {
+    setBattle(state, next, nextSelected, mode) {
       game = state
+      selectedId = nextSelected
+      void mode
       const previousFx = battle?.fx.length ?? 0
       battle = next
-      void selectedId
-      void mode
       const now = clock.elapsedTime
       for (const shot of next.fx.slice(previousFx)) spawnFx(shot, now)
       rebuild()
@@ -284,6 +461,8 @@ export function createCombatView(canvas: HTMLCanvasElement, onLabels: (labels: C
       alive = false
       cancelAnimationFrame(frame)
       unbindContext()
+      scene.background = null
+      backdrop.dispose()
       disposeScene(scene)
       renderer.dispose()
     },

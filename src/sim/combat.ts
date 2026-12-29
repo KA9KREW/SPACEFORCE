@@ -9,6 +9,8 @@ import type { BattleState, CombatStack, GameState } from './types'
 
 export const GRID_W = 10
 export const GRID_H = 8
+export const PLANET_ROW = 3
+const SPAWN_ROWS = [3, 4, 2, 5, 1, 6, 0, 7]
 
 function rngOf(state: GameState): Rng {
   const rng = new Rng(state.rngState)
@@ -180,17 +182,23 @@ export function createBattle(state: GameState, starId: string, attackerId: strin
   let n = 0
   const place = (ownerId: string, left: boolean) => {
     const fleets = state.fleets.filter((fleet) => fleet.ownerId === ownerId && fleet.starId === starId)
-    let row = 0
+    const pending: CombatStack[] = []
     for (const fleet of fleets) {
       for (const [designId, count] of Object.entries(fleet.ships)) {
         if (count <= 0) continue
-        const y = Math.min(GRID_H - 1, Math.floor((GRID_H - count) / 2) + row)
-        const stack = makeShipStack(state, fleet.id, ownerId, designId, count, left ? 0 : GRID_W - 1, Math.min(GRID_H - 1, y), `s${n}`, Boolean(star?.inNebula))
+        const stack = makeShipStack(state, fleet.id, ownerId, designId, count, left ? 0 : GRID_W - 1, 0, `s${n}`, Boolean(star?.inNebula))
         n += 1
-        row += 1
-        if (stack) stacks.push(stack)
+        if (stack) pending.push(stack)
       }
     }
+    const used = new Set<number>()
+    pending.forEach((stack) => {
+      const row = SPAWN_ROWS.find((candidate) => !used.has(candidate)) ?? [...Array(GRID_H).keys()].find((candidate) => !used.has(candidate)) ?? 0
+      used.add(row)
+      stack.x = left ? 0 : GRID_W - 1
+      stack.y = row
+      stacks.push(stack)
+    })
   }
   place(friendly, true)
   place(enemy, false)
@@ -198,7 +206,7 @@ export function createBattle(state: GameState, starId: string, attackerId: strin
   if (colony && (colony.ownerId === attackerId || colony.ownerId === defenderId)) {
     const ownerLeft = colony.ownerId === friendly
     const x = ownerLeft ? 1 : GRID_W - 2
-    const y = 3
+    const y = PLANET_ROW
     if (colony.bases > 0) {
       const owner = empireById(state, colony.ownerId)!
       const hp = baseHits(owner)
@@ -289,7 +297,7 @@ export function createBattle(state: GameState, starId: string, attackerId: strin
   return battle
 }
 
-function bestBaseMissile(owner: { tech: { known: string[] } }): string {
+export function bestBaseMissile(owner: { tech: { known: string[] } }): string {
   const order = ['plasma-torpedo', 'zeon', 'hercular', 'pulson', 'needle', 'lance', 'heavy-rocket', 'swift-rocket', 'nuclear-missile']
   return order.find((id) => owner.tech.known.includes(id)) ?? 'nuclear-missile'
 }
@@ -336,7 +344,7 @@ function endRound(state: GameState): void {
       const chance = missileHitChance(missile.attack, target.missileDef, missile.tier)
       const roll = rng.int(1, 100)
       const hit = roll <= chance
-      battle.fx.push({ kind: missile.kind, fromX: missile.x, fromY: missile.y, toX: target.x, toY: target.y, hit })
+      battle.fx.push({ kind: missile.kind, fromX: missile.x, fromY: missile.y, toX: target.x, toY: target.y, hit, weaponId: missile.weaponId })
       if (hit) hurt(state, target, missile.damage, false, missile.ownerId)
       battle.missiles = battle.missiles.filter((item) => item.id !== missile.id)
     } else if (missile.ttl <= 0) {
@@ -440,8 +448,9 @@ export function fireAt(state: GameState, stackId: string, targetId: string): voi
           attack: stack.attack + def.tracking,
           tier: def.tier,
           kind: def.kind,
+          weaponId: def.id,
         })
-        battle.fx.push({ kind: def.kind, fromX: stack.x, fromY: stack.y, toX: target.x, toY: target.y, hit: true })
+        battle.fx.push({ kind: def.kind, fromX: stack.x, fromY: stack.y, toX: target.x, toY: target.y, hit: true, weaponId: def.id })
         continue
       }
       const chance = beamHitChance(stack.attack + (def.kind === 'bomb' ? 0 : 0), target.designId === 'planet' ? target.missileDef : target.beamDef)
@@ -451,7 +460,7 @@ export function fireAt(state: GameState, stackId: string, targetId: string): voi
       if (def.halveShield) {
         /* shield halving is applied by reducing the shield check: handled in hurt via a temporary */
       }
-      battle.fx.push({ kind: def.kind === 'bomb' ? 'bomb' : 'beam', fromX: stack.x, fromY: stack.y, toX: target.x, toY: target.y, hit: dmg > 0 })
+      battle.fx.push({ kind: def.kind === 'bomb' ? 'bomb' : 'beam', fromX: stack.x, fromY: stack.y, toX: target.x, toY: target.y, hit: dmg > 0, weaponId: def.id })
       if (dmg > 0) {
         if (def.halveShield) {
           const saved = target.shield
