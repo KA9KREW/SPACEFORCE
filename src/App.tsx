@@ -26,7 +26,6 @@ import {
   unlockAudio,
 } from './audio/sfx'
 import {
-  SAVE_KEY,
   SLIDER_IDS,
   applyCommand,
   canColonize,
@@ -34,7 +33,6 @@ import {
   colonyAt,
   colonyNet,
   createGame,
-  deserializeGame,
   empireById,
   empireGross,
   fleetsAt,
@@ -48,7 +46,6 @@ import {
   knownColonies,
   scannerRange,
   troopCount,
-  serializeGame,
   starById,
   travelEta,
   turnBlocker,
@@ -85,6 +82,8 @@ import { enterImmersive, isTouchDevice, toggleFullscreen } from './ui/fullscreen
 import { BUILD_ID } from './ui/buildId'
 import { HelpOverlay } from './ui/HelpOverlay'
 import { LockToggle } from './ui/LockToggle'
+import { SaveLoadScreen } from './ui/SaveLoadScreen'
+import { hasAnySave, migrateLegacySave, readLatestSave, writeAutosave } from './ui/saveSlots'
 import type { GalaxyHit } from './render/galaxyView'
 
 const ColonyLanding = lazy(() => import('./ui/ColonyLanding').then((mod) => ({ default: mod.ColonyLanding })))
@@ -106,15 +105,6 @@ function helpScreenFor(opts: {
   if (opts.fleet) return 'fleet'
   if (opts.overlay === 'design' || opts.overlay === 'tech' || opts.overlay === 'library' || opts.overlay === 'races') return opts.overlay
   return 'game'
-}
-
-function loadSave(): GameState | null {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY)
-    return raw ? deserializeGame(raw) : null
-  } catch {
-    return null
-  }
 }
 
 export default function App() {
@@ -143,6 +133,7 @@ export default function App() {
   const [invasionOn, setInvasionOn] = useState(() => isInvasionSceneEnabled())
   const [landingDemoLanded, setLandingDemoLanded] = useState(false)
   const galaxyZoom = useRef<((direction: number) => void) | null>(null)
+  const lastAutoTurn = useRef<number | null>(null)
   const [setup, setSetup] = useState({
     galaxySize: 'medium' as GalaxySize,
     difficulty: 'average' as Difficulty,
@@ -181,6 +172,10 @@ export default function App() {
     setTurnError(null)
     dispatch({ type: 'endTurn' })
   }
+
+  useEffect(() => {
+    migrateLegacySave()
+  }, [])
 
   useEffect(() => {
     const kind = demoKindFromUrl()
@@ -302,6 +297,18 @@ export default function App() {
     if (state?.pendingGnn) playSfx('gnn')
   }, [state?.pendingGnn])
 
+  useEffect(() => {
+    if (screen !== 'game' || !state || demoKindFromUrl()) return
+    if (lastAutoTurn.current === null) {
+      lastAutoTurn.current = state.turn
+      return
+    }
+    if (state.turn === lastAutoTurn.current) return
+    lastAutoTurn.current = state.turn
+    const result = writeAutosave(state)
+    if (!result.ok) setTurnError(result.message)
+  }, [screen, state])
+
   const selectedStar = state ? starById(state, state.selectedStarId) : undefined
   const selectedColony = state && selectedStar ? colonyAt(state, selectedStar.id) : undefined
   const player = state ? playerEmpire(state) : null
@@ -323,6 +330,7 @@ export default function App() {
     unlockAudio()
     playSfx('click')
     const game = createGame({ ...setup, opponents: clampOpponents(setup.galaxySize, setup.opponents), seed: Date.now() >>> 0 })
+    lastAutoTurn.current = game.turn
     setState(game)
     setScreen('game')
     setOverlay(null)
@@ -331,20 +339,20 @@ export default function App() {
     if (isTouchDevice()) void enterImmersive()
   }
 
-  const saveGame = () => {
-    if (!state) return
-    localStorage.setItem(SAVE_KEY, serializeGame(state))
-    setOverlay(null)
-  }
-
-  const loadGame = () => {
-    const saved = loadSave()
-    if (!saved) return
+  const applyLoadedGame = (saved: GameState) => {
     unlockAudio()
+    lastAutoTurn.current = saved.turn
     setState(saved)
     setScreen('game')
     setOverlay(null)
     setPlanetView(null)
+    setSelectedFleetId(null)
+  }
+
+  const continueGame = () => {
+    const saved = readLatestSave()
+    if (!saved) return
+    applyLoadedGame(saved)
   }
 
   const onGalaxyClick = (hit: GalaxyHit) => {
@@ -388,7 +396,7 @@ export default function App() {
   }
 
   if (screen === 'menu') {
-    const hasSave = Boolean(loadSave())
+    const hasSave = hasAnySave()
     return (
       <div className="app menu-screen">
         <GalaxyCanvas state={null} menuMode onHover={() => undefined} onClick={() => undefined} />
@@ -397,11 +405,19 @@ export default function App() {
           <p className="muted">Scout, colonize, and command an interstellar empire across a living galaxy.</p>
           <div className="menu-actions">
             <button className="btn primary" onClick={() => setScreen('setup')}>New Game</button>
-            <button className="btn" disabled={!hasSave} onClick={loadGame}>Continue</button>
-            <button className="btn" disabled={!hasSave} onClick={loadGame}>Load</button>
+            <button className="btn" disabled={!hasSave} onClick={continueGame}>Continue</button>
+            <button className="btn" disabled={!hasSave} onClick={() => setOverlay('load')}>Load</button>
           </div>
           <p className="build-stamp" data-testid="build-stamp">{BUILD_ID}</p>
         </div>
+        {overlay === 'load' && (
+          <SaveLoadScreen
+            mode="load"
+            state={null}
+            onClose={() => setOverlay(null)}
+            onLoaded={applyLoadedGame}
+          />
+        )}
         {helpOpen && <HelpOverlay screen="menu" onClose={() => setHelpOpen(false)} />}
         <InstallPrompt />
       </div>
@@ -627,14 +643,30 @@ export default function App() {
         </button>
       </nav>
 
+      {overlay === 'save' && (
+        <SaveLoadScreen
+          mode="save"
+          state={state}
+          onClose={() => setOverlay(null)}
+          onLoaded={applyLoadedGame}
+        />
+      )}
+      {overlay === 'load' && (
+        <SaveLoadScreen
+          mode="load"
+          state={state}
+          onClose={() => setOverlay(null)}
+          onLoaded={applyLoadedGame}
+        />
+      )}
       {overlay === 'game' && (
         <Modal title="Game" onClose={() => setOverlay(null)}>
           <div className="stack">
-            <button className="btn" onClick={saveGame}>Save</button>
-            <button className="btn" onClick={loadGame}>Load</button>
-            <button className="btn" onClick={loadGame}>Continue</button>
+            <button className="btn" onClick={() => setOverlay('save')}>Save</button>
+            <button className="btn" onClick={() => setOverlay('load')}>Load</button>
+            <button className="btn" onClick={continueGame}>Continue</button>
             <button className="btn" onClick={() => { setScreen('setup'); setOverlay(null) }}>New Game</button>
-            <button className="btn" onClick={() => { setScreen('menu'); setOverlay(null); setState(null) }}>Quit to Title</button>
+            <button className="btn" onClick={() => { lastAutoTurn.current = null; setScreen('menu'); setOverlay(null); setState(null) }}>Quit to Title</button>
             <button className="btn" data-testid="music-toggle" onClick={() => { const next = !musicOn; setMusicOn(next); setMusicMuted(!next); unlockAudio() }}>{musicOn ? 'Music On' : 'Music Off'}</button>
             <label className="audio-row">Music volume
               <input data-testid="music-volume" type="range" min={0} max={100} value={Math.round(musicVol * 100)} onChange={(e) => { const next = Number(e.target.value) / 100; setMusicVol(next); setMusicVolume(next); unlockAudio() }} />

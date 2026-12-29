@@ -15,7 +15,7 @@ UI (React) ── Command ──► applyCommand / createGame   [src/sim]
         Three.js galaxy    React HUD      Web Audio
         src/render         src/ui         src/audio
                               │
-                     localStorage spaceforce-moo1-save-v3
+                     localStorage save slots + Autosave
 ```
 
 ## Lanes

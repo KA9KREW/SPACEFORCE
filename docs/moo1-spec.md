@@ -281,7 +281,7 @@ Rules follow Chapters 7–10 of the Official Strategy Guide. SpaceForce names ma
 
 ## Milestone 3 — diplomacy, spies, council, Aethelgard
 
-Rules follow Chapters 4, 5, 11, 12, and 14–15 of the Official Strategy Guide. Saves use `spaceforce-moo1-save-v3`.
+Rules follow Chapters 4, 5, 11, 12, and 14–15 of the Official Strategy Guide. Saves use six named slots plus Autosave (`spaceforce-save-slot-1`…`6`, `spaceforce-save-auto`). The legacy `spaceforce-moo1-save-v3` key is imported into Autosave and slot 1 on first run.
 
 ### Diplomacy (Chapter 11)
 
@@ -320,5 +320,5 @@ Rules follow Chapters 4, 5, 11, 12, and 14–15 of the Official Strategy Guide. 
 - Each homeworld is guaranteed a colonizable world within colony-ship range. Colony scanners refresh explored stars. AI empires expand, design upgraded hulls, research, spy, and fight.
 - Fog of war follows MOO1: unexplored stars hide names, planet class, colony banners, and ownership. Colony scanners chart stars at 3.2 / 5 / 7 / 9 pc (Deep / Improved / Advanced Space Scanner). Live scanner coverage from player colonies and ships reveals enemy fleets in transit or orbit. Explored stars outside live scan keep last-seen ownership. Enemy fleet destination and ETA stay hidden unless Relay Link (Hyperspace Communications) is known, or the fleet is inbound to a player colony inside scanner range.
 - Control hotkeys: Esc closes the current submenu, F1 opens Quick Help, Enter/Space advances Next Turn, +/− zoom the galaxy.
-- Game menu splits Music and SFX mute/volume and exposes Fullscreen. Saves remain `spaceforce-moo1-save-v3`.
+- Game menu splits Music and SFX mute/volume and exposes Fullscreen. Save and Load use named slots plus Autosave.
 - Phone landscape keeps 844×390 HUD unclipped. PWA icons ship as 192/512 PNG plus the existing manifest. Production builds register an auto-updating service worker that precaches the app shell and game assets for offline play.

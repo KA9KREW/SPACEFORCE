@@ -1,7 +1,7 @@
 const HELP: Record<string, { title: string; lines: string[] }> = {
   menu: {
     title: 'Main Menu',
-    lines: ['New Game starts a campaign.', 'Continue / Load restores spaceforce-moo1-save-v3.', 'F1 toggles this help. Esc closes overlays.'],
+    lines: ['New Game starts a campaign.', 'Continue restores the latest save. Load picks Autosave or one of six named slots.', 'F1 toggles this help. Esc closes overlays.'],
   },
   setup: {
     title: 'New Game',
@@ -18,6 +18,7 @@ const HELP: Record<string, { title: string; lines: string[] }> = {
       'A colony ship in orbit asks Build a new colony? YES plays the landing scene, then Colony Name. Game menu can turn the landing scene off.',
       'Ground invasions play the MOO1 landing and troop fight. Game menu can turn the invasion scene off and show only the result.',
       'Game · Design · Fleet · Map · Races · Planets · Tech · Next Turn',
+      'Game menu Save writes a named slot. Load picks Autosave or a slot. Autosave updates each turn.',
       'Game menu and the Tech screen open the Tech Library of discovered technologies.',
     ],
   },

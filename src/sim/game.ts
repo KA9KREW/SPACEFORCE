@@ -402,7 +402,7 @@ export function deserializeGame(raw: string): GameState | null {
     delete extra.viewZoom
     return sanitizeLoadedGame(parsed)
   } catch (error) {
-    console.error('Failed to load spaceforce-moo1-save-v3', error)
+    console.error('Failed to load saved game', error)
     return null
   }
 }
