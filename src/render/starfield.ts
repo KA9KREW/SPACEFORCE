@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 
 const VERT = /* glsl */ `
+#include <logdepthbuf_pars_vertex>
 attribute float aSize;
 attribute vec3 aColor;
 attribute float aPhase;
@@ -12,13 +13,15 @@ void main() {
   vColor = aColor;
   vPhase = aPhase;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  float twinkle = 0.72 + 0.28 * sin(uTime * 2.4 + aPhase);
+  float twinkle = 0.72 + 0.28 * sin(mod(uTime, 256.0) * 2.4 + aPhase);
   gl_PointSize = aSize * twinkle * uPixelRatio * (180.0 / max(1.0, -mv.z));
   gl_Position = projectionMatrix * mv;
+  #include <logdepthbuf_vertex>
 }
 `
 
 const FRAG = /* glsl */ `
+#include <logdepthbuf_pars_fragment>
 varying vec3 vColor;
 varying float vPhase;
 uniform float uTime;
@@ -28,8 +31,9 @@ void main() {
   if (d > 0.5) discard;
   float core = smoothstep(0.5, 0.0, d);
   float glow = pow(core, 1.65);
-  float twinkle = 0.78 + 0.22 * sin(uTime * 3.1 + vPhase * 1.7);
+  float twinkle = 0.78 + 0.22 * sin(mod(uTime, 256.0) * 3.1 + vPhase * 1.7);
   gl_FragColor = vec4(vColor * (0.55 + glow), glow * twinkle);
+  #include <logdepthbuf_fragment>
 }
 `
 

@@ -24,10 +24,10 @@ import { applyPbrLighting } from './lighting'
 import type { StarLabel, TransportBadge } from './labels'
 import { createNebula, tickNebula } from './nebula'
 import { clearAndDispose, disposeScene } from './dispose'
-import { bindWebGlRecovery, createPostStack, createRenderer, rendererPixelRatio, type PostStack } from './postfx'
+import { bindWebGlRecovery, createPostStack, createRenderer, isMobileOrTouch, rendererPixelRatio, type PostStack } from './postfx'
 import { clampGalaxyDistance, finiteOr, galaxyCameraClip, GALAXY_CAMERA_FAR, GALAXY_DEFAULT_CAMERA, GALAXY_MAX_DISTANCE, GALAXY_MIN_DISTANCE } from './viewZoom'
 import { createStarfield, parallaxStarfield, tickStarfield } from './starfield'
-import { createStarSunMesh, disposeStarSunCache, tickStarSuns } from './starSun'
+import { createStarSunMesh, disposeStarSunCache, probeStarSunShader, tickStarSuns } from './starSun'
 import { tickAaaPlanet } from './planetMesh'
 import {
   GALAXY_FLEET_OFFSET,
@@ -88,7 +88,8 @@ export function createGalaxyView(
   onLabels: (labels: StarLabel[]) => void,
   onBadges: (badges: TransportBadge[]) => void = () => undefined,
 ): GalaxyViewHandle {
-  const renderer = createRenderer(canvas)
+  const renderer = createRenderer(canvas, { logarithmicDepthBuffer: isMobileOrTouch() })
+  probeStarSunShader(renderer)
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x03060f)
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, GALAXY_CAMERA_FAR)

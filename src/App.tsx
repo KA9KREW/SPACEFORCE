@@ -82,6 +82,7 @@ import { publicUrl } from './ui/publicUrl'
 import { CampaignNoticeGate, CouncilModal, CouncilVerdictModal, VictoryScreen } from './ui/CampaignModals'
 import { campaignNotice } from './ui/campaignNotice'
 import { enterImmersive, isTouchDevice, toggleFullscreen } from './ui/fullscreen'
+import { BUILD_ID } from './ui/buildId'
 import { HelpOverlay } from './ui/HelpOverlay'
 import { LockToggle } from './ui/LockToggle'
 import type { GalaxyHit } from './render/galaxyView'
@@ -399,6 +400,7 @@ export default function App() {
             <button className="btn" disabled={!hasSave} onClick={loadGame}>Continue</button>
             <button className="btn" disabled={!hasSave} onClick={loadGame}>Load</button>
           </div>
+          <p className="build-stamp" data-testid="build-stamp">{BUILD_ID}</p>
         </div>
         {helpOpen && <HelpOverlay screen="menu" onClose={() => setHelpOpen(false)} />}
         <InstallPrompt />
@@ -646,6 +648,7 @@ export default function App() {
             <button className="btn" data-testid="fullscreen-toggle" onClick={() => { void toggleFullscreen() }}>Fullscreen</button>
             <button className="btn" data-testid="game-tech-library" onClick={() => { setLibraryBack(null); setOverlay('library') }}>Tech Library</button>
             <button className="btn" onClick={() => setHelpOpen(true)}>Quick Help (F1)</button>
+            <p className="build-stamp" data-testid="build-stamp">{BUILD_ID}</p>
           </div>
         </Modal>
       )}

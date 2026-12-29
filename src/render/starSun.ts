@@ -5,9 +5,22 @@ export const STAR_SUN_SEGMENTS_W = 16
 export const STAR_SUN_SEGMENTS_H = 12
 /** Limb rim stays inside this fraction of the core radius. */
 export const STAR_SUN_RIM_FRACTION = 0.15
+/** Wrap shader time so mediump/highp phones do not band after long sessions. */
+export const STAR_SUN_TIME_WRAP = 256
+
+const PRECISION = /* glsl */ `
+#if defined(GL_FRAGMENT_PRECISION_HIGH) && GL_FRAGMENT_PRECISION_HIGH == 1
+precision highp float;
+precision highp int;
+#else
+precision mediump float;
+precision mediump int;
+#endif
+`
 
 const VERT = /* glsl */ `
-precision mediump float;
+${PRECISION}
+#include <logdepthbuf_pars_vertex>
 varying vec3 vNormal;
 varying vec3 vView;
 varying vec3 vObj;
@@ -17,11 +30,13 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vView = normalize(-mv.xyz);
   gl_Position = projectionMatrix * mv;
+  #include <logdepthbuf_vertex>
 }
 `
 
 const FRAG = /* glsl */ `
-precision mediump float;
+${PRECISION}
+#include <logdepthbuf_pars_fragment>
 varying vec3 vNormal;
 varying vec3 vView;
 varying vec3 vObj;
@@ -71,7 +86,7 @@ float fbm(vec3 p) {
 }
 
 void main() {
-  float t = uTime + uTimeOffset;
+  float t = mod(uTime + uTimeOffset, ${STAR_SUN_TIME_WRAP.toFixed(1)});
   vec3 dir = normalize(vObj);
   vec3 flow = vec3(uSeed * 0.17, uSeed * 0.09, -uSeed * 0.13);
   vec3 p = dir * 3.6 + flow;
@@ -98,6 +113,7 @@ void main() {
 
   col *= mix(0.62, 1.0, 1.0 - uDim);
   gl_FragColor = vec4(col, uOpacity);
+  #include <logdepthbuf_fragment>
 }
 `
 
@@ -112,6 +128,20 @@ type StarSunUniforms = {
 
 const materialCache = new Map<string, THREE.ShaderMaterial>()
 const geometryCache = new Map<string, THREE.SphereGeometry>()
+let shaderFailed = false
+
+export function wrapStarSunTime(time: number): number {
+  const wrap = STAR_SUN_TIME_WRAP
+  return ((time % wrap) + wrap) % wrap
+}
+
+export function starSunShaderFailed(): boolean {
+  return shaderFailed
+}
+
+export function markStarSunShaderFailed() {
+  shaderFailed = true
+}
 
 export function starSunTimeOffset(starId: string): number {
   let hash = 2166136261
@@ -136,10 +166,8 @@ export function getStarSunGeometry(radius: number): THREE.SphereGeometry {
   return geo
 }
 
-export function getStarSunMaterial(classId: string, color: THREE.ColorRepresentation): THREE.ShaderMaterial {
-  const hit = materialCache.get(classId)
-  if (hit) return hit
-  const mat = new THREE.ShaderMaterial({
+function makeStarSunShaderMaterial(color: THREE.ColorRepresentation): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: new THREE.Color(color) },
       uTime: { value: 0 },
@@ -154,12 +182,79 @@ export function getStarSunMaterial(classId: string, color: THREE.ColorRepresenta
     depthWrite: true,
     depthTest: true,
     opacity: 1,
-    side: THREE.DoubleSide,
-    precision: 'mediump',
+    side: THREE.FrontSide,
+    precision: 'highp',
   })
+}
+
+export function getStarSunMaterial(classId: string, color: THREE.ColorRepresentation): THREE.ShaderMaterial {
+  const hit = materialCache.get(classId)
+  if (hit) return hit
+  const mat = makeStarSunShaderMaterial(color)
   mat.userData.retain = true
   materialCache.set(classId, mat)
   return mat
+}
+
+export function createStarSunFallbackMaterial(color: THREE.ColorRepresentation, explored: boolean): THREE.MeshStandardMaterial {
+  const tint = new THREE.Color(color)
+  return new THREE.MeshStandardMaterial({
+    color: tint,
+    emissive: tint,
+    emissiveIntensity: explored ? 1.15 : 0.48,
+    roughness: 0.42,
+    metalness: 0.04,
+    transparent: false,
+    depthWrite: true,
+    depthTest: true,
+  })
+}
+
+function shaderSourcesMatchSun(vertexSrc: string, fragmentSrc: string): boolean {
+  return vertexSrc.includes('vObj') && fragmentSrc.includes('uTimeOffset') && fragmentSrc.includes('fbm')
+}
+
+export function bindStarSunShaderGuard(renderer: THREE.WebGLRenderer) {
+  renderer.debug.checkShaderErrors = true
+  const previous = renderer.debug.onShaderError
+  renderer.debug.onShaderError = (gl, program, vertexShader, fragmentShader) => {
+    const vertexSrc = gl.getShaderSource(vertexShader) ?? ''
+    const fragmentSrc = gl.getShaderSource(fragmentShader) ?? ''
+    if (shaderSourcesMatchSun(vertexSrc, fragmentSrc)) markStarSunShaderFailed()
+    if (typeof previous === 'function') previous(gl, program, vertexShader, fragmentShader)
+    else {
+      const vertexLog = gl.getShaderInfoLog(vertexShader)
+      const fragmentLog = gl.getShaderInfoLog(fragmentShader)
+      const programLog = gl.getProgramInfoLog(program)
+      console.error('Star sun shader error', vertexLog, fragmentLog, programLog)
+    }
+  }
+}
+
+export function probeStarSunShader(renderer: THREE.WebGLRenderer): boolean {
+  if (shaderFailed) return false
+  bindStarSunShaderGuard(renderer)
+  const material = makeStarSunShaderMaterial('#ffe08a')
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), material)
+  const scene = new THREE.Scene()
+  scene.add(mesh)
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 8)
+  camera.position.set(0, 0, 1.2)
+  const target = new THREE.WebGLRenderTarget(8, 8)
+  const previousTarget = renderer.getRenderTarget()
+  try {
+    renderer.compile(scene, camera)
+    renderer.setRenderTarget(target)
+    renderer.render(scene, camera)
+  } catch {
+    markStarSunShaderFailed()
+  } finally {
+    renderer.setRenderTarget(previousTarget)
+    target.dispose()
+    mesh.geometry.dispose()
+    material.dispose()
+  }
+  return !shaderFailed
 }
 
 export function createStarSunMesh(opts: {
@@ -170,26 +265,33 @@ export function createStarSunMesh(opts: {
   starId: string
   seed: number
 }): THREE.Mesh {
-  const mesh = new THREE.Mesh(getStarSunGeometry(opts.radius), getStarSunMaterial(opts.classId, opts.color))
+  const geometry = getStarSunGeometry(opts.radius)
+  const material = shaderFailed
+    ? createStarSunFallbackMaterial(opts.color, opts.explored)
+    : getStarSunMaterial(opts.classId, opts.color)
+  const mesh = new THREE.Mesh(geometry, material)
   mesh.userData.starSun = true
   mesh.userData.timeOffset = starSunTimeOffset(opts.starId)
   mesh.userData.seed = opts.seed
   mesh.userData.opacity = 1
   mesh.userData.dim = opts.explored ? 0 : 1
   mesh.renderOrder = 0
-  mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, material) => {
-    const mat = material as THREE.ShaderMaterial
-    mat.uniforms.uTimeOffset.value = mesh.userData.timeOffset as number
-    mat.uniforms.uSeed.value = mesh.userData.seed as number
-    mat.uniforms.uOpacity.value = mesh.userData.opacity as number
-    mat.uniforms.uDim.value = mesh.userData.dim as number
+  if (!shaderFailed) {
+    mesh.onBeforeRender = (_renderer, _scene, _camera, _geometry, used) => {
+      const mat = used as THREE.ShaderMaterial
+      mat.uniforms.uTimeOffset.value = mesh.userData.timeOffset as number
+      mat.uniforms.uSeed.value = mesh.userData.seed as number
+      mat.uniforms.uOpacity.value = mesh.userData.opacity as number
+      mat.uniforms.uDim.value = mesh.userData.dim as number
+    }
   }
   return mesh
 }
 
 export function tickStarSuns(time: number) {
+  const wrapped = wrapStarSunTime(time)
   for (const mat of materialCache.values()) {
-    mat.uniforms.uTime.value = time
+    mat.uniforms.uTime.value = wrapped
   }
 }
 
@@ -198,4 +300,5 @@ export function disposeStarSunCache() {
   for (const geo of geometryCache.values()) geo.dispose()
   materialCache.clear()
   geometryCache.clear()
+  shaderFailed = false
 }

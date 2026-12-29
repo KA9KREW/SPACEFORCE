@@ -5,6 +5,7 @@ import {
   GALAXY_RENDER_SCALE,
   GALAXY_SHIP_SCALE,
   GALAXY_STAR_CORE,
+  galaxyPlanetSunClearance,
   gameToWorld,
   parsecsToWorld,
   worldDistance,
@@ -67,5 +68,6 @@ describe('galaxy render scale leaves gameplay distances unchanged', () => {
     expect(game.stars.map((star) => ({ id: star.id, x: star.x, y: star.y }))).toEqual(snapshot)
     expect(GALAXY_PLANET_RADIUS_COLONY).toBeLessThan(GALAXY_STAR_CORE)
     expect(GALAXY_SHIP_SCALE).toBeLessThan(GALAXY_STAR_CORE)
+    expect(galaxyPlanetSunClearance()).toBeGreaterThan(0.2)
   })
 })

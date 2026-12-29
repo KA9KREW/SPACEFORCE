@@ -37,7 +37,18 @@ export const GALAXY_STAR_CORE = 0.58
 export const GALAXY_STAR_CORE_DIM = 0.4
 export const GALAXY_PLANET_RADIUS = 0.24
 export const GALAXY_PLANET_RADIUS_COLONY = 0.28
-export const GALAXY_PLANET_OFFSET = { x: 0.92, y: 0.04, z: 0.16 }
+/** Atmosphere shell on galaxy planets; keep this outside the sun core. */
+export const GALAXY_PLANET_ATMO_SCALE = 1.085
+export const GALAXY_PLANET_OFFSET = { x: 1.18, y: 0.04, z: 0.16 }
+
+export function galaxyPlanetOffsetDistance(): number {
+  return Math.hypot(GALAXY_PLANET_OFFSET.x, GALAXY_PLANET_OFFSET.y, GALAXY_PLANET_OFFSET.z)
+}
+
+export function galaxyPlanetSunClearance(): number {
+  const planetShell = GALAXY_PLANET_RADIUS_COLONY * GALAXY_PLANET_ATMO_SCALE
+  return galaxyPlanetOffsetDistance() - GALAXY_STAR_CORE - planetShell
+}
 export const GALAXY_FLEET_OFFSET = { x: -1.28, y: 0.2, z: 0 }
 export const GALAXY_SHIP_SCALE = 0.38
 export const GALAXY_TRANSPORT_SCALE = 0.3

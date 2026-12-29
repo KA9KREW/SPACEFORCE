@@ -45,18 +45,23 @@ export function bindWebGlRecovery(
   }
 }
 
-export function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+export function createRenderer(
+  canvas: HTMLCanvasElement,
+  opts: { logarithmicDepthBuffer?: boolean } = {},
+): THREE.WebGLRenderer {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: !isMobileOrTouch(),
     alpha: false,
     powerPreference: isMobileOrTouch() ? 'default' : 'high-performance',
+    logarithmicDepthBuffer: Boolean(opts.logarithmicDepthBuffer),
   })
   renderer.setPixelRatio(rendererPixelRatio())
   renderer.toneMapping = THREE.AgXToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.setClearColor(0x03060f, 1)
+  renderer.debug.checkShaderErrors = true
   return renderer
 }
 
