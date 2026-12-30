@@ -1,4 +1,4 @@
-import { canReach, dist, empireById, fleetWarp, shipCount, snapshotStarIntel, starById, travelEta } from './query'
+import { canReach, colonyRebelling, dist, empireById, fleetWarp, shipCount, snapshotStarIntel, starById, travelEta } from './query'
 import type { Fleet, GameState } from './types'
 
 export function splitFleet(state: GameState, fleet: Fleet, ships: Record<string, number>): Fleet {
@@ -180,7 +180,7 @@ export function launchTransports(
   const moving = Math.max(0, Math.min(from.pop - 1, Math.floor(pop)))
   if (moving <= 0) return false
   const to = state.colonies.find((colony) => colony.starId === toStarId)
-  if (to && to.ownerId === ownerId) {
+  if (to && to.ownerId === ownerId && !colonyRebelling(to)) {
     from.pop -= moving
     to.pop += moving
     if (toStar.planet && to.pop > toStar.planet.maxPop) {
@@ -189,7 +189,7 @@ export function launchTransports(
     }
     return true
   }
-  if (!to || to.ownerId === ownerId) return false
+  if (!to) return false
   const origin = starById(state, from.starId)
   if (!origin) return false
   from.pop -= moving

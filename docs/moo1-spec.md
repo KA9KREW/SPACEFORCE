@@ -299,7 +299,7 @@ Rules follow Chapters 4, 5, 11, 12, and 14–15 of the Official Strategy Guide. 
 - First spy costs `25 + 2 × computer level`. Each additional living spy in that empire doubles the cost. Nyxari pay half.
 - Spy sliders spend 0–10% of gross per rival. Internal Security spends 0–20% and adds +2 security per percent.
 - Step 1 Security: d100 + security + computer advantage (+20 Nyxari, −30 hiding). Step 2 Infiltration: d100 + spy computer advantage (+20 Nyxari); 85+ succeeds. Step 3 Espionage steal number is the best of 1..victim highest tech; Sabotage can destroy bases/factories or incite 2–10% rebels. Step 4 blames a confessing or identified spy unless a successful framer is present.
-- A colony revolts at ≥ 50% rebels and then produces nothing and casts no Council votes.
+- A colony revolts at ≥ 50% rebels and then produces nothing and casts no Council votes. Troops sent to a rebelling colony fight the rebels in ground combat; a win clears the revolt and surviving troops join the population, while a loss only reduces the rebel count. Rebels do not decay on their own.
 
 ### Galactic Council (Chapter 4)
 

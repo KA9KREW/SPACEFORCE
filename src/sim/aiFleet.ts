@@ -507,6 +507,7 @@ function unloadTransports(state: GameState, fleet: Fleet): void {
   const colony = colonyAt(state, fleet.starId)
   const troops = fleet.ships.transport ?? 0
   if (!colony || colony.ownerId !== fleet.ownerId || troops <= 0) return
+  if (colonyRebelling(colony)) return
   const star = starById(state, fleet.starId)
   const cap = star?.planet?.maxPop ?? colony.pop + troops
   colony.pop = Math.min(cap, colony.pop + troops)
@@ -522,7 +523,7 @@ function pruneStrandedTransports(state: GameState, empire: Empire): void {
     if (fleet.starId) {
       const colony = colonyAt(state, fleet.starId)
       if (colony?.ownerId === empire.id) {
-        unloadTransports(state, fleet)
+        if (!colonyRebelling(colony)) unloadTransports(state, fleet)
         continue
       }
       if (!colony) {
@@ -538,7 +539,7 @@ function pruneStrandedTransports(state: GameState, empire: Empire): void {
       }
     } else if (fleet.destStarId) {
       const dest = colonyAt(state, fleet.destStarId)
-      if (!dest || dest.ownerId === empire.id) {
+      if (!dest || (dest.ownerId === empire.id && !colonyRebelling(dest))) {
         const home = nearestOwned(state, empire.id, { x: fleet.x, y: fleet.y }, false)
         if (home) redirectFleet(state, fleet.id, home)
       }
@@ -592,13 +593,46 @@ function sendEnemyTransports(state: GameState, empire: Empire): void {
   }
 }
 
-/** 1oom trans_own: one third of pop from colonies over 75% full to worlds under a third full or rebelling. */
+/** Send enough troops, with invasion margin, from nearby colonies to quell a revolt. */
+function sendQuellTransports(state: GameState, empire: Empire): void {
+  const sources = state.colonies.filter((colony) => colony.ownerId === empire.id && !colonyRebelling(colony) && colony.pop > 1)
+  const used = new Set<string>()
+  for (const dest of state.colonies) {
+    if (dest.ownerId !== empire.id || !colonyRebelling(dest)) continue
+    const destStar = starById(state, dest.starId)
+    if (!destStar) continue
+    const needed = invasionTroops(state, empire.id, empire.id, dest.rebels)
+    const already = inboundTroopCount(state, empire.id, dest.starId)
+    if (already >= needed) continue
+    let remaining = needed - already
+    const ranked = sources
+      .filter((source) => !used.has(source.starId) && source.starId !== dest.starId)
+      .map((source) => {
+        const from = starById(state, source.starId)
+        return { source, dist: from ? dist(from, destStar) : Infinity }
+      })
+      .filter((item) => item.dist <= fuelRange(empire) + 3.05)
+      .sort((a, b) => a.dist - b.dist)
+    for (const item of ranked) {
+      if (remaining <= 0) break
+      const available = Math.max(0, item.source.pop - 1)
+      if (available <= 0) continue
+      const send = Math.min(available, remaining)
+      if (launchTransports(state, empire.id, item.source.starId, dest.starId, send)) {
+        used.add(item.source.starId)
+        remaining -= send
+      }
+    }
+  }
+}
+
+/** 1oom trans_own: one third of pop from colonies over 75% full to worlds under a third full. */
 function sendOwnTransports(state: GameState, empire: Empire): void {
   const dests = state.colonies.filter((colony) => {
-    if (colony.ownerId !== empire.id) return false
+    if (colony.ownerId !== empire.id || colonyRebelling(colony)) return false
     const star = starById(state, colony.starId)
     const maxPop = star?.planet?.maxPop ?? 0
-    return colony.pop < maxPop / 3 || colonyRebelling(colony)
+    return colony.pop < maxPop / 3
   })
   const sources = state.colonies.filter((colony) => {
     if (colony.ownerId !== empire.id || colonyRebelling(colony)) return false
@@ -635,6 +669,7 @@ export function moveAiShips(state: GameState, empire: Empire): void {
   sendDefend(state, empire)
   sendIdle(state, empire, fronts)
   sendEnemyTransports(state, empire)
+  sendQuellTransports(state, empire)
   sendOwnTransports(state, empire)
   pruneStrandedTransports(state, empire)
   state.rngState = rng.state

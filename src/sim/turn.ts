@@ -10,8 +10,8 @@ import { runAiDiplomacy, tickTrade, tickTreaties, tradeIncome, updateContact } f
 import { collectCovertCosts, resolveSpies, runAiSpies } from './espionage'
 import { flushGnn, maybeDiplomaticNews, tickGnn } from './events'
 import { exploreArrivals, moveFleets } from './fleet'
-import { resolveInvasion } from './ground'
-import { colonyAt, empireBoostedGross, empireById, refreshExplored, starById, starContested } from './query'
+import { resolveInvasion, resolveRebellion } from './ground'
+import { colonyAt, colonyRebelling, empireBoostedGross, empireById, refreshExplored, starById, starContested } from './query'
 import { transportsShotDown } from './transports'
 import { advanceEmpireResearch } from './research'
 import { Rng } from './rng'
@@ -120,6 +120,7 @@ function unloadFriendlyTransports(state: GameState): void {
     if (troops <= 0) continue
     const colony = colonyAt(state, fleet.starId)
     if (!colony || colony.ownerId !== fleet.ownerId) continue
+    if (colonyRebelling(colony)) continue
     const star = starById(state, fleet.starId)
     const cap = star?.planet?.maxPop ?? colony.pop + troops
     colony.pop = Math.min(cap, colony.pop + troops)
@@ -150,6 +151,22 @@ function landTransports(state: GameState, starId: string): boolean {
       state.pendingInvasion = report
       return true
     }
+  }
+  return landRebellion(state, starId)
+}
+
+function landRebellion(state: GameState, starId: string): boolean {
+  const colony = colonyAt(state, starId)
+  if (!colony || !colonyRebelling(colony)) return false
+  const group = state.fleets.filter((fleet) => fleet.starId === starId && fleet.ownerId === colony.ownerId && (fleet.ships.transport ?? 0) > 0)
+  const sent = group.reduce((sum, fleet) => sum + (fleet.ships.transport ?? 0), 0)
+  if (sent <= 0) return false
+  for (const fleet of group) fleet.ships.transport = 0
+  const report = resolveRebellion(state, starId, colony.ownerId, sent, sent)
+  state.fleets = state.fleets.filter((fleet) => fleet.ownerId === GUARDIAN_ID || Object.values(fleet.ships).some((n) => n > 0))
+  if (colony.ownerId === state.playerId) {
+    state.pendingInvasion = report
+    return true
   }
   return false
 }

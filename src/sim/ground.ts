@@ -1,5 +1,5 @@
 import { TECH_BY_ID, type ArmorId } from '../data'
-import { colonyAt, empireById, raceOf } from './query'
+import { colonyAt, colonyRebelling, empireById, raceOf, starById } from './query'
 import { Rng } from './rng'
 import { armorId, groundShieldBonus, handWeaponBonus } from './techEffects'
 import type { Empire, GameState, InvasionReport } from './types'
@@ -219,6 +219,74 @@ export function resolveInvasion(
     colony.justColonized = false
   } else if (colony.pop <= 0) {
     state.colonies = state.colonies.filter((item) => item.starId !== starId)
+  }
+  state.rngState = rng.state
+  return report
+}
+
+/**
+ * 1oom rebellion ground combat: the colony owner's troops fight `rebels`,
+ * who defend with the owner's race and tech bonuses. Planetary bases do not
+ * join the fight. A win clears the revolt; a loss only reduces rebel numbers.
+ */
+export function resolveRebellion(
+  state: GameState,
+  starId: string,
+  attackerId: string,
+  troops: number,
+  sentTroops = troops,
+): InvasionReport {
+  const colony = colonyAt(state, starId)
+  const rng = new Rng(state.rngState)
+  const ownerId = colony?.ownerId ?? attackerId
+  const owner = empireById(state, ownerId)
+  const sent = Math.max(0, Math.floor(sentTroops))
+  const landed = Math.max(0, Math.min(sent, Math.floor(troops)))
+  const rebels = Math.max(0, Math.floor(colony?.rebels ?? 0))
+  const report: InvasionReport = {
+    starId,
+    attackerId,
+    defenderId: ownerId,
+    attackerTroops: landed,
+    defenderTroops: rebels,
+    attackerLeft: landed,
+    defenderLeft: rebels,
+    captured: false,
+    salvage: [],
+    rounds: [],
+    transportsSent: sent,
+    transportsLanded: landed,
+    factories: colony?.factories ?? 0,
+    rebellion: true,
+    attackerGear: owner ? groundEquipmentLines(owner) : ['Titanium Combat Armor'],
+    defenderGear: owner ? groundEquipmentLines(owner) : ['Titanium Combat Armor'],
+    attackerForce: groundBonus(state, attackerId, false),
+    defenderForce: groundBonus(state, ownerId, true),
+  }
+  if (!colony || colony.ownerId !== attackerId || !colonyRebelling(colony) || sent <= 0 || landed <= 0) {
+    state.rngState = rng.state
+    return report
+  }
+  const fought = fightGround(
+    landed,
+    rebels,
+    report.attackerForce ?? 0,
+    report.defenderForce ?? DEFENDER_GROUND_BONUS,
+    rng,
+  )
+  report.attackerLeft = fought.attackerLeft
+  report.defenderLeft = fought.defenderLeft
+  report.rounds = fought.rounds
+  if (fought.attackerLeft > 0 && fought.defenderLeft <= 0) {
+    report.captured = true
+    const loyal = Math.max(0, colony.pop - colony.rebels)
+    colony.rebels = 0
+    colony.pop = loyal + fought.attackerLeft
+    const cap = starById(state, starId)?.planet?.maxPop
+    if (cap != null) colony.pop = Math.min(cap, colony.pop)
+    colony.pop = Math.max(1, colony.pop)
+  } else {
+    colony.rebels = Math.max(0, fought.defenderLeft)
   }
   state.rngState = rng.state
   return report

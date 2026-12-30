@@ -32,6 +32,7 @@ import {
   canReach,
   colonyAt,
   colonyNet,
+  colonyRebelling,
   createGame,
   empireById,
   empireGross,
@@ -891,7 +892,7 @@ export default function App() {
           </label>
           {knownColonies(state, player).filter((c) => c.starId !== viewedFriendly.starId).map((colony) => (
             <button key={colony.starId} className="btn" onClick={() => { dispatch({ type: 'sendTransports', fromStarId: viewedFriendly.starId, toStarId: colony.starId, pop: Math.min(transPop, viewedFriendly.pop - 1) }); setOverlay(planetView ? 'planet' : null) }}>
-              Send to {colony.name}{colony.ownerId === player.id ? '' : ' (invade)'}
+              Send to {colony.name}{colony.ownerId === player.id ? (colonyRebelling(colony) ? ' (reclaim)' : '') : ' (invade)'}
             </button>
           ))}
         </Modal>

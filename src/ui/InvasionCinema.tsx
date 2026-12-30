@@ -365,8 +365,8 @@ export function InvasionCinema({
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const attackerLabel = rebellion ? 'Rebel Troops' : `${attackerRace} Troops`
-  const defenderLabel = `${defenderRace} Troops`
+  const attackerLabel = `${attackerRace} Troops`
+  const defenderLabel = rebellion ? 'Rebel Troops' : `${defenderRace} Troops`
 
   if (!sceneOn) {
     return (
